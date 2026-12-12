@@ -24,12 +24,15 @@ Runtime verification applies only to scenarios with recorded provenance.
 | Files/reports/printing/email | missing | M6 |
 | Install/migrate/backup/restore | missing | M6 |
 
-The source archive does not pin runtime dependencies, service images, settings or
-oracle data. Never reuse the original bench. Keep source expectations separate
+The source archive does not pin runtime dependencies, settings or oracle data. M1-A adds image-only linux/amd64 metadata in reference/runtime.lock.json; it does not establish a runnable oracle. Never reuse the original bench. Keep source expectations separate
 from runtime differential evidence, explain normalizations and retain meaningful
 differences.
 
-## Current D0 work
+## M1-A evidence and limits
+
+Source integrity check passed for 5,777 files. Source observations: pyproject.toml requires Python >=3.14,<3.15; package.json requires Node >=24; Frappe CI references PostgreSQL 18.0; setup action installs redis-server without an exact server version; PostgreSQL support is experimental. The coordinator ran nine black-box tests, offline lock validation, whitespace/link checks and read-only Docker preflight successfully on an isolated candidate; Docker reported linux/amd64 and Compose 5.0.0. Final check and review evidence is supplied with the exact candidate fingerprint in the session. These verify preflight tooling, not framework runtime parity. No images were executed; M1-A does not run Frappe, Emerald or a differential scenario. Oracle/runtime parity remains unverified.
+
+## Current design work
 
 Tenant-admin script authoring and mutually untrusted tenants are confirmed
 requirements, not implemented isolation. Architecture/template choices remain

@@ -2,11 +2,7 @@
 
 ## Approval state
 
-D0 design review is the current phase. The stack and scope in SPEC.md are
-approved; detailed architecture, coding-standard proposals, library/version
-choices and milestone plans are not. The authorized bootstrap commit is complete;
-it did not approve D0 or implementation. No Go implementation milestone is
-approved.
+M1-A is the only approved implementation task in progress. The user approved the modular Go foundation, explicit site/actor/transaction context and coding-standard foundation, plus M1-A image pin and read-only preflight. D0 as a whole, detailed engines and dependencies, and M1-B/M1-C are not approved. The bootstrap commit is complete.
 
 ## D0: Design baseline
 
@@ -52,14 +48,11 @@ Split into atomic tasks using docs/templates/ATOMIC_TASK.md.
 These are draft boundaries, not approved acceptance plans or technology choices.
 The entire pinned framework remains in scope. ERPNext remains excluded.
 
-## M1 planning outline — not approved for execution
+## M1 planning outline
 
-After D0 approval, present a bounded M1 plan with these candidate atomic tasks:
+M1-A is approved within the bounds below. M1-B and M1-C remain proposals and require separate concrete plans and approval before work:
 
-- M1-A: resolve immutable reference/runtime dependencies and container image
-  digests; validate Docker daemon/network access and isolated toolchains.
-  Preserve Python3.14/Node24 requirements from the pinned source. Do not claim
-  that source metadata already freezes the installed environment.
+- M1-A (approved, image preflight only): pin immutable linux/amd64 image references and validate lock/source binding. The preflight checks Docker CLI, Compose version and daemon platform; it does not pull/build/start images, test network access, install toolchains or claim oracle readiness.
 - M1-B: build a framework-only oracle with newly generated test credentials,
   a dedicated fixture app, two sites, reproducible seed/reset and separate
   PostgreSQL/Redis/files/network resources. Do not reuse the original bench.

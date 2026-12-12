@@ -1,0 +1,69 @@
+{
+  "format_version": 1,
+  "kind": "oracle_image_lock",
+  "runtime_pinned": false,
+  "oracle_ready": false,
+  "completeness": {
+    "application_dependencies": false,
+    "settings": false,
+    "fixtures": false,
+    "startup_contract": false,
+    "system_packages": false
+  },
+  "source": {
+    "lock": "reference/frappe.lock.json",
+    "name": "frappe",
+    "version": "16.61.0",
+    "commit": "8b19f8c8e334b48e14ecee7231a1a98774c2ebd5",
+    "archive_sha256": "1d13ae111c16a6582f112b1ea54e8998c5efeb23266f3d1d83f5eaf0ec5e8d90"
+  },
+  "platform": "linux/amd64",
+  "images": [
+    {
+      "component": "golang",
+      "version": "1.27.5",
+      "tag": "docker.io/library/golang:1.27.5-trixie",
+      "index_digest": "sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c",
+      "platform": "linux/amd64",
+      "digest": "sha256:6fe2543c0b54c17b8b2f76b53fa15c6b4136bcf5bbb2f3f142546d688ca39ae8",
+      "image_ref": "docker.io/library/golang@sha256:6fe2543c0b54c17b8b2f76b53fa15c6b4136bcf5bbb2f3f142546d688ca39ae8"
+    },
+    {
+      "component": "python",
+      "version": "3.14.11",
+      "tag": "docker.io/library/python:3.14.11-slim-trixie",
+      "index_digest": "sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e",
+      "platform": "linux/amd64",
+      "digest": "sha256:fdf871d39d588d384e803adde1436664fd3edef1edee65e75385d6336ab6f55b",
+      "image_ref": "docker.io/library/python@sha256:fdf871d39d588d384e803adde1436664fd3edef1edee65e75385d6336ab6f55b"
+    },
+    {
+      "component": "node",
+      "version": "24.24.0",
+      "tag": "docker.io/library/node:24.24.0-trixie-slim",
+      "index_digest": "sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b80577e25f9cbf303aa6f7",
+      "platform": "linux/amd64",
+      "digest": "sha256:ab7098609c8cae66ca95e00e2c3b535cf5993d3e0755da2ff62a7c08b1e24183",
+      "image_ref": "docker.io/library/node@sha256:ab7098609c8cae66ca95e00e2c3b535cf5993d3e0755da2ff62a7c08b1e24183"
+    },
+    {
+      "component": "postgres",
+      "version": "18.7",
+      "tag": "docker.io/library/postgres:18.7-trixie",
+      "index_digest": "sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328",
+      "platform": "linux/amd64",
+      "digest": "sha256:32f5fdbf4d27ebe0d4552313126a593400f40b21bff207e43617b2305838bce3",
+      "image_ref": "docker.io/library/postgres@sha256:32f5fdbf4d27ebe0d4552313126a593400f40b21bff207e43617b2305838bce3"
+    },
+    {
+      "component": "redis",
+      "version": "8.12.2",
+      "tag": "docker.io/library/redis:8.12.2-trixie",
+      "index_digest": "sha256:e490f9a6ba3361161b216cfd6f2fc4126c6e41d63b4c3611fb36dd3f14757030",
+      "platform": "linux/amd64",
+      "digest": "sha256:4c66dca3c1a2ef28c0f5967e7a12302740a331785af5d39450e02d024b234177",
+      "image_ref": "docker.io/library/redis@sha256:4c66dca3c1a2ef28c0f5967e7a12302740a331785af5d39450e02d024b234177"
+    }
+  ],
+  "images_pinned": true
+}

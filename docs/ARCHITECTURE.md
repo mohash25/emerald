@@ -1,7 +1,7 @@
 # Architecture — D0 proposal
 
 Approved technologies and constraints are in [SPEC.md](../SPEC.md).
-All recommendations below await design approval; none authorizes implementation.
+The modular Go foundation and explicit site/actor/transaction context are approved. Recommendations below remain proposals unless specifically approved; this approval does not authorize product implementation.
 
 ## Proposed structure
 
@@ -34,12 +34,12 @@ sites for correctness; define load/resource targets before capacity acceptance.
 
 | Area | Recommendation | Evidence / approval gate |
 | --- | --- | --- |
-| Toolchain | Propose Go 1.27.5 in a pinned build container | Official stable release; host is 1.25.1. No host upgrade installed |
+| Toolchain | M1-A image metadata pin: Go 1.27.5, linux/amd64 | Image-only metadata in reference/runtime.lock.json; not a completed runtime/oracle lock |
 | PostgreSQL | Propose 18.7 for initial evaluation | Pinned Frappe CI uses 18.0; current supported 18-series minor is 18.7. M1 must prove oracle viability |
 | Gin | Propose 1.12.0 | User selected Gin; release reviewed, project compatibility untested |
 | PostgreSQL driver | Propose pgx v5.11.0 and its pool | Driver is a new dependency needing approval; no static ORM assumed |
 | Redis client | Propose go-redis v9.24.1 | Client approval and actual command/namespace behavior tests required |
-| Redis service | Evaluate 8.12.2 with separate cache/queue policies | Release reviewed; compatibility and image digest remain unverified |
+| Redis service | M1-A image metadata pin: Redis 8.12.2, linux/amd64 | Separate cache/queue policies and compatibility remain unverified |
 | Goja | Language/runtime selected; resolve immutable revision before first SDK integration | Do not treat a branch or the latest documentation as a dependency pin |
 | Socket.IO | Evaluate zishang520's current v3 server modules | Project advertises v4 support; test with the pinned 4.8.4 client before selecting |
 | Jobs | Compare a framework-owned Redis engine with an Asynq adapter | Preserve queue/job behavior; no arbitrary queue library is already compatible |
@@ -48,9 +48,7 @@ sites for correctness; define load/resource targets before capacity acceptance.
 | Edge/operations | Propose a Compose edge proxy plus persistent site volumes | Proxy, TLS, backup policies and image digests remain open |
 | CI | Locally runnable checks before a provider-specific pipeline | No remote or CI provider selected |
 
-These are dated research candidates, not a tested bill of materials. Resolve and
-record image digests, dependency sums and exact runtime pins in the approved
-milestone that adopts them. New versions do not update automatically.
+These are dated research candidates, not a tested bill of materials. M1-A records versioned image tags, index digests and linux/amd64 child digests in reference/runtime.lock.json. This does not pin application dependency sums, settings, fixtures or startup and does not claim provenance was reverified offline. M1-B/C and remaining dependencies still need explicit approval.
 
 The Frappe oracle needs Python >=3.14,<3.15 and Node >=24; host Python is 3.12.3
 and Node is 24.20.0. Propose isolated oracle/build containers. Python remains

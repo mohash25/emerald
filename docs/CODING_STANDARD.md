@@ -1,8 +1,6 @@
-# Coding and review standard — proposal
+# Coding and review standard — approved foundation with proposals
 
-The user requires consistent conventions, useful explanatory comments and clear
-architecture. These details remain a D0 proposal; no code work is authorized
-until D0 and the milestone plan are approved.
+The user approved a modular Go foundation, explicit site/actor/transaction context and this coding-standard foundation. Specific libraries, engines, execution designs and detailed conventions below remain proposals unless separately approved. This approval does not authorize work beyond M1-A.
 
 ## Go
 
@@ -29,10 +27,7 @@ quirks and non-obvious decisions. Link pinned upstream paths for surprising
 behavior. Keep comments current; do not narrate obvious code. Use doc.go when
 useful and examples for unclear public APIs.
 
-A modular monolith is proposed, not approved. Keep domain behavior independent
-of HTTP and specific clients; compose at executable boundaries. Avoid global
-mutable request/site state, cycles, generic utility dumping grounds, premature
-microservices and empty layers. Record consequential decisions briefly.
+The modular Go foundation and cohesive modular monolith are approved. Keep domain behavior independent of HTTP and specific clients; compose at executable boundaries. Avoid global mutable request/site state, cycles, generic utility dumping grounds, premature microservices and empty layers. Detailed package boundaries and implementation choices remain subject to milestone approval.
 
 Keep transaction ownership and tenant boundaries explicit. Parameterize SQL;
 validate and quote dynamic identifiers. Use exact decimal representations where
@@ -45,9 +40,7 @@ Once Go exists, formatting changed Go files and running go test ./... and
 go vet ./... are REQUIRED baseline checks. Add targeted PostgreSQL integration
 tests for constraints, migrations, transactions and isolation; differential
 tests for behavior; and race checks for concurrency changes as applicable.
-Record failures/skips honestly. Idiom/style recommendations and architecture
-rules above remain proposals until D0 approval. Pin toolchain, clients and service
-versions through D0. No dependency is selected by this proposal. Preserve Frappe
+Record failures/skips honestly. The modular Go foundation, clear explanatory comments, cohesive packages, explicit site/actor/transaction context, and idiomatic Go review baseline are approved. Specific idiom choices, architecture details, toolchain, clients and service versions remain subject to explicit approval. No dependency is selected by this proposal. Preserve Frappe
 patches.txt/model-sync migration behavior.
 
 ## Review
