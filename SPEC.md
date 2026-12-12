@@ -16,11 +16,15 @@ no dependency, installation, business modules or parity work.
   Docker Compose.
 - JavaScript through Goja for runtime scripting, exposed through an easy Emerald
   SDK. Python compatibility is excluded.
+- Tenant administrators may author scripts; different tenants are mutually
+  untrusted. The execution isolation design must reflect this requirement.
 - Search, email, reports, templates/PDF, all pinned framework capabilities and
   engineering/operations tooling remain in scope.
 
 Exact client/library and service versions, feature engines, Goja/SDK pins and
-isolation, CI host, and remote hosting are unselected. No remote exists. Source
+isolation implementation, CI host, and remote hosting are unselected. Production
+site capacity is unspecified. Template approaches must be compared before
+selection. No remote exists. Source
 lock pins upstream source only; it is not a runtime environment pin.
 
 ## Design and delivery authority
@@ -33,11 +37,9 @@ accept milestone results before advancing. See [PLAN](docs/PLAN.md),
 [ARCHITECTURE](docs/ARCHITECTURE.md), [CODING_STANDARD](docs/CODING_STANDARD.md),
 and [SCRIPTING](docs/SCRIPTING.md).
 
-The user authorized the current bounded cleanup/bootstrap candidate as one
-coherent first setup commit, conditional on final checks and independent review.
-The coordinator executes that approved-scope commit; it does not authorize D0
-approval or framework implementation. Future commits need explicit approval
-after the exact candidate and evidence are presented.
+The authorized bootstrap cleanup/setup was committed as `0c2c428`. It did not
+authorize D0 approval or framework implementation. Future commits need explicit
+approval after the exact candidate and evidence are presented.
 
 ## Compatibility evidence
 

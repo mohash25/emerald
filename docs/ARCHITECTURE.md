@@ -1,33 +1,142 @@
-# Architecture — design proposal
+# Architecture — D0 proposal
 
-Approved external technologies and contracts are in [SPEC.md](../SPEC.md).
-This document proposes internal structure only; D0 approval is pending.
+Approved technologies and constraints are in [SPEC.md](../SPEC.md).
+All recommendations below await design approval; none authorizes implementation.
 
-## Proposed internal design
+## Proposed structure
 
-A modular monolith with explicit process roles for Gin web, Go workers,
-scheduler and realtime. Possible responsibility areas include metadata,
-documents, permissions, sites, schema/patch lifecycle, apps/extensions, jobs,
-realtime, files and feature modules. These are not instructions to create empty
-packages. HTTP and storage adapters should depend on application contracts;
-domain behavior should not depend on Gin contexts or a particular client.
-Composition belongs at executable boundaries. Avoid generic repositories,
-global request/site state and premature service boundaries.
+Use one Go module with explicit Gin web, Go worker, scheduler, Socket.IO and
+script-runner process roles. Keep metadata, document lifecycle, permissions,
+sites, schema/patches and app features cohesive. HTTP/client adapters depend on
+small application contracts; domain rules do not depend on Gin contexts.
+Create packages only when a concrete task needs them. Avoid shared mutable
+request/site globals, circular dependencies and empty abstraction layers.
 
-## Open design questions
+The web layer resolves site, authenticates actor and invokes application behavior.
+One application transaction owns a document operation, its child/link writes and
+ordered hooks. Goja SDK calls must join that same transaction rather than commit
+independently. Queue/email/realtime effects preserve the pinned explicit
+commit-timing options; do not invent new defaults.
 
-Choose package boundaries and transaction ownership. Define database-per-site
-provisioning, role/privilege management and pool lifecycle. Define framework
-bootstrap separately from app patches/model sync. Map patches.txt dotted names
-to JavaScript/Goja handlers without claiming Python execution compatibility.
+## Site resources and initial capacity
 
-Specify worker lifecycle and scheduler locking/tick/site state, Socket.IO process
-topology, separate Redis cache/queue policy, storage permissions/backups,
-configuration precedence, HTTP/session/CSRF boundaries, observability and
-deployment operations. Review exact DB/Redis clients, realtime implementation,
-template/search/PDF engines, CLI and CI tooling. None is selected by this draft.
+Database-per-site is fixed. Propose a separate PostgreSQL login/database mapping
+per site, an allowlisted site resolver and a bounded lazy pool registry. Only the
+registry creates pools; site and actor context are explicit in requests and jobs.
+Idle expiry and global connection budgets must account for every process role.
 
-Scripting and isolation decisions are tracked in [SCRIPTING.md](SCRIPTING.md);
-Frappe external paths and migration notes are in
-[FRAPPE_CONVENTIONS.md](FRAPPE_CONVENTIONS.md). No implementation is authorized
-by this proposal.
+Production site count is unspecified. Site count affects pool, worker and runner
+budgets, not the framework's features or database-per-site contract. Do not
+hard-code a tenant ceiling or claim a production capacity. Use two isolated
+sites for correctness; define load/resource targets before capacity acceptance.
+
+## Implementation candidates — not selected
+
+| Area | Recommendation | Evidence / approval gate |
+| --- | --- | --- |
+| Toolchain | Propose Go 1.27.5 in a pinned build container | Official stable release; host is 1.25.1. No host upgrade installed |
+| PostgreSQL | Propose 18.7 for initial evaluation | Pinned Frappe CI uses 18.0; current supported 18-series minor is 18.7. M1 must prove oracle viability |
+| Gin | Propose 1.12.0 | User selected Gin; release reviewed, project compatibility untested |
+| PostgreSQL driver | Propose pgx v5.11.0 and its pool | Driver is a new dependency needing approval; no static ORM assumed |
+| Redis client | Propose go-redis v9.24.1 | Client approval and actual command/namespace behavior tests required |
+| Redis service | Evaluate 8.12.2 with separate cache/queue policies | Release reviewed; compatibility and image digest remain unverified |
+| Goja | Language/runtime selected; resolve immutable revision before first SDK integration | Do not treat a branch or the latest documentation as a dependency pin |
+| Socket.IO | Evaluate zishang520's current v3 server modules | Project advertises v4 support; test with the pinned 4.8.4 client before selecting |
+| Jobs | Compare a framework-owned Redis engine with an Asynq adapter | Preserve queue/job behavior; no arbitrary queue library is already compatible |
+| Logging/quality | Propose slog, gofmt, vet and targeted tests | Baseline checks are mandatory after Go exists; additional tooling needs review |
+| CLI/config | Preserve site JSON config and site/app command contracts | Executable/library and environment mapping remain open |
+| Edge/operations | Propose a Compose edge proxy plus persistent site volumes | Proxy, TLS, backup policies and image digests remain open |
+| CI | Locally runnable checks before a provider-specific pipeline | No remote or CI provider selected |
+
+These are dated research candidates, not a tested bill of materials. Resolve and
+record image digests, dependency sums and exact runtime pins in the approved
+milestone that adopts them. New versions do not update automatically.
+
+The Frappe oracle needs Python >=3.14,<3.15 and Node >=24; host Python is 3.12.3
+and Node is 24.20.0. Propose isolated oracle/build containers. Python remains
+reference/test infrastructure only. Do not reuse the original bench environment.
+
+## Tenant-authored Goja scripts
+
+Tenant administrators may author scripts; tenants are mutually untrusted.
+The isolation requirements and pending process design are in
+[SCRIPTING.md](SCRIPTING.md). No production isolation boundary is proven.
+
+## Templates: compare before choosing
+
+JavaScript/Goja remains the script language regardless of the template decision.
+
+| Option | Existing Frappe template conversion | Integration cost / limitation |
+| --- | --- | --- |
+| Gonja/Jinja-style Go engine | Lowest potential syntax conversion | Implement/test Frappe globals, filters, methods, escaping and context; library compatibility claims are not parity evidence |
+| Go html/template | Broad syntax/template conversion | Standard-library engine with contextual escaping, but layouts/helpers and behavior need adaptation |
+| Scriggo templates | Broad syntax/expression conversion | Inheritance/macros and Go expressions; introduces a distinct template language and does not preserve Jinja automatically |
+
+Recommendation: evaluate Gonja against a pinned template corpus first. Compare
+loops, macros, inheritance/includes, missing values, escaping, dates/currency,
+locale, authorized document helpers and error locations. No Python helper
+execution is permitted. Template-authored capabilities must not expose raw Go
+objects, credentials, arbitrary files/network or unscoped database access.
+
+### Evaluation plan — draft, no engine selected
+
+Freeze a framework-only corpus at the approved source pin. Corpus paths below
+are relative to `reference/frappe/frappe/`: `www/login.html` and
+reachable `templates/web.html`/`templates/base.html`;
+`templates/print_formats/standard.html` and
+`templates/print_formats/standard_macros.html`;
+`templates/print_format/print_format.html`;
+`templates/emails/auto_email_report.html`; fixtures from
+`tests/test_report_print_format.py`; and scenarios from
+`website/doctype/web_template/test_web_template.py`. Include inline Notification
+subject/body probes and record reachable dependencies. Compare Gonja,
+`html/template` and Scriggo on the same corpus, with fixed clock, locale,
+settings and data; capture exact HTML and side effects.
+
+| Check group | Required cases | Decision evidence |
+| --- | --- | --- |
+| Language/layout | Dynamic extends/includes, app precedence, `super`, `self`, macros/defaults/context, whitespace, loops, mapping/attribute lookup, namespace | Exact output; classify unchanged, adapter, rewrite, approved difference or unsupported; count affected templates/helpers and maintenance cost |
+| Values/security | Raw/explicit escape, `safe`, JSON, null/missing/default/nested missing, denied attributes, error locations and Guest error redaction | Frappe uses Jinja `DebugUndefined` and does not explicitly set autoescape; Gonja `StrictUndefined` is not proven equivalent |
+| Frappe context | `_`, locale/date/currency/number/RTL/assets, `doc.get_formatted` and child context, hook filters, `json`, `len`, `int`, `str`, `flt`, `global_date_format`, `markdown`, `abs_url`, scoped reads | Record restricted helper observations: pinned `get_all` bypasses permission checks; restricted globals still expose generic read queries and guarded HTTP. Do not adopt these automatically or silently restrict their behavior. A permission-aware scoped SDK is a proposal; behavior differences require an explicit user decision |
+| Entry points | Named-path default globals versus inline overrides; `safe_render`, `restrict_globals` and `safe_render_flags` | Treat as distinct controls and prove each against source behavior |
+| Tenant boundary | Guest/allowed/denied actors on two sites with same names; concurrent globals, filters, loaders, caches, helpers, nested renders, resource exhaustion/recovery | Reject required behavior or boundary failures without mitigation; defer when evidence is missing; no raw Go objects, credentials, files/network or unscoped SQL |
+
+Allow only narrow, documented normalizations. D0 may explicitly defer engine
+selection. Run this evaluation only under a separately approved plan after the
+isolated M1 oracle is available. Adoption requires runtime corpus results,
+tenant-isolation evidence and explicit user approval. HTML semantics
+are evaluated separately from PDF renderer, fonts, assets and pagination. The
+contract is source-derived; no oracle or engine tests have run.
+
+All candidates need an explicit isolation policy for untrusted template authors.
+Go html/template's security model assumes trusted authors and untrusted data;
+contextual escaping alone is not a sandbox for tenant-authored templates.
+
+Template rendering and PDF rendering are separate choices. Preserve HTML output
+semantics first; compare renderer output and asset access separately. No engine
+or renderer has been selected by this document.
+
+## Sources and evidence
+
+Source-derived template contract paths are relative to
+`reference/frappe/frappe/`: `utils/jinja.py`, `utils/safe_exec.py`,
+`tests/test_safe_exec.py`, `tests/test_website.py`, `tests/test_printview.py` and
+`utils/test_print_format_generator.py`. These are source expectations, not
+runtime proof. Repository-level source observations are relative to
+`reference/frappe/`: `pyproject.toml`, `package.json` and
+`.github/workflows/_base-server-tests.yml`; `config.py` is relative to
+`reference/frappe/frappe/`.
+Project observations: Go1.25.1, Python3.12.3, Node24.20.0, Docker29.1.3,
+Compose5.0.0. These observations are not a runtime lock.
+
+- https://go.dev/dl/?mode=json
+- https://www.postgresql.org/support/versioning/
+- https://gin-gonic.com/en/blog/releases/release120/
+- https://github.com/jackc/pgx/releases/tag/v5.11.0
+- https://github.com/redis/go-redis/releases/tag/v9.24.1
+- https://github.com/redis/redis/releases/tag/8.12.2
+- https://github.com/zishang520/socket.io
+- https://github.com/hibiken/asynq
+- https://github.com/NikolaLohinski/gonja
+- https://pkg.go.dev/html/template
+- https://scriggo.com/faq

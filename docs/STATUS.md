@@ -1,25 +1,28 @@
 # Handoff
 
-Current phase: D0 design review. Stack/scope selections in SPEC.md are approved;
-detailed architecture, coding standard, libraries/versions and milestone plans
-remain proposals.
+Current phase: D0 design preparation. Bootstrap commit 0c2c428 is complete.
+Approved stack/scope is in SPEC.md; D0 and all implementation milestones remain
+unapproved. No new commit is authorized by the user's instruction to continue.
 
-The user authorized one coherent bootstrap cleanup/setup first commit, including
-the full initial project baseline, conditional on exact-candidate checks and
-independent review. The coordinator owns staging and execution. This approval
-does not approve D0 or Go implementation. Future atomic commits need explicit
-candidate-specific user approval.
+Latest confirmed requirement: tenant administrators may author scripts, and
+tenants are mutually untrusted. Production site count is unspecified; do not
+choose a capacity silently. The user requested template options and compatibility
+costs before selecting a template engine.
 
-No Go module or framework implementation exists. No runtime oracle or Emerald
-parity tests exist. The source lock is source-only; runtime dependencies,
-images/settings and oracle seed data still need pins. The original bench remains
-outside scope and untouched.
+Prepared working drafts in ARCHITECTURE.md and SCRIPTING.md: internal structure,
+version/client candidates, isolated toolchain approach, tenant-script isolation
+requirements and template comparison. PLAN.md includes an M1 planning outline.
+No dependency, service, runtime or framework code was installed or started.
 
-Next: finalize reviewable D0 documents; seek design approval; then prepare an
-M1 plan for approval before implementation.
+Verification: reference integrity passed for the pinned archive and 5,777 files.
+The independent source-derived template behavior contract has been returned and
+is recorded in ARCHITECTURE.md. An earlier Sol verifier quota failure is
+historical; source review is not runtime parity. No engine/oracle tests ran.
+At preparation time, isolated candidate checks and final review had not run.
+See the fingerprint-bound session results for their current status; neither
+constitutes D0 acceptance or runtime proof.
 
-Current retained authority: SPEC.md (scope/stack), PLAN.md (draft milestones),
-ARCHITECTURE.md and CODING_STANDARD.md (proposals), SCRIPTING.md (confirmed
-language and open runtime design), AGENT_WORKFLOW.md and templates/ATOMIC_TASK.md
-(process), FRAPPE_CONVENTIONS.md and SOURCE_MAP.md (source notes),
-COMPATIBILITY.md (evidence status).
+Next: D0 may explicitly defer template-engine selection. Present the bounded
+M1 oracle plan for approval; after the isolated oracle is available, seek approval
+of a separate template-evaluation plan. Return its evidence and recommendation
+for explicit user selection. Preserve approval before every future atomic commit.

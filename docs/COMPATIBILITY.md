@@ -28,3 +28,15 @@ The source archive does not pin runtime dependencies, service images, settings o
 oracle data. Never reuse the original bench. Keep source expectations separate
 from runtime differential evidence, explain normalizations and retain meaningful
 differences.
+
+## Current D0 work
+
+Tenant-admin script authoring and mutually untrusted tenants are confirmed
+requirements, not implemented isolation. Architecture/template choices remain
+proposals. Reference integrity was checked for the pinned archive and 5,777
+files. An independent source-derived template behavior contract is recorded in
+ARCHITECTURE.md; it is not runtime evidence. No engine, oracle or Emerald runtime
+cases were executed. At preparation time, isolated checks and final review had
+not run; see the fingerprint-bound session results for current candidate status.
+An earlier verifier quota failure is historical and does not replace the returned
+contract.
