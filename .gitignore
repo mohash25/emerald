@@ -1,0 +1,7 @@
+/reference/frappe/
+/reference/frappe.tar.gz
+/.cache/
+/bin/
+/.env
+__pycache__/
+*.pyc

@@ -1,0 +1,28 @@
+{
+  "format_version": 1,
+  "captured_at_utc": "2026-12-12T10:13:07.801921+00:00",
+  "framework": {
+    "name": "frappe",
+    "version": "16.61.0",
+    "tag": "v16.61.0",
+    "commit": "8b19f8c8e334b48e14ecee7231a1a98774c2ebd5",
+    "tree": "949e48e52d35956b9c8e221a02cf17ff34013368",
+    "origin": "https://github.com/frappe/frappe.git",
+    "observed_branch": "version-16",
+    "original_path": "/home/frappe/frappe-bench-v16/apps/frappe",
+    "working_tree_clean_at_capture": true
+  },
+  "snapshot": {
+    "archive": "reference/frappe.tar.gz",
+    "source": "reference/frappe",
+    "sha256": "1d13ae111c16a6582f112b1ea54e8998c5efeb23266f3d1d83f5eaf0ec5e8d90",
+    "tracked_source_only": true
+  },
+  "dependency_manifest_sha256": {
+    "pyproject.toml": "f0a1512361db63a85cbdfd673896d88aff850143e6e07fe8d1fc547bae72621b",
+    "package.json": "4e18dc5d97bf61b71eac1959d4c8bf26b8a1a5255a4f3f075e914963b29881d5",
+    "yarn.lock": "b677011119c9da03cc6522c70c3fc8d223e0c9a9def9be73cf588b1ebabdd9df"
+  },
+  "runtime_pinned": false,
+  "scope": "frappe_framework_only"
+}

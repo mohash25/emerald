@@ -1,0 +1,19 @@
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
+service_tier = "default"
+
+[agents]
+enabled = true
+max_concurrent_threads_per_session = 3
+
+[agents.behavior_verifier]
+description = "Independent pinned-Frappe behavior contract and candidate scenario verification."
+config_file = "agents/behavior_verifier.toml"
+
+[agents.atomic_implementer]
+description = "Implement one approved bounded task with tests and docs; never commit."
+config_file = "agents/atomic_implementer.toml"
+
+[agents.commit_reviewer]
+description = "Fresh independent review of complete candidate and evidence."
+config_file = "agents/commit_reviewer.toml"
