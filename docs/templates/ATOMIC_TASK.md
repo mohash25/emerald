@@ -1,54 +1,25 @@
-# Atomic task <ID> — <short goal>
+# Atomic task <ID> — <goal>
 
-Status: draft | approved-task | implementing | verifying | reviewing |
-awaiting-user-commit-approval | committed | blocked
+Use this in the session; do not create a separate file unless it helps the task.
+Keep the initial packet normally under 150 words; link detail instead of copying it.
 
-## Authority and scope
+- Authority: approved scope/milestone and user decision.
+- Goal, exact writer paths and exclusions:
+- Acceptance cases and required checks:
+- Behavior/parity contract: existing source pin/contract, changed scenarios/expectations, or
+  NOT_APPLICABLE with reason.
+- Routing: writer/reviewer; verifier for changed Frappe behavior or parity contracts; effort
+  escalation only with reason.
+- Budget: routine target a few minutes; checkpoint after five; count agent calls.
+- Commit subject proposal (not commit approval):
 
-- Approved design/milestone and user decision reference:
-- Goal and exclusions:
-- Candidate base commit (or EMPTY for unborn repository):
-- Exact permitted implementation paths:
-- Proposed atomic commit message (not commit approval):
-- Dependency/stack changes needing separate decisions:
-- Task owner/model/effort:
+## Completion record
 
-## Independent behavior contract
-
-- Verifier/model/effort:
-- Pinned Frappe commit and reference integrity result:
-- Scenario IDs, upstream files/symbols and fixtures/settings:
-- Actor/site, actions, observable outputs/state/order:
-- Allowed normalizations and explicitly approved differences:
-- Required checks:
-- Runtime parity applicability and blockers:
-
-## Candidate and evidence
-
-- Exact included paths/hunks (including untracked, deletions and symlinks):
-- Content hashes and file modes, plus aggregate candidate fingerprint:
-- Isolated baseline-plus-candidate materialization and exact blob verification:
-- Declared external fixtures/reference archives/services:
-- Preliminary workspace-only checks (not final evidence):
-- Actual candidate-specific commands/results and evidence locations:
-- Verifier verdict, fingerprint and limits:
-- Fresh reviewer/model/effort, verdict, findings and fingerprint:
-- Fix/reverification/re-review records:
-- Remaining unrelated workspace changes:
-
-## User commit decision
-
-- Exact candidate and message presented:
-- Purpose, actual checks, gaps and risk presented:
-- Explicit user response/reference (leave blank until received):
-- Scope approved and conditions:
-- Any later changes requiring renewed approval:
-
-## Commit result (coordinator only)
-
-- Verify HEAD/base has not changed:
-- Inspect ENTIRE staged delta; reject unrelated pre-staged paths:
-- Verify staged content/modes equal the approved reviewed candidate:
-- Commit hash:
-- Committed paths:
-- Remaining changes and next task:
+- Base, complete manifest and fingerprint; excluded workspace changes:
+- Exact test materialization; partial candidates isolated; external fixtures:
+- Actual checks and results; reused evidence and unchanged input identity:
+- Independent verdict and limits; batched fixes/delta recheck if needed:
+- Elapsed time and agent calls:
+- Exact candidate/message presented; explicit user commit approval:
+- Coordinator verifies unchanged base and ENTIRE staged delta; commit hash:
+- Remaining work and meaningful handoff:

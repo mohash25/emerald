@@ -1,94 +1,92 @@
 # Agent workflow
 
-This applies to explicitly authorized setup/documentation and to implementation
-after D0 and the specific milestone plan are approved. Setup authorization does
-not authorize Go implementation. See SPEC.md for decisions and STATUS.md for the
-current handoff.
+User priority: a large project needs short feedback loops and controlled usage.
+Use approved task scope and existing decisions. Commit approval remains separate.
 
-## Roles and model policy
+## Routing and effort
 
-| Role | Configured model | Work |
+| Work | Implementation | Independent review |
 | --- | --- | --- |
-| coordinator | gpt-6.2-sol, medium | Owns scope, orchestration and user decisions. |
-| behavior_verifier | gpt-6.2-sol, high | Independently derives pinned-Frappe behavior and verifies scenarios. |
-| atomic_implementer | gpt-6-luna, high | Sole writer for one bounded approved task. |
-| commit_reviewer | gpt-6.2-sol, high | Fresh independent review of the complete candidate and evidence. |
+| Docs/config/mechanical edits | Coordinator directly | Sol medium |
+| Routine implementation | Luna medium | Sol medium |
+| Frappe behavior or parity-contract changes | Luna medium | Sol medium; verifier for changed contracts |
+| Difficult correctness blocker | Luna/Sol medium first | Announced Sol high only when its concrete benefit warrants the cost |
 
-The project defaults use standard speed. Do not claim lower concurrency reduces
-total usage. The coordinator may explicitly announce an Astra high verifier and
-Astra xhigh reviewer for permissions, tenant isolation, transactions,
-migrations, Goja isolation or complex parity. Role files set model fields, so
-escalate using an explicit ad-hoc role with the same instructions; do not assume
-spawn settings override them. The implementer escalates only after a concrete
-blocker; the coordinator may assign Sol/high. If a model is unavailable, report
-it before changing assignment. Never silently fall back.
+Route by effect, not file extension: parity-contract changes need a verifier even in documentation or test tooling. The configured defaults are Luna medium and Sol medium. No Astra models are permitted. Effort stays at medium or lower by default;
+security labels and task categories do not automatically increase it. Only a
+demonstrated blocker with clear expected benefit can justify announced Sol/high.
+Use an explicit ad-hoc override in that exception; do not assume a prompt
+overrides role-file settings. No silent fallback or automatic escalation. Coordinator defaults
+remain Sol medium, standard speed. Lower concurrency alone does not save tokens.
+Roles inherit parent permissions; write boundaries are workflow policy.
 
-Roles inherit parent permissions; role boundaries are workflow policy, not
-separate sandboxes. Use one writer per task. No nested agents or agent commits.
-Only independent read-only checks may run in parallel, and only over a frozen
-candidate.
+## Cost controls
 
-## Usage efficiency
+- Send a task packet normally under 150 words: goal, exact paths, acceptance
+  cases/checks, exclusions and evidence/contract references. Do not copy history.
+  Add detail only when needed for correctness. Keep reports normally under 200 words.
+- Routine tasks use at most one implementer call and one reviewer call initially.
+  Docs/config need no implementer call. New/changed Frappe behavior or parity contracts add a verifier call;
+  reuse its existing contract at the same source pin when behavior is unchanged.
+- One writer at a time. No nested agents, speculative research, extra engines,
+  generalized tooling or tests beyond the approved acceptance needs.
+- Verify source integrity once per session before upstream inspection. Recheck
+  after reference changes; do not repeatedly scan the same frozen 5,777 files.
+- Coordinator ensures one required-check run per candidate, accepting implementer evidence when tested input identity matches. Only missing or invalidated checks run again. Reviewers consume actual
+  recorded evidence and independently reproduce suspicious/critical cases;
+  they do not automatically rerun the entire suite or re-hash unchanged baselines.
+- Batch all review findings into one response. After fixes, the same reviewer
+  checks the correction delta and affected tests, confirms other candidate
+  content is unchanged, and binds a new verdict to the new fingerprint.
+  Do not restart broad reviews or rediscover the unchanged source contract.
+- After one correction round, recurring failures trigger coordinator diagnosis
+  and a scope check, not more agents or speculative test expansion. Fix required
+  defects; never label a failed check PASS or skip a required gate.
+- Aim for a reviewable routine candidate in a few minutes. At five minutes,
+  report a concrete blocker or reduce optional scope. Do not start another model
+  merely to request progress. Record elapsed time and agent-call count briefly
+  in the final task report; do not claim a measured speedup without evidence.
 
-Keep task packets concise and include relevant paths instead of the full chat or
-historic docs. Reuse a behavior contract only for the same source pin and
-unchanged behavior; extend scenarios when affected behavior changes. Prefer
-deterministic comparisons and concise evidence summaries. Rerun checks when
-candidate changes or failures make it necessary; obtain fresh independent review
-for every changed candidate.
+## Commit lifecycle
 
-## Atomic task lifecycle
+1. Confirm approved scope and milestone authority. Put the short task packet in
+   the session; a separate task document is optional. Use the template when useful.
+2. For changed Frappe behavior or parity contracts, obtain/reuse the independent source-derived
+   contract before implementation. Record source pin, scenarios and permitted
+   normalizations. Otherwise mark behavior verification NOT_APPLICABLE and why.
+3. Implement the smallest useful slice. Finish acceptance checks and expected
+   error handling before requesting review. Coordinator handles small edits;
+   use the cheap implementation role for substantive code.
+4. Freeze base plus complete candidate, including untracked paths, deletions,
+   exact bytes and Git modes/symlinks. Fingerprint SHA-256 over canonical sorted-key
+   JSON `{base, files}`, with lexicographic paths/status/mode/content hashes.
+   A complete intended working tree can serve as the test materialization if
+   its identity is checked before/after and external fixtures are declared.
+   Isolate partial candidates and unrelated workspace changes; do not test omitted code.
+5. Ensure applicable checks ran once, accepting matching implementer evidence. Reuse results only when their code, configuration,
+   fixtures and environment inputs remain unchanged; record that identity.
+   Runtime code changes require affected tests again. Pure prose changes require
+   documentation checks, not rerunning unchanged runtime tests. A required
+   unavailable oracle is BLOCKED. Source observations never establish parity.
+6. Give one fresh independent reviewer the diff, manifest and concise evidence.
+   The behavior verifier additionally checks changed framework behavior OR parity
+   contracts, using existing evidence. Plain setup/docs affecting neither need no verifier.
+   A revision gets a new manifest/fingerprint and affected checks. Reviewer
+   independently checks the fix delta; unchanged analysis remains usable.
+7. Present the exact candidate, subject, checks and gaps. Obtain explicit user
+   approval before each atomic commit. Only the coordinator stages/commits, after
+   verifying unchanged base and entire staged delta against that candidate.
+   A changed candidate needs renewed approval; silence is not approval.
 
-1. Confirm authority, exact paths, exclusions and checks. Use
-   docs/templates/ATOMIC_TASK.md. Framework code requires approved D0 and
-   milestone plan.
-2. Before implementation, the behavior verifier independently records source
-   paths, symbols/tests and acceptance scenarios. For docs/config work, runtime
-   behavior can be NOT_APPLICABLE with a reason.
-3. The atomic_implementer implements the bounded task within its assigned paths,
-   including needed tests and documentation. The implementer reports changes,
-   blockers and actual preliminary checks to the coordinator.
-4. The coordinator freezes a complete base-plus-candidate manifest before final
-   checks: base commit (or EMPTY), paths/status, exact content, modes, symlinks
-   and deletions, including untracked files. Declare external fixtures, archives
-   and services. Material edits require a new manifest and invalidate affected
-   evidence.
-5. Run required checks on an isolated materialization of the baseline plus
-   exactly the candidate. Workspace checks are preliminary. Required FAIL or
-   BLOCKED means no readiness claim; a required oracle unavailable at runtime is
-   BLOCKED, not parity. After each implementation slice, record actual
-   verification in docs/COMPATIBILITY.md and update docs/STATUS.md. Any exception
-   needs explicit user approval.
-6. Verifier checks the frozen candidate against the independent contract.
-   Reviewer freshly inspects the complete candidate manifest and evidence,
-   including scope, clarity, architecture and unapproved choices. A material
-   edit requires fresh checks and both reviews.
-7. Coordinator checks readiness and presents exact candidate, fingerprint,
-   paths, proposed subject/body, actual checks, reports, limitations and gaps.
-8. Approval rules: the user explicitly approved this bounded initial
-   bootstrap/cleanup as one coherent first commit, conditional on the required
-   checks and independent review. Once those gates pass, the coordinator does
-   not ask for duplicate approval of that exact scope. This does not approve D0
-   or implementation. Every later atomic commit requires its own explicit
-   candidate-specific approval after presentation; silence is never approval.
-9. After authorization, only the coordinator stages/commits and verifies the
-   unchanged base and entire staged delta, including pre-staged paths, against
-   the approved manifest and fingerprint. Reviewer does not stage or perform
-   this post-approval staged-delta check. Any mismatch blocks commit and requires
-   correction, fresh review and renewed approval. Commit once, report hash and
-   remaining changes.
+## Evidence and handoff
 
-Fingerprint: SHA-256 over UTF-8 canonical JSON with sorted keys and lexicographic
-paths; include base and each path's status, Git mode, content SHA-256, symlink
-target or deletion. Fingerprint exact partial-staging blobs if used.
-
-## Evidence
-
-Report PASS, FAIL, BLOCKED or NOT_APPLICABLE per applicable check with actual
-commands and evidence. Source review is not runtime proof. Do not claim skipped
-scenarios passed. Keep compatibility status precise. A PASS applies only to the
-executed scenarios.
-
-No dedicated test harness is needed for this workflow. Review a focused diff and
-repository status for docs/config changes; run checks required by the task and
-approved plan.
+Report PASS, FAIL, BLOCKED or NOT_APPLICABLE, actual commands/results, and
+external fixtures. Keep detailed logs outside the conversation; link them.
+STATUS changes at meaningful task/milestone handoffs. COMPATIBILITY changes when
+framework behavior or parity evidence changes, not for every tooling/prose edit.
+Write observed results before final freeze; put final fingerprint-bound check/
+review verdicts in the session evidence. Do not edit the candidate merely to
+replace “review pending” with “review passed” and restart review.
+Do not create progress diaries, duplicate decision documents or a bespoke review
+harness for small tasks. Keep one active review snapshot; discard superseded
+agent-generated snapshots once no agent uses them. Never delete user artifacts.

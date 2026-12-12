@@ -1,28 +1,27 @@
 # Handoff
 
-Current phase: D0 design preparation. Bootstrap commit 0c2c428 is complete.
-Approved stack/scope is in SPEC.md; D0 and all implementation milestones remain
-unapproved. No new commit is authorized by the user's instruction to continue.
+Priority: fix orchestration cost before resuming implementation. The user
+requested a much simpler workflow after M1-A consumed excessive time/tokens,
+with a 20x efficiency target. This is a target, not a measured improvement.
 
-Latest confirmed requirement: tenant administrators may author scripts, and
-tenants are mutually untrusted. Production site count is unspecified; do not
-choose a capacity silently. The user requested template options and compatibility
-costs before selecting a template engine.
+The workflow update uses conditional behavior verification, routine medium
+effort, direct coordinator handling of small docs/config edits, one independent
+review per commit, batched fixes and focused rechecks. Unchanged source contracts
+and check results may be reused with their input identity. Required tests and
+candidate-specific user commit approval remain. Models are Luna/Sol only; Astra
+is forbidden. Medium or lower is the default effort. Announced Sol/high is an
+exception requiring a demonstrated blocker and clear benefit, not a risk label.
 
-Prepared working drafts in ARCHITECTURE.md and SCRIPTING.md: internal structure,
-version/client candidates, isolated toolchain approach, tenant-script isolation
-requirements and template comparison. PLAN.md includes an M1 planning outline.
-No dependency, service, runtime or framework code was installed or started.
+M1-A implementation is parked, uncommitted, in separate working-tree changes:
+image lock, reference-only preflight/test utilities and associated design/docs.
+Its last reviewed candidate was 5748a266ed729803099393e3ed5f28dddf9fedf4e6fffce5409c76a19599fce0.
+Nine tests, offline validation and live read-only Docker preflight passed on
+that snapshot. These are preflight results, not oracle/framework parity.
+The workflow update changes STATUS, so do not reuse that candidate fingerprint
+for a later commit; freeze the intended M1-A delta again and reuse only evidence
+whose inputs are unchanged.
 
-Verification: reference integrity passed for the pinned archive and 5,777 files.
-The independent source-derived template behavior contract has been returned and
-is recorded in ARCHITECTURE.md. An earlier Sol verifier quota failure is
-historical; source review is not runtime parity. No engine/oracle tests ran.
-At preparation time, isolated candidate checks and final review had not run.
-See the fingerprint-bound session results for their current status; neither
-constitutes D0 acceptance or runtime proof.
-
-Next: D0 may explicitly defer template-engine selection. Present the bounded
-M1 oracle plan for approval; after the isolated oracle is available, seek approval
-of a separate template-evaluation plan. Return its evidence and recommendation
-for explicit user selection. Preserve approval before every future atomic commit.
+Approved foundation: modular Go, explicit site/actor/transaction context,
+coding standard and M1-A. Detailed engines, complete D0 and M1-B/C remain
+unapproved. No commit approval has been given for M1-A or this workflow fix.
+Do not combine the parked implementation into the workflow commit.
