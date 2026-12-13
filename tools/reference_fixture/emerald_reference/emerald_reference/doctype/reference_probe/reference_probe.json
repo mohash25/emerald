@@ -1,0 +1,36 @@
+{
+  "doctype": "DocType",
+  "name": "Reference Probe",
+  "module": "Emerald Reference",
+  "autoname": "field:probe_id",
+  "naming_rule": "By fieldname",
+  "engine": "InnoDB",
+  "field_order": [
+    "probe_id",
+    "marker"
+  ],
+  "fields": [
+    {
+      "fieldname": "probe_id",
+      "fieldtype": "Data",
+      "label": "Probe ID",
+      "reqd": 1,
+      "unique": 1
+    },
+    {
+      "fieldname": "marker",
+      "fieldtype": "Data",
+      "label": "Marker",
+      "reqd": 1
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "create": 1,
+      "delete": 1,
+      "read": 1,
+      "write": 1
+    }
+  ]
+}

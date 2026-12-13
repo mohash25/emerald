@@ -28,7 +28,7 @@ selection. No remote exists. M1-A pins only versioned linux/amd64 oracle image r
 
 ## Design and delivery authority
 
-The technologies and scope above, modular Go foundation, explicit site/actor/transaction context and coding-standard foundation are approved. Detailed architecture, libraries/versions, execution design and milestone plans remain proposals. Review them in D0, then obtain explicit design approval.
+The technologies and scope above, modular Go foundation, explicit site/actor/transaction context and coding-standard foundation are approved. D0 is accepted for native reference setup and M1-B is approved. Detailed feature engines, libraries/versions, execution design and later milestone plans still need their own decisions.
 Obtain approval of each concrete milestone plan before Go implementation;
 accept milestone results before advancing. See [PLAN](docs/PLAN.md),
 [ARCHITECTURE](docs/ARCHITECTURE.md), [CODING_STANDARD](docs/CODING_STANDARD.md),
@@ -42,7 +42,8 @@ approval after the exact candidate and evidence are presented.
 
 The source snapshot is frozen under `reference/frappe/`; verify it with
 `python3 tools/check_reference.py` before upstream inspection. Application dependencies, system packages, settings, oracle fixtures and startup remain unpinned. M1-A separately pins image metadata only; it does not establish an oracle runtime.
-Use an isolated framework-only oracle, never the original bench. Distinguish
-source review from runtime differential evidence and document meaningful
-differences. See [COMPATIBILITY](docs/COMPATIBILITY.md),
+Use an isolated framework-only oracle. M1-B reuses the installed Python
+environment and pinned Frappe checkout read-only, with project-owned sites,
+processes and data. Distinguish source review from runtime differential evidence
+and document meaningful differences. See [COMPATIBILITY](docs/COMPATIBILITY.md),
 [FRAPPE_CONVENTIONS](docs/FRAPPE_CONVENTIONS.md) and [SOURCE_MAP](docs/SOURCE_MAP.md).

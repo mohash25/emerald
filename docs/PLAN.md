@@ -2,7 +2,7 @@
 
 ## Approval state
 
-M1-A is the only approved implementation task in progress. The user approved the modular Go foundation, explicit site/actor/transaction context and coding-standard foundation, plus M1-A image pin and read-only preflight. D0 as a whole, detailed engines and dependencies, and M1-B/M1-C are not approved. The bootstrap commit is complete.
+The modular Go foundation, explicit site/actor/transaction context, coding standard and M1-A image preflight are approved. The user accepted D0 for native reference setup and approved M1-B on the existing bare-metal runtime. Detailed feature engines and dependencies and M1-C need separate decisions.
 
 ## D0: Design baseline
 
@@ -50,12 +50,15 @@ The entire pinned framework remains in scope. ERPNext remains excluded.
 
 ## M1 planning outline
 
-M1-A is approved within the bounds below. M1-B and M1-C remain proposals and require separate concrete plans and approval before work:
+M1-A and native M1-B are approved within the bounds below. M1-C requires its own concrete plan and approval.
 
 - M1-A (approved, image preflight only): pin immutable linux/amd64 image references and validate lock/source binding. The preflight checks Docker CLI, Compose version and daemon platform; it does not pull/build/start images, test network access, install toolchains or claim oracle readiness.
-- M1-B: build a framework-only oracle with newly generated test credentials,
-  a dedicated fixture app, two sites, reproducible seed/reset and separate
-  PostgreSQL/Redis/files/network resources. Do not reuse the original bench.
+- M1-B (approved, native): use the existing installed Python environment and
+  pinned Frappe source read-only. Create two framework-only sites with a dedicated
+  fixture app and fresh credentials. Manage project-owned PostgreSQL, Redis,
+  files and loopback ports. Check authenticated document and cache reads,
+  public file routing, database role separation and unknown hosts before and
+  after a full reset. Record the observed runtime and fixture provenance.
 - M1-C: add a small Go standard-library HTTP capture/comparison harness using
   the proposed container toolchain. This may introduce the Go module for test
   tooling; it does not introduce the document engine. Capture source/runtime/

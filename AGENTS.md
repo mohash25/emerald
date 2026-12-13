@@ -41,9 +41,11 @@ behavior or parity evidence changes. Do not create documentation review loops.
 
 Verify the frozen reference once per session before first source inspection;
 reuse that result unless the archive, lock or extracted source changes.
-Use python3 tools/check_reference.py. Never touch the original bench at
-/home/frappe/frappe-bench-v16 or its services/data. The oracle is isolated and
-framework-only; source review is not runtime parity.
+Use python3 tools/check_reference.py. The approved native oracle may read the
+installed interpreter, dependencies and pinned Frappe checkout under
+/home/frappe/frappe-bench-v16. Keep its sites, processes and data under Emerald's
+.cache/reference and leave the original bench's sites, services and data alone.
+The oracle is framework-only; source review is not runtime parity.
 Preserve unknown metadata, raw/effective distinctions, Frappe paths and patches.
 Use explicit site/actor/transaction context, permission-aware reads, parameterized
 SQL and exact decimals where required. Go/Gin/PostgreSQL application code and

@@ -24,9 +24,36 @@ affect compressed bytes; retain the captured archive instead of changing its
 hash casually. Investigate tooling and commit/tree identity if reproduction
 differs. Source repinning requires a separate review.
 
-This freezes source only. Dependency manifest hashes are not installed runtime
-versions. Go/PostgreSQL and runtime choices are tracked in the design documents.
-The original bench is untouched and is not a runtime dependency.
+This freezes source only. Dependency manifest hashes describe source inputs.
+Go/PostgreSQL and runtime choices are tracked in the design documents.
+
+## M1-B native reference
+
+Run from the repository root as an unprivileged user with access to the installed
+Frappe environment. The launcher uses the existing Frappe interpreter and
+checkout under `/home/frappe/frappe-bench-v16`, PostgreSQL 16 tools under
+`/usr/lib/postgresql/16/bin` and `/usr/bin/redis-server`.
+
+```sh
+python3 tools/reference.py up
+python3 tools/reference.py check
+python3 tools/reference.py reset
+python3 tools/reference.py check
+python3 tools/reference.py down
+```
+
+`info` shows loopback ports, process status and the provenance path. `down`
+stops owned processes and keeps their data and logs. `reset` stops them, removes
+the project-owned `.cache/reference` directory and creates fresh sites and
+credentials. Save any diagnostic logs you need before resetting.
+
+The launcher keeps PostgreSQL, Redis, the HTTP server, sites, credentials and
+logs under the private reference directory. The sites install Frappe and the
+project fixture. The original bench's sites and services are outside this
+runtime. Provenance records observed versions, installed apps, package inventory
+and settings/fixture hashes in `.cache/reference/provenance.json`. The Docker
+image lock is separate. These local observations cover the native fixture
+checks and provide inputs for later Emerald differential tests.
 
 ## M1-A image preflight
 

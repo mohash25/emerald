@@ -1,0 +1,6 @@
+app_name = "emerald_reference"
+app_title = "Emerald Reference"
+app_publisher = "Emerald"
+app_description = "Two-site isolation fixture for the Frappe reference"
+app_email = "reference@example.test"
+app_license = "MIT"

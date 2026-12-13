@@ -5,16 +5,15 @@ default; no Astra. Higher effort requires a demonstrated blocker and clear
 benefit. Reuse unchanged contracts and test inputs; keep independent review
 and candidate-specific commit approval.
 
-M1-A artifacts have passed nine black-box tests, offline lock validation and
-live read-only Docker preflight (Compose 5.0.0, linux/amd64). Images are pinned;
-the complete oracle, system packages, fixtures/settings and startup remain
-unverified. Python utilities are reference/test tooling, not Emerald production.
+M1-A was committed as `0e25ce9` after nine black-box tests, offline lock
+validation and live read-only Docker preflight passed with Compose 5.0.0 on
+linux/amd64. The Docker oracle still needs startup validation.
 
-The workflow commit changed no M1-A runtime/test inputs. The continued M1-A
-candidate reuses that evidence; its exact manifest and review/commit decisions
-are reported in the session. This handoff is not itself a commit approval.
-
-Approved: modular Go foundation, explicit site/actor/transaction context,
-coding standard and M1-A. Complete D0, detailed feature engines and M1-B/C
-remain unapproved. Next implementation is the isolated framework-only oracle,
-after explicit D0 approval and approval of a concrete M1-B plan. Never use the original bench.
+The user accepted D0 for native reference setup and approved M1-B with
+the installed bare-metal Python environment and pinned Frappe source. The native
+lifecycle and two-site fixture are in tools/reference.py and tools/reference_fixture.
+Both sites passed native acceptance before and after a full reset. The reset
+rotated all five credentials, and the reference services stopped cleanly after
+the checks. See reference/README.md for commands and docs/COMPATIBILITY.md for
+the observed runtime. M1-B commit approval is tracked in the session. Detailed
+feature engines and M1-C still require separate decisions.
