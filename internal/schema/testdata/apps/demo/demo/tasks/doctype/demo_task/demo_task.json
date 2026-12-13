@@ -1,0 +1,17 @@
+{
+ "doctype": "DocType",
+ "name": "Demo Task",
+ "module": "Emerald Reference",
+ "autoname": "hash",
+ "field_order": ["title", "description", "completed", "estimate"],
+ "fields": [
+  {"fieldname": "title", "fieldtype": "Data", "label": "Title", "reqd": 1},
+  {"fieldname": "estimate", "fieldtype": "Currency", "label": "Estimate"},
+  {"fieldname": "completed", "fieldtype": "Check", "label": "Completed"},
+  {"fieldname": "description", "fieldtype": "Text", "label": "Description", "permlevel": 1}
+ ],
+ "permissions": [
+  {"role": "System Manager", "read": 1, "create": 1, "write": 1},
+  {"role": "System Manager", "permlevel": 1, "read": 1}
+ ]
+}

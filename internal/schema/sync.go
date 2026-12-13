@@ -1,0 +1,84 @@
+package schema
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
+)
+
+var (
+	// ErrUnsupportedSchema reports a definition or schema change outside additive sync.
+	ErrUnsupportedSchema = errors.New("unsupported DocType schema")
+	// ErrSiteMismatch reports a sync addressed to a different site.
+	ErrSiteMismatch = errors.New("site does not match schema synchronizer")
+)
+
+// Synchronizer binds schema maintenance to one trusted site database.
+type Synchronizer struct {
+	site string
+	db   *sql.DB
+}
+
+// NewSynchronizer binds a site name to its database handle. The caller owns
+// the database and authenticates the operator before invoking schema sync.
+func NewSynchronizer(site string, db *sql.DB) (*Synchronizer, error) {
+	if strings.TrimSpace(site) == "" || db == nil {
+		return nil, errors.New("schema synchronizer requires a site and database")
+	}
+	return &Synchronizer{site: site, db: db}, nil
+}
+
+// SyncDocType imports one regular DocType JSON definition and synchronizes its
+// table. Existing data and columns are preserved. Catalog and DDL changes
+// become visible in a single commit.
+func (syncer *Synchronizer) SyncDocType(ctx context.Context, site string, data []byte) error {
+	if syncer == nil || syncer.db == nil || ctx == nil {
+		return errors.New("schema sync requires a configured synchronizer and context")
+	}
+	if site != syncer.site {
+		return ErrSiteMismatch
+	}
+	def, err := parseDefinition(data)
+	if err != nil {
+		return fmt.Errorf("parse definition on %q: %w", site, err)
+	}
+	if err := syncer.sync(ctx, def); err != nil {
+		return fmt.Errorf("sync DocType %q on %q: %w", def.name, site, err)
+	}
+	return nil
+}
+
+func (syncer *Synchronizer) sync(ctx context.Context, def definition) error {
+	tx, err := syncer.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	// Bootstrap and table inspection must see the preceding sync's commit.
+	// PostgreSQL advisory locks are scoped to the current site database.
+	const schemaLock int64 = 0x454d45525343484d
+	if _, err := tx.ExecContext(ctx, "SELECT pg_catalog.pg_advisory_xact_lock($1)", schemaLock); err != nil {
+		return fmt.Errorf("lock site catalog: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, createCatalog); err != nil {
+		return fmt.Errorf("bootstrap DocType catalog: %w", err)
+	}
+
+	var previous string
+	err = tx.QueryRowContext(ctx, `SELECT "source_json"::text FROM "tabDocType" WHERE "name" = $1`, def.name).Scan(&previous)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("read registered definition: %w", err)
+	}
+	if err := syncTable(ctx, tx, def, err == nil); err != nil {
+		return fmt.Errorf("synchronize table: %w", err)
+	}
+	if previous != def.source {
+		if err := storeDefinition(ctx, tx, def); err != nil {
+			return fmt.Errorf("register definition: %w", err)
+		}
+	}
+	return tx.Commit()
+}

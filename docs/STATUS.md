@@ -50,5 +50,13 @@ observations at the HTTP boundary. The adapter was committed as `83e871c`.
 The Gin v1.12.0 server constructor in `internal/web` mounts the named resource
 handler, selects configured sites by HTTP host and calls a site-scoped
 authenticator. The integration fixture uses separate PostgreSQL databases
-with the same ToDo name and different data. Production configuration loading,
-server startup and session and token authentication remain open.
+with the same ToDo name and different data. The Gin wiring was committed as
+`5e5a99d`. Production configuration loading, server startup and session and
+token authentication remain open.
+
+The M3 schema synchronizer in `internal/schema` imports regular DocType JSON
+into an Emerald site catalog and creates or adds supported PostgreSQL columns.
+The `Demo Task` integration fixture generated its schema from JSON, inserted a
+test record, re-synced, and retrieved the record through Gin. A live pinned
+Frappe probe matched the column signatures before and after the additive sync.
+The runnable create/read demo remains the next slice.

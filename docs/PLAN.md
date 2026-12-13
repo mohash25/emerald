@@ -110,3 +110,13 @@ authenticator and reader. Test the same ToDo name on two separate PostgreSQL
 databases, an unknown host, a site-scoped credential and the saved Frappe ToDo
 outcomes. Production configuration loading and session and token
 authentication are separate work.
+
+## M3 DocType schema sync slice
+
+Synchronize one regular DocType definition from its Frappe JSON path. Preserve
+the source definition, register base metadata, and create the table in a
+site-bound transaction. A repeat import preserves rows, and adding a supported
+field adds its column. Verify against the pinned PostgreSQL oracle and read a
+fixture record through Gin from the generated table. The runnable create/read
+demo, full migration lifecycle, and additional schema operations have their own
+acceptance checks.
