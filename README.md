@@ -22,8 +22,9 @@ The original bench remains untouched. Source artifacts are local; see
 ## Run the local DocType demo
 
 From the repository root, point the demo at a fresh PostgreSQL database. The
-server imports the [Demo Task definition](internal/schema/testdata/apps/demo/demo/tasks/doctype/demo_task/demo_task.json)
-on startup. Emerald creates the metadata and table.
+server imports the [Demo Task](internal/schema/testdata/apps/demo/demo/tasks/doctype/demo_task/demo_task.json)
+and [Demo Note](internal/schema/testdata/apps/demo/demo/tasks/doctype/demo_note/demo_note.json)
+definitions on startup. Emerald creates their metadata and tables.
 
 ```sh
 createdb emerald_demo
@@ -50,6 +51,16 @@ Copy the returned `data.name` into `name` and read the document.
 name='PASTE_DATA_NAME_HERE'
 curl -fsS "http://127.0.0.1:8080/api/resource/Demo%20Task/$name" \
   -H "Authorization: Bearer $EMERALD_DEMO_TOKEN"
+```
+
+Create a Demo Note through the same endpoint. The definition supplies the
+different fields and the default state, `Draft`.
+
+```sh
+curl -fsS http://127.0.0.1:8080/api/resource/Demo%20Note \
+  -H "Authorization: Bearer $EMERALD_DEMO_TOKEN" \
+  -H 'Content-Type: application/json' \
+  --data '{"subject":"A second DocType","publish_on":"2026-01-02"}'
 kill "$demo_pid"
 ```
 

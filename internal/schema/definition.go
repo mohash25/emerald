@@ -95,16 +95,16 @@ func parseDefinition(data []byte) (definition, error) {
 			return definition{}, fmt.Errorf("%w: field %q: %v", metadata.ErrInvalidMetadata, field.Name, err)
 		}
 		seen[field.Name] = true
-		result.fields = append(result.fields, metadata.StoredField{
+		storedField := metadata.StoredField{
 			Name: field.Name, Type: field.Type, Options: field.Options, PermLevel: field.PermLevel, Masked: field.Masked != 0,
-		})
+		}
+		result.fields = append(result.fields, storedField)
 
 		if field.Virtual != 0 || field.Unique != 0 || field.Indexed != 0 || field.NotNullable != 0 ||
 			field.Length != 0 || isConfigured(field.Precision) || isConfigured(field.Default) {
 			return definition{}, fmt.Errorf("%w: options on field %q", ErrUnsupportedSchema, field.Name)
 		}
-		switch field.Type {
-		case "Section Break", "Column Break", "Tab Break":
+		if storedField.IsLayout() {
 			continue
 		}
 		sqlType, ok := columnTypes[field.Type]

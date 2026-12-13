@@ -1,0 +1,78 @@
+package api
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+
+	"emerald/internal/document"
+)
+
+var (
+	// ErrUnknownSite reports a request outside the web layer's site routing.
+	ErrUnknownSite = errors.New("unknown request site")
+	// ErrUnauthenticated reports a request without an authenticated actor.
+	ErrUnauthenticated = errors.New("request actor is unauthenticated")
+)
+
+// DocumentRequest carries the trusted site, authenticated actor, and document operations
+// selected by the web layer for this request.
+type DocumentRequest struct {
+	Site    string
+	Actor   string
+	Reader  *document.Reader
+	Creator *document.Creator
+}
+
+// ResolveDocumentRequest resolves the route's site and authenticates its actor.
+// Callers can return ErrUnknownSite or ErrUnauthenticated for rejected requests.
+type ResolveDocumentRequest func(*http.Request) (DocumentRequest, error)
+
+func writeResourceDocument(w http.ResponseWriter, doc document.Document) {
+	// Encode before emitting headers so failures cannot leave partial data.
+	body, err := json.Marshal(resourceResponse{Data: doc})
+	if err != nil {
+		writeResourceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, body)
+}
+
+type resourceResponse struct {
+	Data document.Document `json:"data"`
+}
+
+type resourceError struct {
+	Type string `json:"exc_type"`
+}
+
+func writeResourceError(w http.ResponseWriter, err error) {
+	status, kind := http.StatusInternalServerError, "InternalServerError"
+	switch {
+	case errors.Is(err, ErrUnauthenticated):
+		status, kind = http.StatusUnauthorized, "AuthenticationError"
+	case errors.Is(err, ErrUnknownSite), errors.Is(err, document.ErrSiteMismatch),
+		errors.Is(err, document.ErrNotFound), errors.Is(err, document.ErrUnknownDocType):
+		status, kind = http.StatusNotFound, "DoesNotExistError"
+	case errors.Is(err, document.ErrPermissionDenied), errors.Is(err, document.ErrCreatePermissionDenied):
+		status, kind = http.StatusForbidden, "PermissionError"
+	case errors.Is(err, document.ErrMandatoryField):
+		status, kind = http.StatusExpectationFailed, "MandatoryError"
+	case errors.Is(err, document.ErrInvalidSelect):
+		status, kind = http.StatusExpectationFailed, "ValidationError"
+	case errors.Is(err, document.ErrInvalidRequest):
+		status, kind = http.StatusBadRequest, "ValidationError"
+	case errors.Is(err, document.ErrUnsupportedDocType), errors.Is(err, errUnsupportedReadOption):
+		status, kind = http.StatusNotImplemented, "NotImplementedError"
+	}
+	// Only the public exception type crosses the HTTP boundary.
+	body, _ := json.Marshal(resourceError{Type: kind})
+	writeJSON(w, status, body)
+}
+
+func writeJSON(w http.ResponseWriter, status int, body []byte) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	_, _ = w.Write(body)
+}

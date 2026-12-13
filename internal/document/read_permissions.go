@@ -9,8 +9,8 @@ import (
 )
 
 // ReadPolicy evaluates record access and grants additional field permission
-// levels. It receives the complete document and the site's read-only snapshot
-// for policy queries. A policy must leave the document and transaction intact.
+// levels. It receives the complete document and the operation's transaction.
+// Policy queries must be read-only and leave the document intact.
 type ReadPolicy func(ctx context.Context, tx *sql.Tx, site, actor string, doc Document) (ReadAccess, error)
 
 // ReadAccess permits a record read when Allowed is true. Level zero is

@@ -129,3 +129,13 @@ HTTP endpoint and read it back with the existing Gin resource handler.
 Compare the covered create, read and missing-title responses with the pinned
 Frappe API. Session authentication, general document writes and Desk form
 generation have separate scope.
+
+## M3 metadata-driven resource creation
+
+Use the site's synchronized DocType metadata to create regular records through
+`POST /api/resource/{doctype}`. Check the site's create policy and input field
+levels, apply supported defaults, validate required fields, assign ownership
+and generate a hash name. Insert in one transaction and apply read permissions
+to the response. Verify a second DocType using its JSON definition and the same
+Go route. Controller hooks, child writes, and other naming rules have separate
+scope.

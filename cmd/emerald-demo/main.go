@@ -13,13 +13,14 @@ import (
 	"net/netip"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
-const definitionPath = "internal/schema/testdata/apps/demo/demo/tasks/doctype/demo_task/demo_task.json"
+const definitionRoot = "internal/schema/testdata/apps/demo/demo/tasks/doctype"
 
 func main() {
 	listen := flag.String("listen", "127.0.0.1:8080", "loopback address for the local demo")
@@ -42,9 +43,17 @@ func run(address string) error {
 	if dsn == "" || token == "" {
 		return errors.New("set EMERALD_DEMO_DSN and EMERALD_DEMO_TOKEN")
 	}
-	definition, err := os.ReadFile(definitionPath)
-	if err != nil {
-		return fmt.Errorf("read demo definition from the repository root: %w", err)
+	paths, err := filepath.Glob(filepath.Join(definitionRoot, "*", "*.json"))
+	if err != nil || len(paths) == 0 {
+		return errors.New("run from the repository root with the demo DocType definitions")
+	}
+	definitions := make([][]byte, 0, len(paths))
+	for _, path := range paths {
+		definition, err := os.ReadFile(path)
+		if err != nil {
+			return fmt.Errorf("read demo definition: %w", err)
+		}
+		definitions = append(definitions, definition)
 	}
 
 	db, err := sql.Open("pgx", dsn)
@@ -59,7 +68,7 @@ func run(address string) error {
 	if err := db.PingContext(startup); err != nil {
 		return errors.New("connect to demo PostgreSQL database")
 	}
-	handler, err := newDemo(startup, db, host, token, definition)
+	handler, err := newDemo(startup, db, host, token, definitions...)
 	if err != nil {
 		return err
 	}
@@ -79,7 +88,7 @@ func run(address string) error {
 		defer cancel()
 		_ = server.Shutdown(shutdown)
 	}()
-	log.Printf("Synced Demo Task from %s", definitionPath)
+	log.Printf("Synced %d DocTypes from %s", len(definitions), definitionRoot)
 	log.Printf("Demo Task resource at http://%s/api/resource/Demo%%20Task", listener.Addr())
 	if err := server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
 		return err

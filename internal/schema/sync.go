@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"emerald/internal/database/postgres"
 )
 
 var (
@@ -59,8 +61,7 @@ func (syncer *Synchronizer) sync(ctx context.Context, def definition) error {
 
 	// Bootstrap and table inspection must see the preceding sync's commit.
 	// PostgreSQL advisory locks are scoped to the current site database.
-	const schemaLock int64 = 0x454d45525343484d
-	if _, err := tx.ExecContext(ctx, "SELECT pg_catalog.pg_advisory_xact_lock($1)", schemaLock); err != nil {
+	if _, err := tx.ExecContext(ctx, "SELECT pg_catalog.pg_advisory_xact_lock($1)", postgres.ModelSyncLock); err != nil {
 		return fmt.Errorf("lock site catalog: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, createCatalog); err != nil {

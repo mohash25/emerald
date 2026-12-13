@@ -1,0 +1,19 @@
+{
+ "doctype": "DocType",
+ "name": "Demo Note",
+ "module": "Emerald Reference",
+ "autoname": "hash",
+ "field_order": ["subject", "state", "copies", "publish_on", "details", "private_note"],
+ "fields": [
+  {"fieldname": "subject", "fieldtype": "Data", "label": "Subject", "reqd": 1},
+  {"fieldname": "state", "fieldtype": "Select", "label": "State", "options": "Draft\nReady"},
+  {"fieldname": "copies", "fieldtype": "Int", "label": "Copies"},
+  {"fieldname": "publish_on", "fieldtype": "Date", "label": "Publish On"},
+  {"fieldname": "details", "fieldtype": "JSON", "label": "Details"},
+  {"fieldname": "private_note", "fieldtype": "Text", "label": "Private Note", "permlevel": 1}
+ ],
+ "permissions": [
+  {"role": "System Manager", "read": 1, "create": 1, "write": 1},
+  {"role": "System Manager", "permlevel": 1, "read": 1}
+ ]
+}

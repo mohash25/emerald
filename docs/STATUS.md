@@ -64,4 +64,10 @@ The schema slice was committed as `3c877b2`.
 The `cmd/emerald-demo` command imports the DocType at startup, creates a
 Demo Task over HTTP and reads it through the site-bound resource handler.
 The compiled loopback server returned the same record after a restart.
-Run instructions are in the [README](../README.md).
+The runnable demo was committed as `4bbfbe9`.
+
+The M3 metadata-driven creator in `internal/document` is mounted on the generic
+resource POST route. The terminal demo imports both `Demo Task` and `Demo Note`
+from JSON and serves both using the same route and field handling. The native
+comparison matched Demo Note create and read responses and the mandatory and
+invalid Select errors. Run instructions are in the [README](../README.md).
