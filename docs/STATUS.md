@@ -77,5 +77,12 @@ The Desk metadata method loads synchronized regular DocTypes for an
 authenticated actor through the site catalog. The demo returns usable
 bundles for Demo Task and Demo Note with the imported form order.
 The native Frappe comparison matched the supported response properties
-and missing-DocType and guest statuses. Desk boot, sessions, assets, and
+and missing-DocType and guest statuses. Desk metadata was committed as
+`2cf65b9`.
+
+The loopback demo accepts Frappe-shaped login and logout and checks CSRF
+tokens on cookie-authenticated writes. Session state is stored in each
+site's PostgreSQL database. A compiled-process check resumed the same
+session after restart and verified that logout in one process revokes it
+for another. Production credential validation, Desk boot and assets, and
 in-browser DocType authoring remain open.

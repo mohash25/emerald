@@ -147,3 +147,12 @@ Use the configured site's catalog and a metadata access policy. Compare
 the `docs` envelope, field order and metadata, user settings shape and
 error statuses with pinned Frappe. Browser boot, sessions, assets and DocType
 authoring have their own acceptance checks.
+
+## Desk browser session slice
+
+Exercise the existing loopback demo with a browser session. Accept the pinned
+login request shape, persist the site-scoped session in PostgreSQL, protect
+cookie writes with the pinned CSRF header, and revoke the session on logout.
+Compare supported responses with the native Frappe oracle. Verify that
+separate web processes share the session state across restart and logout.
+Desk page boot and asset delivery use this session boundary in a later slice.

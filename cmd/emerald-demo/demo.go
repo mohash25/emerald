@@ -2,14 +2,14 @@ package main
 
 import (
 	"context"
-	"crypto/subtle"
 	"database/sql"
 	"errors"
 	"net/http"
+	"time"
 
-	"emerald/internal/api"
 	"emerald/internal/document"
 	"emerald/internal/schema"
+	"emerald/internal/session"
 	"emerald/internal/web"
 )
 
@@ -29,14 +29,12 @@ func newDemo(ctx context.Context, db *sql.DB, site, token string, definitions ..
 		}
 	}
 
-	authenticate := func(r *http.Request, _ string) (string, error) {
-		supplied := r.Header.Get("Authorization")
-		if subtle.ConstantTimeCompare([]byte(supplied), []byte("Bearer "+token)) != 1 {
-			return "", api.ErrUnauthenticated
-		}
-		return demoActor, nil
+	store, err := session.NewStore(ctx, site, db, time.Hour)
+	if err != nil {
+		return nil, err
 	}
-	return web.NewServer(map[string]web.Site{
+	browser := &demoBrowserSessions{site: site, token: token, store: store}
+	router, err := web.NewServer(map[string]web.Site{
 		site: {
 			Database: db,
 			ReadPolicy: func(_ context.Context, _ *sql.Tx, _, actor string, doc document.Document) (document.ReadAccess, error) {
@@ -49,5 +47,9 @@ func newDemo(ctx context.Context, db *sql.DB, site, token string, definitions ..
 				return actor == demoActor, nil
 			},
 		},
-	}, authenticate)
+	}, browser.authenticate)
+	if err != nil {
+		return nil, err
+	}
+	return browser.routes(router), nil
 }

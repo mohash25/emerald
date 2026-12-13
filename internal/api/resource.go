@@ -14,6 +14,10 @@ var (
 	ErrUnknownSite = errors.New("unknown request site")
 	// ErrUnauthenticated reports a request without an authenticated actor.
 	ErrUnauthenticated = errors.New("request actor is unauthenticated")
+	// ErrCSRFToken reports a cookie-authenticated write with an invalid CSRF token.
+	ErrCSRFToken = errors.New("invalid CSRF token")
+	// ErrSessionExpired identifies a stale browser session cookie.
+	ErrSessionExpired = errors.New("browser session expired")
 )
 
 // DocumentRequest carries the trusted site, authenticated actor, and document operations
@@ -51,6 +55,10 @@ type resourceError struct {
 func writeResourceError(w http.ResponseWriter, err error) {
 	status, kind := http.StatusInternalServerError, "InternalServerError"
 	switch {
+	case errors.Is(err, ErrCSRFToken):
+		status, kind = http.StatusBadRequest, "CSRFTokenError"
+	case errors.Is(err, ErrSessionExpired):
+		status, kind = http.StatusUnauthorized, "SessionExpired"
 	case errors.Is(err, ErrUnauthenticated):
 		status, kind = http.StatusUnauthorized, "AuthenticationError"
 	case errors.Is(err, ErrUnknownSite), errors.Is(err, document.ErrSiteMismatch),

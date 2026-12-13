@@ -72,5 +72,32 @@ Fetch the metadata payload that Desk uses to build the Demo Task form.
 ```sh
 curl -fsS 'http://127.0.0.1:8080/api/method/frappe.desk.form.load.getdoctype?doctype=Demo%20Task&with_parent=1' \
   -H "Authorization: Bearer $EMERALD_DEMO_TOKEN"
+```
+
+### Try the cookie session
+
+While the demo is running, sign in as the demo user. Use the demo token
+as the password. The session lives in the site's PostgreSQL database. The
+same cookie works after restarting the demo against that database until the
+session expires or you log out.
+
+```sh
+login_state=$(mktemp -d)
+curl -fsS http://127.0.0.1:8080/api/method/login \
+  -c "$login_state/cookies" -D "$login_state/headers" \
+  --data-urlencode 'usr=demo@example.test' \
+  --data-urlencode "pwd=$EMERALD_DEMO_TOKEN"
+csrf=$(awk 'tolower($1) == "x-frappe-csrf-token:" { sub(/\r$/, "", $2); print $2 }' "$login_state/headers")
+
+curl -fsS 'http://127.0.0.1:8080/api/method/frappe.desk.form.load.getdoctype?doctype=Demo%20Note&with_parent=1' \
+  -b "$login_state/cookies"
+
+curl -fsS http://127.0.0.1:8080/api/resource/Demo%20Note \
+  -b "$login_state/cookies" -H "X-Frappe-CSRF-Token: $csrf" \
+  -H 'Content-Type: application/json' --data '{"subject":"Created with a session"}'
+
+curl -fsS http://127.0.0.1:8080/api/method/logout \
+  -b "$login_state/cookies" -c "$login_state/cookies" \
+  -H "X-Frappe-CSRF-Token: $csrf" --data ''
 kill "$demo_pid"
 ```

@@ -13,6 +13,7 @@
 | API | Read one named resource over HTTP | [api/resource_read.go](api/resource_read.go) |
 | API | Create a resource over HTTP | [api/resource_create.go](api/resource_create.go) |
 | Schema | Import DocType JSON and synchronize its PostgreSQL table | [schema/sync.go](schema/sync.go) |
+| Session | Persist, rotate and expire browser sessions in site PostgreSQL | [session/store.go](session/store.go) |
 | Web | Compose Gin, configured sites and authentication | [web/server.go](web/server.go) |
 | Database | Decode PostgreSQL rows and quote identifiers | [database/postgres](database/postgres) |
 
