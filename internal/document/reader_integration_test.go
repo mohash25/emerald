@@ -1,13 +1,18 @@
-package document
+package document_test
 
 import (
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"testing"
 	"time"
+
+	"emerald/internal/api"
+	"emerald/internal/document"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
@@ -15,6 +20,7 @@ import (
 const (
 	m3FrameworkCommit = "8b19f8c8e334b48e14ecee7231a1a98774c2ebd5"
 	m3ToDoName        = "TODO-M3-READ-INTEGRATION"
+	m3ToDoSlashName   = "TODO-M3/READ"
 	m3Site            = "reference-a.test"
 	m3Reader          = "reader@example.test"
 	m3Owner           = "owner@example.test"
@@ -72,6 +78,8 @@ INSERT INTO "tabDocField" ("parent", "idx", "fieldname", "fieldtype") VALUES
 	('ToDo', 1, 'description', 'Text'), ('ToDo', 2, 'status', 'Select'),
 	('ToDo', 3, 'priority', 'Select'), ('ToDo', 4, 'date', 'Date'),
 	('ToDo', 5, 'allocated_to', 'Link'), ('ToDo', 6, 'assigned_by', 'Link');
+INSERT INTO "tabDocField" ("parent", "idx", "fieldname", "fieldtype", "permlevel")
+VALUES ('ToDo', 7, 'private_note', 'Text', 1);
 CREATE TEMP TABLE "tabToDo" (
 	"name" text PRIMARY KEY,
 	"description" text,
@@ -80,7 +88,8 @@ CREATE TEMP TABLE "tabToDo" (
 	"date" date,
 	"allocated_to" text,
 	"assigned_by" text,
-	"owner" text
+	"owner" text,
+	"private_note" text
 ) ON COMMIT PRESERVE ROWS`); err != nil {
 		t.Fatalf("create temporary ToDo table: %v", err)
 	}
@@ -89,14 +98,14 @@ CREATE TEMP TABLE "tabToDo" (
 	}
 	if _, err := db.ExecContext(ctx, `
 INSERT INTO pg_temp."tabToDo"
-	("name", "description", "status", "priority", "date", "allocated_to", "assigned_by", "owner")
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+	("name", "description", "status", "priority", "date", "allocated_to", "assigned_by", "owner", "private_note")
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'restricted'), ($9, $2, $3, $4, $5, $6, $7, $8, 'restricted')`,
 		m3ToDoName, "M3 permission probe", "Open", "Medium", "2025-01-02",
-		m3Reader, m3Assigner, m3Owner); err != nil {
+		m3Reader, m3Assigner, m3Owner, m3ToDoSlashName); err != nil {
 		t.Fatalf("seed temporary ToDo row: %v", err)
 	}
 
-	reader, err := NewReader(m3Site, db, fixturePolicy)
+	reader, err := document.NewReader(m3Site, db, fixturePolicy)
 	if err != nil {
 		t.Fatalf("create ToDo reader: %v", err)
 	}
@@ -115,55 +124,101 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
 	}
 
 	missing, missingErr := reader.Read(ctx, m3Site, m3Reader, "ToDo", "TODO-M3-MISSING")
-	if !errors.Is(missingErr, ErrNotFound) || missing != nil {
+	if !errors.Is(missingErr, document.ErrNotFound) || missing != nil {
 		t.Fatalf("missing ToDo returned document %+v and error %v", missing, missingErr)
 	}
 	denied, deniedErr := reader.Read(ctx, m3Site, "unrelated@example.test", "ToDo", m3ToDoName)
-	if !errors.Is(deniedErr, ErrPermissionDenied) || denied != nil {
+	if !errors.Is(deniedErr, document.ErrPermissionDenied) || denied != nil {
 		t.Fatalf("denied ToDo returned document %+v and error %v", denied, deniedErr)
 	}
 	_, mismatchErr := reader.Read(ctx, "reference-b.test", m3Reader, "ToDo", m3ToDoName)
-	if !errors.Is(mismatchErr, ErrSiteMismatch) {
-		t.Fatalf("mismatched site: want ErrSiteMismatch, got %v", mismatchErr)
+	if !errors.Is(mismatchErr, document.ErrSiteMismatch) {
+		t.Fatalf("mismatched site: want document.ErrSiteMismatch, got %v", mismatchErr)
 	}
 
 	checkSecondDocType(t, ctx, db, reader)
-	if path := os.Getenv("EMERALD_M3_FRAPPE_OBSERVATIONS"); path != "" {
-		compareFrappeObservations(t, path, reader, ctx)
-	}
+	checkResourceRead(t, ctx, reader, os.Getenv("EMERALD_M3_FRAPPE_OBSERVATIONS"))
 }
 
-func compareFrappeObservations(t *testing.T, path string, reader *Reader, ctx context.Context) {
+func checkResourceRead(t *testing.T, ctx context.Context, reader *document.Reader, observationsPath string) {
 	t.Helper()
-	contents, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read saved Frappe observations: %v", err)
-	}
-	var saved frappeObservations
-	if err := json.Unmarshal(contents, &saved); err != nil {
-		t.Fatalf("decode saved Frappe observations: %v", err)
-	}
-	if saved.Endpoint != "GET /api/resource/ToDo/<name>" || saved.FrameworkCommit != m3FrameworkCommit {
-		t.Fatalf("unexpected Frappe observation provenance: endpoint %q, commit %q", saved.Endpoint, saved.FrameworkCommit)
-	}
-	byCase := make(map[string]frappeObservation, len(saved.Observations))
-	for _, observation := range saved.Observations {
-		byCase[observation.Case] = observation
+	byCase := make(map[string]frappeObservation)
+	if observationsPath != "" {
+		contents, err := os.ReadFile(observationsPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var saved frappeObservations
+		if err := json.Unmarshal(contents, &saved); err != nil {
+			t.Fatal(err)
+		}
+		if saved.Endpoint != "GET /api/resource/ToDo/<name>" || saved.FrameworkCommit != m3FrameworkCommit {
+			t.Fatalf("unexpected Frappe observation provenance: endpoint %q, commit %q", saved.Endpoint, saved.FrameworkCommit)
+		}
+		for _, observation := range saved.Observations {
+			byCase[observation.Case] = observation
+		}
 	}
 
-	assigned, err := reader.Read(ctx, m3Site, m3Reader, "ToDo", m3ToDoName)
-	if err != nil {
-		t.Fatalf("read assigned ToDo: %v", err)
+	for _, tc := range []struct {
+		name, path, site, actor string
+		docName                 string
+		status                  int
+		exception               string
+	}{
+		{"assigned user", m3ToDoName, m3Site, m3Reader, m3ToDoName, http.StatusOK, ""},
+		{"trailing slash", m3ToDoName + "/", m3Site, m3Reader, m3ToDoName, http.StatusOK, ""},
+		{"encoded slash", "TODO-M3%2FREAD", m3Site, m3Reader, m3ToDoSlashName, http.StatusOK, ""},
+		{"missing record", "TODO-M3-MISSING", m3Site, m3Reader, "", http.StatusNotFound, "DoesNotExistError"},
+		{"unrelated user", m3ToDoName, m3Site, "unrelated@example.test", "", http.StatusForbidden, "PermissionError"},
+		{"site mismatch", m3ToDoName, "reference-b.test", m3Reader, "", http.StatusNotFound, "DoesNotExistError"},
+		{"guest actor", m3ToDoName, m3Site, "Guest", "", http.StatusUnauthorized, "AuthenticationError"},
+		{"method option", m3ToDoName + "?run_method=save", m3Site, m3Reader, "", http.StatusNotImplemented, "NotImplementedError"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			handler := api.NewResourceReadHandler(func(*http.Request) (api.DocumentRequest, error) {
+				return api.DocumentRequest{Site: tc.site, Actor: tc.actor, Reader: reader}, nil
+			})
+			request := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/resource/ToDo/"+tc.path, nil)
+			request.Header.Set("X-Frappe-User", m3Reader)
+			request.Header.Set("X-Frappe-Site-Name", m3Site)
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, request)
+			var body struct {
+				Data      document.Document `json:"data"`
+				Exception string            `json:"exc_type"`
+			}
+			if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+				t.Fatalf("decode HTTP %d: %v", response.Code, err)
+			}
+			if response.Code != tc.status || body.Exception != tc.exception {
+				t.Fatalf("got HTTP %d %q, want %d %q", response.Code, body.Exception, tc.status, tc.exception)
+			}
+			if response.Header().Get("Content-Type") != "application/json" || response.Header().Get("Cache-Control") != "no-store" {
+				t.Fatalf("unexpected response headers: %v", response.Header())
+			}
+			if tc.status == http.StatusOK {
+				assertDocumentString(t, body.Data, "name", tc.docName)
+				if _, exposed := body.Data["private_note"]; exposed {
+					t.Fatal("HTTP response includes a restricted field")
+				}
+			} else if body.Data != nil {
+				t.Fatal("error response contains document data")
+			}
+			if observationsPath != "" && (tc.name == "assigned user" || tc.name == "missing record" || tc.name == "unrelated user") {
+				saved := byCase[tc.name]
+				if response.Code != saved.Status || body.Exception != saved.ErrorType {
+					t.Fatalf("HTTP %d %q differs from Frappe %d %q", response.Code, body.Exception, saved.Status, saved.ErrorType)
+				}
+				if tc.status == http.StatusOK {
+					compareFrappeSuccess(t, saved, body.Data)
+				}
+			}
+		})
 	}
-	compareFrappeSuccess(t, byCase["assigned user"], assigned)
-
-	_, err = reader.Read(ctx, m3Site, m3Reader, "ToDo", "TODO-M3-MISSING")
-	compareFrappeError(t, byCase["missing record"], err, ErrNotFound, "DoesNotExistError")
-	_, err = reader.Read(ctx, m3Site, "unrelated@example.test", "ToDo", m3ToDoName)
-	compareFrappeError(t, byCase["unrelated user"], err, ErrPermissionDenied, "PermissionError")
 }
 
-func compareFrappeSuccess(t *testing.T, observation frappeObservation, doc Document) {
+func compareFrappeSuccess(t *testing.T, observation frappeObservation, doc document.Document) {
 	t.Helper()
 	if observation.Case != "assigned user" || observation.Status != 200 {
 		t.Fatalf("saved assigned-user observation is incomplete: %+v", observation)
@@ -186,44 +241,27 @@ func compareFrappeSuccess(t *testing.T, observation frappeObservation, doc Docum
 	}
 }
 
-func compareFrappeError(t *testing.T, observation frappeObservation, err, want error, wantType string) {
-	t.Helper()
-	if observation.Status == 0 || observation.ErrorType != wantType {
-		t.Fatalf("saved Frappe error observation is incomplete: %+v", observation)
-	}
-	if err == nil {
-		t.Fatalf("Frappe error %s unexpectedly matched a successful local read", observation.ErrorType)
-	}
-	if !errors.Is(err, want) {
-		t.Fatalf("Frappe HTTP %d %s maps to %v, got %v", observation.Status, observation.ErrorType, want, err)
-	}
-	if (errors.Is(err, ErrNotFound) && observation.Status != 404) ||
-		(errors.Is(err, ErrPermissionDenied) && observation.Status != 403) {
-		t.Fatalf("Frappe HTTP status %d does not match local error %v", observation.Status, err)
-	}
-}
-
-func assertDocumentString(t *testing.T, doc Document, key, want string) {
+func assertDocumentString(t *testing.T, doc document.Document, key, want string) {
 	t.Helper()
 	if got, ok := doc[key].(string); !ok || got != want {
 		t.Errorf("%s = %v, want %q", key, doc[key], want)
 	}
 }
 
-func fixturePolicy(_ context.Context, _ *sql.Tx, _ string, actor string, doc Document) (ReadAccess, error) {
+func fixturePolicy(_ context.Context, _ *sql.Tx, _ string, actor string, doc document.Document) (document.ReadAccess, error) {
 	switch actor {
 	case "manager@example.test":
-		return ReadAccess{Allowed: true, PermLevels: []int{1}}, nil
+		return document.ReadAccess{Allowed: true, PermLevels: []int{1}}, nil
 	default:
 		matches := doc["owner"] == actor
 		if doc["doctype"] == "ToDo" {
 			matches = matches || doc["allocated_to"] == actor || doc["assigned_by"] == actor
 		}
-		return ReadAccess{Allowed: matches}, nil
+		return document.ReadAccess{Allowed: matches}, nil
 	}
 }
 
-func checkSecondDocType(t *testing.T, ctx context.Context, db *sql.DB, reader *Reader) {
+func checkSecondDocType(t *testing.T, ctx context.Context, db *sql.DB, reader *document.Reader) {
 	t.Helper()
 	// This DocType becomes available after NewReader, with no registration.
 	if _, err := db.ExecContext(ctx, `
@@ -316,10 +354,10 @@ INSERT INTO "tabRead Fixture" VALUES
 		name    string
 		want    error
 	}{
-		{`Fixture "Line`, "line-1", ErrPermissionDenied},
-		{"Unregistered", "fixture-1", ErrUnknownDocType},
-		{"Virtual Fixture", "fixture-1", ErrUnsupportedDocType},
-		{"Read Fixture", "fixture-1' OR TRUE --", ErrNotFound},
+		{`Fixture "Line`, "line-1", document.ErrPermissionDenied},
+		{"Unregistered", "fixture-1", document.ErrUnknownDocType},
+		{"Virtual Fixture", "fixture-1", document.ErrUnsupportedDocType},
+		{"Read Fixture", "fixture-1' OR TRUE --", document.ErrNotFound},
 	} {
 		got, err := reader.Read(ctx, m3Site, m3Reader, test.doctype, test.name)
 		if got != nil || !errors.Is(err, test.want) {
@@ -328,9 +366,9 @@ INSERT INTO "tabRead Fixture" VALUES
 	}
 }
 
-func assertChildRows(t *testing.T, doc Document, field string, names ...string) []Document {
+func assertChildRows(t *testing.T, doc document.Document, field string, names ...string) []document.Document {
 	t.Helper()
-	rows, ok := doc[field].([]Document)
+	rows, ok := doc[field].([]document.Document)
 	if !ok || rows == nil || len(rows) != len(names) {
 		t.Fatalf("%s = %#v, want child rows %v", field, doc[field], names)
 	}

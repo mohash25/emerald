@@ -92,3 +92,12 @@ filter for client reads. Verify ToDo against the pinned Frappe outcomes and use 
 second DocType to exercise child hydration and field permissions on disposable
 PostgreSQL with pgx v5.11.0. HTTP routing, effective metadata customizations,
 general role and share resolution, and writes have separate scope.
+
+## M3 resource read slice
+
+Expose a named document at `GET /api/resource/{doctype}/{name}` through an HTTP
+adapter. The web layer supplies the trusted site, authenticated actor and
+site-bound reader. Return the filtered document in `data` and compare the
+allowed, missing and denied ToDo responses with the pinned Frappe API.
+The adapter uses the Go standard library. Wiring it into the Gin server
+depends on the Gin version and the site's routing and authentication setup.

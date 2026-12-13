@@ -35,8 +35,15 @@ parent and ordered child documents in one site transaction. `Read` checks the
 record through an injected policy and filters parent and child fields by
 permission level. The PostgreSQL tests matched the saved ToDo outcomes. A live
 Frappe comparison on the native reference site matched User child loading and
-field filtering. See COMPATIBILITY for scope and comparison details.
+field filtering. The reader was committed as `17623e5`. See COMPATIBILITY
+for scope and comparison details.
 
 See [Internal Go packages](../internal/README.md) for the layout. DocType
 JSON and site metadata live in `internal/metadata`. PostgreSQL row decoding
 and identifier quoting live in `internal/database/postgres`.
+
+The M3 resource read adapter is in `internal/api`. It exposes the named
+resource through an HTTP handler and receives trusted request scope from the
+web layer. The PostgreSQL integration test replayed the saved Frappe ToDo
+observations at the HTTP boundary. Gin composition and production site
+routing and authentication remain open.

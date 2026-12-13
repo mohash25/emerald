@@ -16,7 +16,7 @@ Runtime verification applies only to scenarios with recorded provenance.
 | Redis-backed Go jobs/scheduler | source-reviewed | Source contract only; no RQ wire compatibility required |
 | Documents/transactions | differential-verified (bounded) | Named reads, child hydration and a read-only snapshot |
 | Authentication/permissions | missing | M3/M4 |
-| Resource/method APIs | missing | M3 resources; methods tracked separately |
+| Resource/method APIs | differential-verified (bounded) | Named v1 resource read handler |
 | Multi-site isolation | missing | M3 |
 | Desk | missing | M5 |
 | Runtime scripting and SDK | missing | JavaScript/Goja selected; implementation and SDK/version/isolation pending |
@@ -104,6 +104,22 @@ To repeat the Go integration test, set `EMERALD_M3_TEST_DSN` to a disposable
 PostgreSQL database and run `go test -v ./internal/document`. Set
 `EMERALD_M3_FRAPPE_OBSERVATIONS` to the saved native observation JSON to replay
 the ToDo comparison.
+
+## M3 named resource HTTP read
+
+The pinned Frappe route and envelope come from `frappe/api/v1.py` and
+`frappe/api/__init__.py`. The Go HTTP handler returns the filtered document in
+`data` on success. It returns an `exc_type` with the error status for the
+covered resource errors. The PostgreSQL integration test replayed the saved
+native ToDo responses for 200, 404 `DoesNotExistError` and 403
+`PermissionError` at the HTTP boundary. The comparison checks fixture fields
+and status and exception type while excluding tracebacks and server messages.
+
+Additional Go cases cover a restricted field, a mismatched site, a guest
+actor, an encoded slash, a trailing slash and an unsupported method option.
+The test uses injected request scope. Gin composition, production
+authentication and site routing, method dispatch and link expansion have
+separate scope.
 
 ## Current design work
 
