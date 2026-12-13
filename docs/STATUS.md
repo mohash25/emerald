@@ -70,4 +70,12 @@ The M3 metadata-driven creator in `internal/document` is mounted on the generic
 resource POST route. The terminal demo imports both `Demo Task` and `Demo Note`
 from JSON and serves both using the same route and field handling. The native
 comparison matched Demo Note create and read responses and the mandatory and
-invalid Select errors. Run instructions are in the [README](../README.md).
+invalid Select errors. The creator was committed as `6ca4e09`. Run instructions
+are in the [README](../README.md).
+
+The Desk metadata method loads synchronized regular DocTypes for an
+authenticated actor through the site catalog. The demo returns usable
+bundles for Demo Task and Demo Note with the imported form order.
+The native Frappe comparison matched the supported response properties
+and missing-DocType and guest statuses. Desk boot, sessions, assets, and
+in-browser DocType authoring remain open.

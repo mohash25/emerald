@@ -83,6 +83,7 @@ func TestDemoCreateAndRead(t *testing.T) {
 		t.Fatalf("expected only the two successful creates, got %d: %v", rows, err)
 	}
 	checkSecondDocType(t, ctx, db, router, token)
+	checkFormMetadata(t, ctx, router, token)
 }
 
 type demoReply struct {

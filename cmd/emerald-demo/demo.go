@@ -45,6 +45,9 @@ func newDemo(ctx context.Context, db *sql.DB, site, token string, definitions ..
 			CreatePolicy: func(_ context.Context, _ *sql.Tx, _, actor, _ string) (document.CreateAccess, error) {
 				return document.CreateAccess{Allowed: actor == demoActor}, nil
 			},
+			FormPolicy: func(_ context.Context, _ *sql.Tx, _, actor, _ string) (bool, error) {
+				return actor == demoActor, nil
+			},
 		},
 	}, authenticate)
 }

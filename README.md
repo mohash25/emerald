@@ -61,9 +61,16 @@ curl -fsS http://127.0.0.1:8080/api/resource/Demo%20Note \
   -H "Authorization: Bearer $EMERALD_DEMO_TOKEN" \
   -H 'Content-Type: application/json' \
   --data '{"subject":"A second DocType","publish_on":"2026-01-02"}'
-kill "$demo_pid"
 ```
 
 The server binds to loopback and uses the demo token for both requests.
 You can restart it against the same database to verify that schema sync
 preserves the record.
+
+Fetch the metadata payload that Desk uses to build the Demo Task form.
+
+```sh
+curl -fsS 'http://127.0.0.1:8080/api/method/frappe.desk.form.load.getdoctype?doctype=Demo%20Task&with_parent=1' \
+  -H "Authorization: Bearer $EMERALD_DEMO_TOKEN"
+kill "$demo_pid"
+```

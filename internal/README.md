@@ -8,6 +8,8 @@
 | Document | Check record access and filter parent and child fields | [document/read_permissions.go](document/read_permissions.go) |
 | Metadata | Read and write raw DocType JSON | [metadata/doctype_json.go](metadata/doctype_json.go) |
 | Metadata | Read site DocType and DocField rows | [metadata/doctype_from_db.go](metadata/doctype_from_db.go) |
+| Metadata | Build a Desk form bundle | [metadata/form_reader.go](metadata/form_reader.go) |
+| API | Serve the Desk metadata method | [api/form_metadata.go](api/form_metadata.go) |
 | API | Read one named resource over HTTP | [api/resource_read.go](api/resource_read.go) |
 | API | Create a resource over HTTP | [api/resource_create.go](api/resource_create.go) |
 | Schema | Import DocType JSON and synchronize its PostgreSQL table | [schema/sync.go](schema/sync.go) |

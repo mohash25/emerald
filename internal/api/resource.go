@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"emerald/internal/document"
+	"emerald/internal/metadata"
 )
 
 var (
@@ -22,6 +23,7 @@ type DocumentRequest struct {
 	Actor   string
 	Reader  *document.Reader
 	Creator *document.Creator
+	Forms   *metadata.FormReader
 }
 
 // ResolveDocumentRequest resolves the route's site and authenticates its actor.
@@ -54,15 +56,17 @@ func writeResourceError(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrUnknownSite), errors.Is(err, document.ErrSiteMismatch),
 		errors.Is(err, document.ErrNotFound), errors.Is(err, document.ErrUnknownDocType):
 		status, kind = http.StatusNotFound, "DoesNotExistError"
-	case errors.Is(err, document.ErrPermissionDenied), errors.Is(err, document.ErrCreatePermissionDenied):
+	case errors.Is(err, document.ErrPermissionDenied), errors.Is(err, document.ErrCreatePermissionDenied),
+		errors.Is(err, metadata.ErrFormPermissionDenied):
 		status, kind = http.StatusForbidden, "PermissionError"
 	case errors.Is(err, document.ErrMandatoryField):
 		status, kind = http.StatusExpectationFailed, "MandatoryError"
 	case errors.Is(err, document.ErrInvalidSelect):
 		status, kind = http.StatusExpectationFailed, "ValidationError"
-	case errors.Is(err, document.ErrInvalidRequest):
+	case errors.Is(err, document.ErrInvalidRequest), errors.Is(err, metadata.ErrInvalidFormRequest):
 		status, kind = http.StatusBadRequest, "ValidationError"
-	case errors.Is(err, document.ErrUnsupportedDocType), errors.Is(err, errUnsupportedReadOption):
+	case errors.Is(err, document.ErrUnsupportedDocType), errors.Is(err, errUnsupportedReadOption),
+		errors.Is(err, metadata.ErrUnsupportedForm):
 		status, kind = http.StatusNotImplemented, "NotImplementedError"
 	}
 	// Only the public exception type crosses the HTTP boundary.

@@ -139,3 +139,11 @@ and generate a hash name. Insert in one transaction and apply read permissions
 to the response. Verify a second DocType using its JSON definition and the same
 Go route. Controller hooks, child writes, and other naming rules have separate
 scope.
+
+## Desk form metadata slice
+
+Expose the pinned Desk metadata method for synchronized regular DocTypes.
+Use the configured site's catalog and a metadata access policy. Compare
+the `docs` envelope, field order and metadata, user settings shape and
+error statuses with pinned Frappe. Browser boot, sessions, assets and DocType
+authoring have their own acceptance checks.

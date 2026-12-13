@@ -1,0 +1,77 @@
+package metadata
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
+)
+
+var (
+	// ErrFormPermissionDenied identifies a failed Desk metadata access check.
+	ErrFormPermissionDenied = errors.New("form metadata permission denied")
+	// ErrInvalidFormRequest identifies missing or invalid form arguments.
+	ErrInvalidFormRequest = errors.New("invalid form metadata request")
+	// ErrUnsupportedForm identifies a form outside the regular DocType slice.
+	ErrUnsupportedForm = errors.New("unsupported form metadata")
+)
+
+// FormPolicy authorizes the actor to load a DocType's form definition.
+// Policy queries use the same read-only site transaction as metadata lookup.
+type FormPolicy func(ctx context.Context, tx *sql.Tx, site, actor, doctype string) (bool, error)
+
+// FormReader loads Desk form definitions from its site's metadata catalog.
+type FormReader struct {
+	site   string
+	db     *sql.DB
+	policy FormPolicy
+}
+
+// NewFormReader binds a metadata catalog and access policy to a site.
+func NewFormReader(site string, db *sql.DB, policy FormPolicy) (*FormReader, error) {
+	if strings.TrimSpace(site) == "" || db == nil || policy == nil {
+		return nil, errors.New("form metadata reader requires a site, database and policy")
+	}
+	return &FormReader{site: site, db: db, policy: policy}, nil
+}
+
+// Read returns the form metadata for a synchronized regular DocType.
+func (reader *FormReader) Read(ctx context.Context, site, actor, doctype string) (FormDocType, error) {
+	if reader == nil || reader.db == nil || reader.policy == nil || ctx == nil ||
+		strings.TrimSpace(site) == "" || !safeFormName(doctype) {
+		return FormDocType{}, ErrInvalidFormRequest
+	}
+	// The site is bound at configuration, independent of the method arguments.
+	if site != reader.site {
+		return FormDocType{}, ErrUnknownDocType
+	}
+	if strings.TrimSpace(actor) == "" || actor == "Guest" {
+		return FormDocType{}, ErrFormPermissionDenied
+	}
+	tx, err := reader.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	if err != nil {
+		return FormDocType{}, err
+	}
+	defer tx.Rollback()
+
+	allowed, err := reader.policy(ctx, tx, site, actor, doctype)
+	if err != nil {
+		return FormDocType{}, fmt.Errorf("check form metadata permission: %w", err)
+	}
+	if !allowed {
+		return FormDocType{}, ErrFormPermissionDenied
+	}
+	source, err := loadDocTypeSource(ctx, tx, doctype)
+	if err != nil {
+		return FormDocType{}, err
+	}
+	form, err := buildFormMetadata(doctype, source)
+	if err != nil {
+		return FormDocType{}, fmt.Errorf("load form metadata for %q: %w", doctype, err)
+	}
+	if err := tx.Commit(); err != nil {
+		return FormDocType{}, err
+	}
+	return form, nil
+}

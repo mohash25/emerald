@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 )
 
@@ -18,13 +17,9 @@ type InsertProperties struct {
 // LoadInsertProperties reads the rules not needed by the document reader.
 // The caller loads these alongside base field metadata in its transaction.
 func LoadInsertProperties(ctx context.Context, tx *sql.Tx, name string) (InsertProperties, error) {
-	var raw []byte
-	err := tx.QueryRowContext(ctx, `SELECT "source_json" FROM "tabDocType" WHERE "name" = $1`, name).Scan(&raw)
-	if errors.Is(err, sql.ErrNoRows) {
-		return InsertProperties{}, fmt.Errorf("%w: %q", ErrUnknownDocType, name)
-	}
+	raw, err := loadDocTypeSource(ctx, tx, name)
 	if err != nil {
-		return InsertProperties{}, fmt.Errorf("load source for %q: %w", name, err)
+		return InsertProperties{}, err
 	}
 	var source struct {
 		Autoname string `json:"autoname"`

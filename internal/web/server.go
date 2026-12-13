@@ -10,6 +10,7 @@ import (
 
 	"emerald/internal/api"
 	"emerald/internal/document"
+	"emerald/internal/metadata"
 
 	"github.com/gin-gonic/gin"
 )
@@ -20,21 +21,22 @@ type Site struct {
 	Database     *sql.DB
 	ReadPolicy   document.ReadPolicy
 	CreatePolicy document.CreatePolicy
+	FormPolicy   metadata.FormPolicy
 }
 
 // AuthenticateRequest establishes the actor for a request on the selected
 // site. Return api.ErrUnauthenticated when credentials are missing or invalid.
 type AuthenticateRequest func(r *http.Request, site string) (actor string, err error)
 
-// NewServer mounts named resource reads and configured creates in Gin. The sites map is keyed by
-// site hostname. Each site uses a separate PostgreSQL database.
+// NewServer mounts each site’s configured resource and metadata operations
+// in Gin. The map is keyed by site hostname, with a separate database per site.
 func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.Engine, error) {
 	if len(sites) == 0 || authenticate == nil {
 		return nil, errors.New("web server requires configured sites and an authenticator")
 	}
 
 	resources := make(map[string]api.DocumentRequest, len(sites))
-	createEnabled := false
+	createEnabled, formsEnabled := false, false
 	databases := make(map[*sql.DB]string, len(sites))
 	for host, config := range sites {
 		site := requestHostname(host)
@@ -59,6 +61,13 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 				return nil, err
 			}
 			createEnabled = true
+		}
+		if config.FormPolicy != nil {
+			scope.Forms, err = metadata.NewFormReader(site, config.Database, config.FormPolicy)
+			if err != nil {
+				return nil, err
+			}
+			formsEnabled = true
 		}
 		resources[site] = scope
 	}
@@ -89,6 +98,9 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 	router.Match([]string{http.MethodGet, http.MethodHead}, "/api/resource/:doctype/*name", gin.WrapH(api.NewResourceReadHandler(resolve)))
 	if createEnabled {
 		router.POST("/api/resource/:doctype", gin.WrapH(api.NewResourceCreateHandler(resolve)))
+	}
+	if formsEnabled {
+		router.GET(api.FormMetadataPath, gin.WrapH(api.NewFormMetadataHandler(resolve)))
 	}
 	return router, nil
 }
