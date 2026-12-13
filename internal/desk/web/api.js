@@ -1,0 +1,91 @@
+const csrfHeader = "X-Frappe-CSRF-Token";
+let csrfToken = "";
+
+const errors = new Map(Object.entries({
+  AuthenticationError: "Check your email and demo token.",
+  CSRFTokenError: "Refresh the page before trying again.",
+  DoesNotExistError: "The requested DocType or record could not be found.",
+  DuplicateEntryError: "A DocType with this name already exists.",
+  MandatoryError: "Fill in all required fields.",
+  NotImplementedError: "This form is unavailable in the demo.",
+  PermissionError: "You do not have permission for this action.",
+  SessionExpired: "Your session expired. Sign in again.",
+  UniqueFieldnameError: "Give each field a different name.",
+  ValidationError: "Check the values you entered.",
+}));
+
+async function request(path, options = {}, reviver) {
+  const response = await fetch(path, { credentials: "same-origin", ...options });
+  const body = JSON.parse(await response.text(), reviver);
+  if (!response.ok) {
+    const error = new Error(errors.get(body.exc_type) || "Emerald could not complete the request.");
+    error.type = body.exc_type;
+    throw error;
+  }
+  csrfToken = response.headers.get(csrfHeader) || csrfToken;
+  return body;
+}
+
+function resource(doctype) {
+  return "/api/resource/" + encodeURIComponent(doctype);
+}
+
+function create(doctype, body) {
+  return request(resource(doctype), {
+    method: "POST",
+    headers: { "Content-Type": "application/json", [csrfHeader]: csrfToken },
+    body,
+  });
+}
+
+export function clearSession() {
+  csrfToken = "";
+}
+
+export async function signedInActor() {
+  const { message } = await request("/api/method/frappe.auth.get_logged_user");
+  return message;
+}
+
+export function signIn(form) {
+  return request("/api/method/login", {
+    method: "POST",
+    body: new URLSearchParams(new FormData(form)),
+  });
+}
+
+export function signOut() {
+  return request("/api/method/logout", {
+    method: "POST",
+    headers: { [csrfHeader]: csrfToken },
+  });
+}
+
+export async function listDocTypes() {
+  const { message } = await request("/api/method/emerald.desk.list_doctypes");
+  return message;
+}
+
+export async function loadFields(doctype) {
+  const query = new URLSearchParams({ doctype, with_parent: "1" });
+  const { docs: [metadata] } = await request("/api/method/frappe.desk.form.load.getdoctype?" + query);
+  return metadata.fields;
+}
+
+export async function loadRecord(doctype, name) {
+  if (name === "." || name === "..") throw new Error(errors.get("DoesNotExistError"));
+  const { data } = await request(resource(doctype) + "/" + encodeURIComponent(name), {}, (_key, value, context) => {
+    // The literal preserves currency and numeric JSON beyond JavaScript's precision.
+    return typeof value === "number" ? JSON.rawJSON(context.source) : value;
+  });
+  return data;
+}
+
+export async function createRecord(doctype, body) {
+  const { data } = await create(doctype, body);
+  return data;
+}
+
+export function createDocType(draft) {
+  return createRecord("DocType", JSON.stringify(draft));
+}

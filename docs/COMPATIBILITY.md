@@ -20,7 +20,7 @@ Runtime verification applies only to scenarios with recorded provenance.
 | Multi-site isolation | implemented (bounded) | Host routing with separate site databases in Gin |
 | Desk form metadata | differential-verified (bounded) | Regular DocType bundle |
 | Desk sessions | differential-verified (bounded) | Local cookie login, CSRF and logout |
-| Desk browser workflow | browser-verified (bounded) | Generated Demo Task and Demo Note forms, create and reopen |
+| Desk browser workflow | browser-verified (bounded) | Custom DocType authoring, generated forms, create and reopen |
 | Runtime scripting and SDK | missing | JavaScript/Goja selected; implementation and SDK/version/isolation pending |
 | Jobs/realtime/workflows | missing | M6 |
 | Files/reports/printing/email | missing | M6 |
@@ -301,8 +301,30 @@ lossless currency and JSON display, and denial for a different record owner.
 HTTP requests from the page stayed on the demo origin. PostgreSQL integration
 tests replayed the existing pinned Frappe session, metadata and resource
 observations. Those replays establish API evidence for the covered cases.
-The browser run exercised Emerald's own UI. Record listing, record editing and
-DocType authoring remain open.
+The browser run exercised Emerald's own UI. Record listing and record editing
+remain open.
+
+## Custom DocType authoring
+
+The pinned Frappe resource endpoint created a custom, regular, hash-named
+DocType. Its form metadata became available immediately, and the new table
+accepted a document that could be reopened. Emerald matched the covered
+identity properties, field order and options, the Select default, and statuses
+and error types for denied authoring, repeated fields and duplicate DocTypes.
+The fixtures normalize absent options to an empty string and compare public
+properties independently of generated names. Emerald's PostgreSQL integration
+test also forced a catalog constraint failure after DDL and checked that both
+metadata and the new table were rolled back.
+
+Chrome exercised the Emerald editor, including rejection of repeated fields,
+appearance in the DocType sidebar, opening the generated form, saving a record
+and reopening it. The isolated build and server had the Frappe reference files
+hidden. The sidebar uses an Emerald method that applies the site's form access
+policy. Module creation, role customization and editing existing DocTypes are
+outside the covered authoring contract.
+
+Set `EMERALD_M5_AUTHOR_OBSERVATIONS` to the saved native JSON alongside
+`EMERALD_M3_DEMO_DSN` to replay the covered authoring comparison.
 
 ## Current design work
 

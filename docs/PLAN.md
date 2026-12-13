@@ -185,3 +185,11 @@ Verify typed controls and the static Select default, rejected input, exact
 currency and JSON values, record ownership checks, and session handling in a
 browser. Listing records and editing existing records require additional
 document APIs.
+
+The authoring slice adds a DocType editor and a sidebar driven by the site's
+permission-filtered form catalog. It covers custom, regular, hash-named
+DocTypes using fields already supported by the renderer and document engine.
+The existing DocType import path and interactive authoring share schema sync.
+Verify denial, duplicate definitions and rollback after a failed catalog write.
+Editing existing definitions, child tables, and configuring role permissions
+have separate scope.

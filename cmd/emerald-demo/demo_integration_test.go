@@ -85,6 +85,7 @@ func TestDemoCreateAndRead(t *testing.T) {
 	checkSecondDocType(t, ctx, db, router, token)
 	checkFormMetadata(t, ctx, router, token)
 	checkBrowserSession(t, ctx, router, token)
+	checkDocTypeAuthoring(t, ctx, db, router, token)
 }
 
 type demoReply struct {

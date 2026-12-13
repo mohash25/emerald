@@ -87,13 +87,13 @@ session after restart and verified that logout in one process revokes it
 for another. The PostgreSQL session slice was committed as `deea8b1`.
 Production credential validation remains open.
 
-The Emerald-owned Desk specification was committed as `dc18a2c`. The first
-browser slice serves `/desk` from the loopback demo. Sign in to create and open
-Demo Task and Demo Note records using the same metadata-driven renderer.
-Chrome exercised both forms against the compiled demo with the Frappe reference
-files hidden. See [README](../README.md#run-the-local-doctype-demo) for startup
-and [COMPATIBILITY](COMPATIBILITY.md#emerald-desk-generated-forms) for the evidence.
+The Emerald-owned Desk specification was committed as `dc18a2c`. The
+generated-forms slice was committed as `4c590ed`.
 
-The next authoring slice lets an authorized actor define a regular DocType in
-the browser and use its generated form. See [PLAN](PLAN.md#m5-browser-slices)
-for the acceptance outline.
+The authoring slice adds **New DocType** to the loopback Desk. The saved
+DocType appears in the site sidebar and opens in the same form renderer as
+the imported demo types. The frontend lives in [internal/desk](../internal/desk)
+with workspace, record form and DocType editor modules. Native comparison,
+PostgreSQL rollback checks and Chrome passed for the covered authoring cases.
+See [README](../README.md#run-the-local-doctype-demo) for startup and
+[COMPATIBILITY](COMPATIBILITY.md#custom-doctype-authoring) for comparison scope.

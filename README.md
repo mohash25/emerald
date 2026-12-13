@@ -43,6 +43,11 @@ or Demo Note, fill out the generated form, and select **Create record**. The
 result opens at a record URL you can reload or bookmark. You can also open an
 existing record by its ID.
 
+To define your own DocType, select **New DocType** in the sidebar. Enter a name,
+add fields and choose their types, then select **Create DocType**. Desk opens
+the generated form immediately. Create a record there and use its URL to reopen
+it. Custom DocTypes and records stay in the demo database across restarts.
+
 Use your own PostgreSQL DSN if you connect over TCP. To try the same workflow
 through the API, create a record in the same shell once the server starts.
 

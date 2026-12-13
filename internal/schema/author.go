@@ -1,0 +1,142 @@
+package schema
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"regexp"
+	"strings"
+)
+
+var (
+	// ErrAuthoringDenied reports a rejected DocType creation policy.
+	ErrAuthoringDenied = errors.New("DocType creation denied")
+	// ErrInvalidDraft reports an invalid custom regular DocType definition.
+	ErrInvalidDraft = errors.New("invalid DocType draft")
+	// ErrRepeatedField reports two draft fields with the same name.
+	ErrRepeatedField = errors.New("duplicate DocType field name")
+	// ErrDocTypeExists reports an existing definition that authoring must preserve.
+	ErrDocTypeExists = errors.New("DocType already exists")
+
+	draftName  = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_ -]*$`)
+	draftField = regexp.MustCompile(`^[a-z_][a-z0-9_]*$`)
+)
+
+// DocTypeDraft describes a new custom, regular DocType. Role configuration
+// belongs to the site policy. The authoring API sets the standard initial rows.
+type DocTypeDraft struct {
+	DocType  string       `json:"doctype,omitempty"`
+	Name     string       `json:"name"`
+	Module   string       `json:"module"`
+	Custom   int          `json:"custom,omitempty"`
+	Autoname string       `json:"autoname,omitempty"`
+	Fields   []DraftField `json:"fields"`
+}
+
+// DraftField describes a regular input supported by schema sync and the ORM.
+type DraftField struct {
+	Name     string `json:"fieldname"`
+	Type     string `json:"fieldtype"`
+	Label    string `json:"label"`
+	Required int    `json:"reqd,omitempty"`
+	Options  string `json:"options,omitempty"`
+}
+
+// AuthorPolicy grants permission to create a DocType on the addressed site.
+// The author owns the transaction used for policy evaluation and schema sync.
+type AuthorPolicy func(ctx context.Context, tx *sql.Tx, site, actor string) (bool, error)
+
+// DocTypeAuthor publishes custom DocTypes through the site schema synchronizer.
+type DocTypeAuthor struct {
+	syncer *Synchronizer
+	policy AuthorPolicy
+}
+
+// NewDocTypeAuthor binds an interactive authoring policy to a site database.
+func NewDocTypeAuthor(site string, db *sql.DB, policy AuthorPolicy) (*DocTypeAuthor, error) {
+	if policy == nil {
+		return nil, errors.New("DocType author requires a policy")
+	}
+	syncer, err := NewSynchronizer(site, db)
+	if err != nil {
+		return nil, err
+	}
+	return &DocTypeAuthor{syncer: syncer, policy: policy}, nil
+}
+
+// Create validates and publishes a new DocType. Validation or DDL failure
+// leaves the existing site catalog intact.
+func (author *DocTypeAuthor) Create(ctx context.Context, site, actor string, draft DocTypeDraft) (DocTypeDraft, error) {
+	if site != author.syncer.site {
+		return DocTypeDraft{}, ErrSiteMismatch
+	}
+	if strings.TrimSpace(actor) == "" || actor == "Guest" {
+		return DocTypeDraft{}, ErrAuthoringDenied
+	}
+	if err := validateDraft(draft); err != nil {
+		return DocTypeDraft{}, err
+	}
+	draft.DocType, draft.Custom, draft.Autoname = "DocType", 1, "hash"
+	// Match the initial System Manager permissions on new regular DocTypes.
+	// These rows are form metadata. The configured Go policy grants access.
+	source, err := json.Marshal(struct {
+		DocTypeDraft
+		Permissions []map[string]any `json:"permissions"`
+	}{
+		DocTypeDraft: draft,
+		Permissions: []map[string]any{{
+			"role": "System Manager", "read": 1, "write": 1, "create": 1, "delete": 1,
+			"report": 1, "export": 1, "share": 1, "print": 1, "email": 1,
+		}},
+	})
+	if err != nil {
+		return DocTypeDraft{}, err
+	}
+	def, err := parseDefinition(source)
+	if err != nil {
+		return DocTypeDraft{}, fmt.Errorf("%w: %w", ErrInvalidDraft, err)
+	}
+	err = author.syncer.sync(ctx, def, func(tx *sql.Tx) error {
+		allowed, err := author.policy(ctx, tx, site, actor)
+		if err != nil {
+			return fmt.Errorf("check DocType creation permission: %w", err)
+		}
+		if !allowed {
+			return ErrAuthoringDenied
+		}
+		return nil
+	})
+	if err != nil {
+		return DocTypeDraft{}, fmt.Errorf("create DocType %q on %q: %w", draft.Name, site, err)
+	}
+	return draft, nil
+}
+
+func validateDraft(draft DocTypeDraft) error {
+	if (draft.DocType != "" && draft.DocType != "DocType") ||
+		(draft.Custom != 0 && draft.Custom != 1) ||
+		(draft.Autoname != "" && draft.Autoname != "hash") ||
+		!draftName.MatchString(draft.Name) || strings.TrimSpace(draft.Name) != draft.Name ||
+		len(draft.Name) > 60 || draft.Name == "constructor" || draft.Name == "prototype" ||
+		strings.TrimSpace(draft.Module) == "" || len(draft.Fields) == 0 {
+		return ErrInvalidDraft
+	}
+	seen := make(map[string]bool, len(draft.Fields))
+	for _, field := range draft.Fields {
+		_, supported := columnTypes[field.Type]
+		if !supported || !draftField.MatchString(field.Name) || strings.TrimSpace(field.Label) == "" ||
+			field.Name == "__proto__" || field.Name == "constructor" || field.Name == "prototype" || field.Name == "autoname" ||
+			(field.Required != 0 && field.Required != 1) ||
+			(field.Type == "Select" && (strings.TrimSpace(field.Options) == "" || field.Options == "[Select]" || field.Options == "Loading...")) ||
+			(field.Type != "Select" && field.Options != "") {
+			return fmt.Errorf("%w: field %q", ErrInvalidDraft, field.Name)
+		}
+		if seen[field.Name] {
+			return ErrRepeatedField
+		}
+		seen[field.Name] = true
+	}
+	return nil
+}

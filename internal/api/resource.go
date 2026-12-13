@@ -7,6 +7,7 @@ import (
 
 	"emerald/internal/document"
 	"emerald/internal/metadata"
+	"emerald/internal/schema"
 )
 
 var (
@@ -23,11 +24,12 @@ var (
 // DocumentRequest carries the trusted site, authenticated actor, and document operations
 // selected by the web layer for this request.
 type DocumentRequest struct {
-	Site    string
-	Actor   string
-	Reader  *document.Reader
-	Creator *document.Creator
-	Forms   *metadata.FormReader
+	Site     string
+	Actor    string
+	Reader   *document.Reader
+	Creator  *document.Creator
+	Forms    *metadata.FormReader
+	DocTypes *schema.DocTypeAuthor
 }
 
 // ResolveDocumentRequest resolves the route's site and authenticates its actor.
@@ -61,17 +63,21 @@ func writeResourceError(w http.ResponseWriter, err error) {
 		status, kind = http.StatusUnauthorized, "SessionExpired"
 	case errors.Is(err, ErrUnauthenticated):
 		status, kind = http.StatusUnauthorized, "AuthenticationError"
-	case errors.Is(err, ErrUnknownSite), errors.Is(err, document.ErrSiteMismatch),
+	case errors.Is(err, ErrUnknownSite), errors.Is(err, document.ErrSiteMismatch), errors.Is(err, schema.ErrSiteMismatch),
 		errors.Is(err, document.ErrNotFound), errors.Is(err, document.ErrUnknownDocType):
 		status, kind = http.StatusNotFound, "DoesNotExistError"
 	case errors.Is(err, document.ErrPermissionDenied), errors.Is(err, document.ErrCreatePermissionDenied),
-		errors.Is(err, metadata.ErrFormPermissionDenied):
+		errors.Is(err, metadata.ErrFormPermissionDenied), errors.Is(err, schema.ErrAuthoringDenied):
 		status, kind = http.StatusForbidden, "PermissionError"
+	case errors.Is(err, schema.ErrDocTypeExists):
+		status, kind = http.StatusConflict, "DuplicateEntryError"
+	case errors.Is(err, schema.ErrRepeatedField):
+		status, kind = http.StatusExpectationFailed, "UniqueFieldnameError"
 	case errors.Is(err, document.ErrMandatoryField):
 		status, kind = http.StatusExpectationFailed, "MandatoryError"
 	case errors.Is(err, document.ErrInvalidSelect):
 		status, kind = http.StatusExpectationFailed, "ValidationError"
-	case errors.Is(err, document.ErrInvalidRequest), errors.Is(err, metadata.ErrInvalidFormRequest):
+	case errors.Is(err, document.ErrInvalidRequest), errors.Is(err, metadata.ErrInvalidFormRequest), errors.Is(err, schema.ErrInvalidDraft):
 		status, kind = http.StatusBadRequest, "ValidationError"
 	case errors.Is(err, document.ErrUnsupportedDocType), errors.Is(err, errUnsupportedReadOption),
 		errors.Is(err, metadata.ErrUnsupportedForm):

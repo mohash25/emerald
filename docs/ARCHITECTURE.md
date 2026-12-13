@@ -20,17 +20,19 @@ commit-timing options; do not invent new defaults.
 
 ## Emerald Desk
 
-Emerald serves its own browser code, styles and assets. Desk starts from the
-site's Emerald session and asks Emerald for DocType metadata. One form renderer
-uses effective metadata to choose fields and controls. The server validates
-writes and enforces record and field access through its permission engine.
-DocType authoring uses the same site catalog and schema synchronization that
-support imported definitions.
+The browser workspace owns session handling, page navigation and the DocType
+sidebar. The form code uses effective metadata to choose controls. The DocType
+editor uses the same field type list when defining a new form. The [package
+guide](../internal/README.md#desk-frontend) maps each responsibility to its
+entry point.
 
-Use the pinned browser and backend as references for workflows, data contracts
-and error behavior. Keep the reference checkout and compiled assets outside
-Emerald's product build and deployment. The Desk plan will select the browser
-stack and how Emerald packages its assets.
+The organization follows the responsibilities in Frappe's `router.js`,
+`form/form.js`, `form/layout.js` and `form/controls/control.js`. Emerald uses
+its own HTML, CSS and JavaScript modules embedded in the Go binary.
+
+The server authorizes DocType creation on the selected site and publishes the
+metadata and PostgreSQL table in one transaction. Both authored and imported
+definitions use the same catalog, form metadata API and document operations.
 
 ## Site resources and initial capacity
 

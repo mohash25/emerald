@@ -1,0 +1,84 @@
+// The form and DocType editor share one list of supported controls.
+const controls = new Map(Object.entries({
+  Data: { tag: "input" },
+  Text: { tag: "textarea" },
+  "Small Text": { tag: "textarea" },
+  "Long Text": { tag: "textarea" },
+  Select: { tag: "select" },
+  Date: { tag: "input", type: "date" },
+  Check: { tag: "input", type: "checkbox" },
+  Int: { tag: "input", inputMode: "numeric" },
+  Currency: { tag: "input", inputMode: "decimal" },
+  JSON: { tag: "textarea" },
+}));
+
+export const fieldTypes = [...controls.keys()];
+
+// The metadata API escapes labels and descriptions. Decode those entities,
+// then assign them as text so they cannot introduce markup.
+function metadataText(value) {
+  const entities = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&#34;": '"', "&#39;": "'" };
+  return value.replace(/&(?:amp|lt|gt|#34|#39);/g, (entity) => entities[entity]);
+}
+
+export function fieldLabel(field) {
+  return metadataText(field.label || field.fieldname);
+}
+
+export function renderControl(field, container) {
+  const control = controls.get(field.fieldtype);
+  if (!control) return null;
+  const input = document.createElement(control.tag);
+  if (control.type) input.type = control.type;
+  if (control.inputMode) input.inputMode = control.inputMode;
+  if (control.tag === "textarea") input.rows = 3;
+  if (control.tag === "select") {
+    for (const option of (field.options || "").split("\n")) {
+      input.add(new Option(option, option));
+    }
+  }
+  input.name = field.fieldname;
+  input.required = Boolean(field.reqd) && input.type !== "checkbox";
+  const label = document.createElement("label");
+  if (input.type === "checkbox") {
+    label.className = "check";
+    label.append(input, fieldLabel(field));
+  } else {
+    label.append(fieldLabel(field), input);
+  }
+  if (field.description) {
+    const help = document.createElement("small");
+    help.textContent = metadataText(field.description);
+    label.append(help);
+  }
+  container.append(label);
+  return input;
+}
+
+export function recordBody(inputs) {
+  const parts = [];
+  for (const { field, input } of inputs) {
+    if (input.value === "" && !input.required && field.fieldtype !== "Select") continue;
+    // Leave decimal and integer values as text for Go's exact parser.
+    // JSON controls keep the original literal after a syntax check.
+    let value = JSON.stringify(input.type === "checkbox" ? input.checked : input.value);
+    if (field.fieldtype === "JSON") {
+      try {
+        JSON.parse(input.value);
+      } catch {
+        input.focus();
+        throw new Error(fieldLabel(field) + " must contain valid JSON.");
+      }
+      value = input.value;
+    }
+    parts.push(JSON.stringify(input.name) + ":" + value);
+  }
+  return "{" + parts.join(",") + "}";
+}
+
+export function displayValue(field, value) {
+  if (value == null || value === "") return "—";
+  if (field.fieldtype === "Check") return value.rawJSON === "1" || value === true ? "Yes" : "No";
+  if (field.fieldtype === "JSON") return JSON.stringify(value, null, 2);
+  return value.rawJSON ?? String(value);
+}

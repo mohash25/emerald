@@ -11,6 +11,7 @@ import (
 	"emerald/internal/api"
 	"emerald/internal/document"
 	"emerald/internal/metadata"
+	"emerald/internal/schema"
 
 	"github.com/gin-gonic/gin"
 )
@@ -22,6 +23,7 @@ type Site struct {
 	ReadPolicy   document.ReadPolicy
 	CreatePolicy document.CreatePolicy
 	FormPolicy   metadata.FormPolicy
+	AuthorPolicy schema.AuthorPolicy
 }
 
 // AuthenticateRequest establishes the actor for a request on the selected
@@ -36,7 +38,7 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 	}
 
 	resources := make(map[string]api.DocumentRequest, len(sites))
-	createEnabled, formsEnabled := false, false
+	createEnabled, formsEnabled, authoringEnabled := false, false, false
 	databases := make(map[*sql.DB]string, len(sites))
 	for host, config := range sites {
 		site := requestHostname(host)
@@ -69,6 +71,13 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 			}
 			formsEnabled = true
 		}
+		if config.AuthorPolicy != nil {
+			scope.DocTypes, err = schema.NewDocTypeAuthor(site, config.Database, config.AuthorPolicy)
+			if err != nil {
+				return nil, err
+			}
+			authoringEnabled = true
+		}
 		resources[site] = scope
 	}
 
@@ -99,8 +108,12 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 	if createEnabled {
 		router.POST("/api/resource/:doctype", gin.WrapH(api.NewResourceCreateHandler(resolve)))
 	}
+	if authoringEnabled {
+		router.POST("/api/resource/DocType", gin.WrapH(api.NewDocTypeCreateHandler(resolve)))
+	}
 	if formsEnabled {
 		router.GET(api.FormMetadataPath, gin.WrapH(api.NewFormMetadataHandler(resolve)))
+		router.GET(api.DocTypeListPath, gin.WrapH(api.NewDocTypeListHandler(resolve)))
 	}
 	return router, nil
 }

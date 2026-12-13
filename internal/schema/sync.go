@@ -46,13 +46,15 @@ func (syncer *Synchronizer) SyncDocType(ctx context.Context, site string, data [
 	if err != nil {
 		return fmt.Errorf("parse definition on %q: %w", site, err)
 	}
-	if err := syncer.sync(ctx, def); err != nil {
+	if err := syncer.sync(ctx, def, nil); err != nil {
 		return fmt.Errorf("sync DocType %q on %q: %w", def.name, site, err)
 	}
 	return nil
 }
 
-func (syncer *Synchronizer) sync(ctx context.Context, def definition) error {
+// authorizeCreate is supplied by the interactive authoring path. It requires
+// a new catalog entry and authorizes the actor in the same transaction as DDL.
+func (syncer *Synchronizer) sync(ctx context.Context, def definition, authorizeCreate func(*sql.Tx) error) error {
 	tx, err := syncer.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
 		return err
@@ -64,6 +66,11 @@ func (syncer *Synchronizer) sync(ctx context.Context, def definition) error {
 	if _, err := tx.ExecContext(ctx, "SELECT pg_catalog.pg_advisory_xact_lock($1)", postgres.ModelSyncLock); err != nil {
 		return fmt.Errorf("lock site catalog: %w", err)
 	}
+	if authorizeCreate != nil {
+		if err := authorizeCreate(tx); err != nil {
+			return err
+		}
+	}
 	if _, err := tx.ExecContext(ctx, createCatalog); err != nil {
 		return fmt.Errorf("bootstrap DocType catalog: %w", err)
 	}
@@ -72,6 +79,9 @@ func (syncer *Synchronizer) sync(ctx context.Context, def definition) error {
 	err = tx.QueryRowContext(ctx, `SELECT "source_json"::text FROM "tabDocType" WHERE "name" = $1`, def.name).Scan(&previous)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("read registered definition: %w", err)
+	}
+	if err == nil && authorizeCreate != nil {
+		return ErrDocTypeExists
 	}
 	if err := syncTable(ctx, tx, def, err == nil); err != nil {
 		return fmt.Errorf("synchronize table: %w", err)

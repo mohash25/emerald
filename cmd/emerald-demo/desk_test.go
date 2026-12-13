@@ -16,7 +16,9 @@ func TestDeskAssets(t *testing.T) {
 	}{
 		{"/desk", "text/html", "<title>Emerald Desk</title>"},
 		{"/desk/assets/desk.css", "text/css", ".workspace"},
-		{"/desk/assets/desk.js", "text/javascript", "function renderCreate"},
+		{"/desk/assets/desk.js", "text/javascript", "function start"},
+		{"/desk/assets/doctype/editor.js", "text/javascript", "function openDocTypeEditor"},
+		{"/desk/assets/form/record.js", "text/javascript", "function openForm"},
 	} {
 		t.Run(tc.path, func(t *testing.T) {
 			response := httptest.NewRecorder()

@@ -1,0 +1,101 @@
+:root {
+  --ink: #18322a;
+  --muted: #446157;
+  --surface: #fff;
+  --page: #f4f7f4;
+  --line: #dce6df;
+  --accent: #1c5844;
+  --focus: #4b9277;
+  font: 100%/1.55 system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--page);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.8rem max(1rem, calc((100% - 68rem) / 2));
+  background: #15372b;
+  color: #f6fcf6;
+}
+
+.brand { color: inherit; font-weight: 700; text-decoration: none; white-space: nowrap; }
+#account { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+#account button { background: transparent; color: inherit; border-color: #82a99a; }
+main { max-width: 70rem; margin: 2.25rem auto; padding: 0 1rem; }
+.workspace { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 1.5rem; }
+.sidebar { align-self: start; padding: 1rem; background: #eaf0eb; border-radius: 0.8rem; }
+.sidebar-heading { display: grid; gap: 0.6rem; margin-bottom: 1rem; }
+.sidebar-heading a { width: 100%; text-align: center; }
+aside h2 { font-size: 0.9rem; margin: 0.25rem 0 0.75rem; }
+nav { display: grid; gap: 0.25rem; }
+nav a { color: inherit; padding: 0.5rem 0.75rem; border-radius: 0.4rem; text-decoration: none; overflow-wrap: anywhere; }
+nav a:hover, nav a[aria-current="page"], #new-doctype[aria-current="page"] { background: #d7e7dc; }
+.card { padding: clamp(1rem, 4vw, 2rem); background: var(--surface); border: 1px solid var(--line); border-radius: 0.8rem; }
+#sign-in { max-width: 26rem; margin: 3rem auto; }
+h1 { margin: 0; font-size: 1.75rem; line-height: 1.2; overflow-wrap: anywhere; }
+h2 { margin: 0; font-size: 1.15rem; }
+.heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+form, #fields, #draft-fields { display: grid; gap: 1rem; }
+form, dl { margin: 1.4rem 0 0; }
+label { display: grid; gap: 0.35rem; font-weight: 600; }
+label.check { display: flex; align-items: center; gap: 0.65rem; }
+label small { font-weight: 400; color: var(--muted); }
+.lookup { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.6rem; }
+#record-lookup { gap: 0.35rem; padding-bottom: 1.4rem; border-bottom: 1px solid var(--line); }
+.definition-details, .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem; }
+.field-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.section-heading { border-top: 1px solid var(--line); padding-top: 1rem; margin-top: 0.5rem; }
+.draft-field {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  gap: 0.8rem;
+  padding: 0.6rem 1rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  background: #f9fbf9;
+}
+.draft-field legend { padding: 0 0.4rem; font-weight: 650; color: var(--muted); }
+.field-actions, .form-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; }
+.field-actions { justify-content: space-between; }
+.form-actions { border-top: 1px solid var(--line); padding-top: 1rem; }
+
+input, select, textarea, button, .secondary {
+  font: inherit;
+  border-radius: 0.4rem;
+  border: 1px solid #96ada1;
+  padding: 0.5rem 0.7rem;
+}
+
+input:not([type="checkbox"]), select, textarea { width: 100%; color: inherit; background: white; }
+input[type="checkbox"] { accent-color: var(--accent); }
+textarea { resize: vertical; }
+button, .secondary { justify-self: start; cursor: pointer; text-decoration: none; }
+button { color: white; background: var(--accent); border-color: var(--accent); }
+button:disabled { opacity: 0.6; cursor: default; }
+.secondary { color: #184d3b; background: transparent; border-color: #96ada1; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+#status { padding: 0.7rem 1rem; background: #e4efe8; border-radius: 0.4rem; }
+#status.error { background: #fceae5; color: #793221; }
+dt { font-weight: 600; }
+dd { margin: 0.15rem 0 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+@media (max-width: 48rem) {
+  main { margin: 1rem auto; }
+  .workspace { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .sidebar-heading { display: flex; justify-content: space-between; align-items: center; }
+  .sidebar-heading a { width: auto; }
+  nav { display: flex; flex-wrap: wrap; }
+  #actor { display: none; }
+}
+
+@media (max-width: 34rem) {
+  .definition-details, .field-grid { grid-template-columns: minmax(0, 1fr); }
+}

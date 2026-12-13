@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Emerald Desk</title>
+  <link rel="stylesheet" href="/desk/assets/desk.css">
+  <script type="module" src="/desk/assets/desk.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/desk">Emerald Desk</a>
+    <div id="account" hidden>
+      <span id="actor"></span>
+      <button id="sign-out" class="secondary" type="button">Sign out</button>
+    </div>
+  </header>
+  <main>
+    <noscript>Enable JavaScript to use Emerald Desk.</noscript>
+    <p id="status" role="status" hidden></p>
+    <section id="sign-in" class="card" hidden>
+      <h1>Sign in</h1>
+      <form id="login" method="post" action="/api/method/login">
+        <label>Email
+          <input name="usr" type="email" autocomplete="username" value="demo@example.test" required>
+        </label>
+        <label>Demo token
+          <input name="pwd" type="password" autocomplete="current-password" required>
+        </label>
+        <button type="submit">Sign in</button>
+      </form>
+    </section>
+    <div id="desk" class="workspace" hidden>
+      <aside class="sidebar">
+        <div class="sidebar-heading">
+          <h2>DocTypes</h2>
+          <a id="new-doctype" class="secondary" href="/desk?view=new-doctype">New DocType</a>
+        </div>
+        <nav id="doctypes" aria-label="DocTypes"></nav>
+      </aside>
+      <section id="record-page" class="card" aria-labelledby="doctype-title" hidden>
+        <div class="heading">
+          <h1 id="doctype-title"></h1>
+          <a id="new-record" class="secondary" hidden>New record</a>
+        </div>
+        <form id="record-lookup" method="get" action="/desk">
+          <input id="lookup-doctype" type="hidden" name="doctype">
+          <label for="lookup-name">Record ID</label>
+          <div class="lookup">
+            <input id="lookup-name" name="name" required>
+            <button class="secondary" type="submit">Open record</button>
+          </div>
+        </form>
+        <form id="document-form" method="post" hidden>
+          <div id="fields"></div>
+          <button type="submit">Create record</button>
+        </form>
+        <dl id="document-values" hidden></dl>
+      </section>
+      <section id="doctype-page" class="card" aria-labelledby="editor-title" hidden>
+        <h1 id="editor-title">New DocType</h1>
+        <form id="doctype-form" method="post">
+          <div class="definition-details">
+            <label>Name
+              <input name="name" required maxlength="60" pattern="[A-Za-z][A-Za-z0-9_ \-]*" placeholder="e.g. Project">
+            </label>
+            <label>Module
+              <input name="module" value="Emerald Reference" required>
+            </label>
+          </div>
+          <div class="heading section-heading">
+            <h2>Fields</h2>
+            <button id="add-field" class="secondary" type="button">Add field</button>
+          </div>
+          <div id="draft-fields"></div>
+          <div class="form-actions">
+            <button type="submit">Create DocType</button>
+            <a class="secondary" href="/desk">Cancel</a>
+          </div>
+        </form>
+        <template id="draft-field">
+          <fieldset class="draft-field">
+            <legend></legend>
+            <div class="field-grid">
+              <label>Label <input name="label" required></label>
+              <label>Field name <input name="fieldname" required maxlength="63" pattern="[a-z_][a-z0-9_]*"></label>
+              <label>Type <select name="fieldtype"></select></label>
+            </div>
+            <label class="field-options" hidden>Options
+              <textarea name="options" rows="3" placeholder="One option per line" disabled></textarea>
+            </label>
+            <div class="field-actions">
+              <label class="check"><input name="required" type="checkbox"> Required</label>
+              <button class="remove-field secondary" type="button">Remove field</button>
+            </div>
+          </fieldset>
+        </template>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

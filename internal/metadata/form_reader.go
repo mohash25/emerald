@@ -38,18 +38,10 @@ func NewFormReader(site string, db *sql.DB, policy FormPolicy) (*FormReader, err
 
 // Read returns the form metadata for a synchronized regular DocType.
 func (reader *FormReader) Read(ctx context.Context, site, actor, doctype string) (FormDocType, error) {
-	if reader == nil || reader.db == nil || reader.policy == nil || ctx == nil ||
-		strings.TrimSpace(site) == "" || !safeFormName(doctype) {
+	if !safeFormName(doctype) {
 		return FormDocType{}, ErrInvalidFormRequest
 	}
-	// The site is bound at configuration, independent of the method arguments.
-	if site != reader.site {
-		return FormDocType{}, ErrUnknownDocType
-	}
-	if strings.TrimSpace(actor) == "" || actor == "Guest" {
-		return FormDocType{}, ErrFormPermissionDenied
-	}
-	tx, err := reader.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	tx, err := reader.beginRead(ctx, site, actor)
 	if err != nil {
 		return FormDocType{}, err
 	}
@@ -74,4 +66,17 @@ func (reader *FormReader) Read(ctx context.Context, site, actor, doctype string)
 		return FormDocType{}, err
 	}
 	return form, nil
+}
+
+func (reader *FormReader) beginRead(ctx context.Context, site, actor string) (*sql.Tx, error) {
+	if reader == nil || reader.db == nil || reader.policy == nil || ctx == nil || strings.TrimSpace(site) == "" {
+		return nil, ErrInvalidFormRequest
+	}
+	if site != reader.site {
+		return nil, ErrUnknownDocType
+	}
+	if strings.TrimSpace(actor) == "" || actor == "Guest" {
+		return nil, ErrFormPermissionDenied
+	}
+	return reader.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 }

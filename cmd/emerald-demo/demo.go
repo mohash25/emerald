@@ -46,6 +46,9 @@ func newDemo(ctx context.Context, db *sql.DB, site, token string, definitions ..
 			FormPolicy: func(_ context.Context, _ *sql.Tx, _, actor, _ string) (bool, error) {
 				return actor == demoActor, nil
 			},
+			AuthorPolicy: func(_ context.Context, _ *sql.Tx, _, actor string) (bool, error) {
+				return actor == demoActor, nil
+			},
 		},
 	}, browser.authenticate)
 	if err != nil {
