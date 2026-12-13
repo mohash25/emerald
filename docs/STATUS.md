@@ -20,5 +20,12 @@ the observed runtime. M1-B was committed as `42270c5`.
 M1-C is the standalone `tools/refcheck/` Go module. Formatting, tests and vet
 passed, and the pinned Go toolchain built the checker. Two native Frappe ping
 captures matched, and the checker reported a deliberate status mismatch.
-M1-C commit approval is tracked in the session. Detailed feature engines
-still require separate decisions.
+M1-C was committed as `447cf25`.
+
+The first M2 slice adds the root Emerald Go module and `internal/metadata`.
+The raw DocType reader and writer round-tripped the pinned Frappe ToDo definition
+and preserved its distinct field orders. Tests also checked unknown properties,
+missing and null values, and exact numbers. DocType errors identify the operation
+and JSON location and preserve their causes for callers. M2 commit approval is
+tracked in the session. Effective metadata and later feature engines require
+separate decisions.

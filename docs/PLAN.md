@@ -2,7 +2,7 @@
 
 ## Approval state
 
-The modular Go foundation, explicit site/actor/transaction context, coding standard and M1-A image preflight are approved. The user accepted D0 for native reference setup and approved M1-B on the existing bare-metal runtime. The user approved M1-C as a standalone test tool. Detailed feature engines and dependencies need separate decisions.
+The modular Go foundation, explicit site/actor/transaction context, coding standard and M1-A image preflight are approved. The user accepted D0 for native reference setup and approved M1-B on the existing bare-metal runtime. The user approved the standalone M1-C test tool and the first raw DocType slice of M2. Detailed feature engines and dependencies need separate decisions.
 
 ## D0: Design baseline
 
@@ -73,3 +73,12 @@ Two sites establish correctness cases, not production capacity. The concrete
 module path, exact image/dependency pins and task boundaries need M1 review.
 Each completed atomic task still needs independent verification/review and its
 own user commit approval. No service or package has been installed for this draft.
+
+## First M2 slice
+
+Add a raw DocType reader and writer to the Emerald Go module. Preserve both the
+order of `fields` in the source file and the separate `field_order` value.
+Round-trip all JSON properties, including unfamiliar values and exact numbers.
+Check the pinned Frappe ToDo definition and a synthetic definition that covers
+unknown properties and missing versus explicit null values. Effective metadata
+and document storage have separate scope.

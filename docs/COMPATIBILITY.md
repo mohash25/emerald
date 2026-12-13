@@ -9,7 +9,7 @@ Runtime verification applies only to scenarios with recorded provenance.
 | Frozen source pin | source-reviewed | lock, snapshot and check_reference.py |
 | Upstream PostgreSQL implementation | source-reviewed | frappe/database/postgres/ and commands/site.py; experimental notice |
 | Controlled framework-only oracle | implemented | Native M1-B acceptance below |
-| Raw metadata | missing | M2 |
+| Raw metadata | implemented | First M2 slice covers DocType JSON round trips |
 | Effective metadata/customizations | missing | M4 |
 | PostgreSQL schema synchronization | missing | M3 bounded case |
 | Frappe patch/path conventions | source-reviewed | FRAPPE_CONVENTIONS.md; not implemented |
@@ -47,6 +47,24 @@ sites' database and administrator passwords.
 Local provenance in `.cache/reference/provenance.json` records installed apps,
 Python packages and fixture and settings hashes. These are native reference
 observations. Emerald runtime parity still requires differential testing.
+
+## M2 raw DocType evidence
+
+The source-backed test round-trips the pinned Frappe
+`frappe/desk/doctype/todo/todo.json`. Its `fields` array and `field_order` place
+`allocated_to` differently. Emerald preserves both arrays independently.
+The synthetic case also checks unknown top-level and nested field properties,
+missing and null values, and numbers that exceed floating-point precision.
+Formatting and JSON object-key order may change. This test covers the on-disk
+definition. Effective metadata and runtime parity have their own acceptance
+checks.
+
+Run the source-backed test from the repository root after verifying the frozen
+source:
+
+```sh
+EMERALD_M2_TODO_JSON="$PWD/reference/frappe/frappe/desk/doctype/todo/todo.json" go test ./...
+```
 
 ## Current design work
 
