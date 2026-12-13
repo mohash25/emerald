@@ -2,7 +2,7 @@
 
 ## Approval state
 
-The modular Go foundation, explicit site/actor/transaction context, coding standard and M1-A image preflight are approved. The user accepted D0 for native reference setup and approved M1-B on the existing bare-metal runtime. Detailed feature engines and dependencies and M1-C need separate decisions.
+The modular Go foundation, explicit site/actor/transaction context, coding standard and M1-A image preflight are approved. The user accepted D0 for native reference setup and approved M1-B on the existing bare-metal runtime. The user approved M1-C as a standalone test tool. Detailed feature engines and dependencies need separate decisions.
 
 ## D0: Design baseline
 
@@ -50,7 +50,7 @@ The entire pinned framework remains in scope. ERPNext remains excluded.
 
 ## M1 planning outline
 
-M1-A and native M1-B are approved within the bounds below. M1-C requires its own concrete plan and approval.
+M1-A, native M1-B and the standalone M1-C tool are approved within the bounds below.
 
 - M1-A (approved, image preflight only): pin immutable linux/amd64 image references and validate lock/source binding. The preflight checks Docker CLI, Compose version and daemon platform; it does not pull/build/start images, test network access, install toolchains or claim oracle readiness.
 - M1-B (approved, native): use the existing installed Python environment and
@@ -59,10 +59,11 @@ M1-A and native M1-B are approved within the bounds below. M1-C requires its own
   files and loopback ports. Check authenticated document and cache reads,
   public file routing, database role separation and unknown hosts before and
   after a full reset. Record the observed runtime and fixture provenance.
-- M1-C: add a small Go standard-library HTTP capture/comparison harness using
-  the proposed container toolchain. This may introduce the Go module for test
-  tooling; it does not introduce the document engine. Capture source/runtime/
-  scenario provenance and demonstrate detection of an intentional mismatch.
+- M1-C (approved): add a standard-library HTTP capture and comparison tool in
+  `tools/refcheck/` with its own Go module. Use the pinned Go image for checks.
+  Record request, source and runtime provenance. Capture Frappe ping twice,
+  compare status, content type and body, and demonstrate detection of an
+  intentional status mismatch.
 
 M1 acceptance must distinguish reference capture/comparator checks from genuine
 Emerald-versus-Frappe runtime parity, which requires implemented Emerald behavior.

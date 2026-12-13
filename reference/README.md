@@ -75,3 +75,31 @@ variant. System packages, fonts, renderer binaries, exact engines and output
 compatibility are deferred to an approved PDF evaluation; no renderer was
 installed or evaluated in M1-A. Go may invoke selected binaries directly without
 Python wrappers, subject to later compatibility approval.
+
+## M1-C response comparison
+
+The Go checker is a standalone module in `tools/refcheck/`. From the repository
+root, build it and start the disposable reference sites:
+
+```sh
+refcheck_bin=$(mktemp -d)/refcheck
+go -C tools/refcheck build -o "$refcheck_bin" .
+python3 tools/reference.py up
+```
+
+Use the web port reported by `up` in place of `PORT`. Capture the same request
+twice and compare the results:
+
+```sh
+capture_dir=$(mktemp -d)
+for name in first second; do
+  "$refcheck_bin" capture -url http://127.0.0.1:PORT/api/method/frappe.ping \
+    -host reference-a.test -scenario ping -source-lock reference/frappe.lock.json \
+    -runtime .cache/reference/provenance.json -out "$capture_dir/$name.json"
+done
+"$refcheck_bin" compare -expected "$capture_dir/first.json" -actual "$capture_dir/second.json"
+python3 tools/reference.py down
+```
+
+Captures record the request and its provenance. Comparison checks status,
+content type and exact response bytes. A mismatch exits with a nonzero status.

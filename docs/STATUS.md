@@ -15,5 +15,10 @@ lifecycle and two-site fixture are in tools/reference.py and tools/reference_fix
 Both sites passed native acceptance before and after a full reset. The reset
 rotated all five credentials, and the reference services stopped cleanly after
 the checks. See reference/README.md for commands and docs/COMPATIBILITY.md for
-the observed runtime. M1-B commit approval is tracked in the session. Detailed
-feature engines and M1-C still require separate decisions.
+the observed runtime. M1-B was committed as `42270c5`.
+
+M1-C is the standalone `tools/refcheck/` Go module. Formatting, tests and vet
+passed, and the pinned Go toolchain built the checker. Two native Frappe ping
+captures matched, and the checker reported a deliberate status mismatch.
+M1-C commit approval is tracked in the session. Detailed feature engines
+still require separate decisions.
