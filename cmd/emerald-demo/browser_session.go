@@ -33,6 +33,7 @@ func (browser *demoBrowserSessions) routes(handler http.Handler) http.Handler {
 	mux.Handle("POST /api/method/login", origins.Handler(http.HandlerFunc(browser.login)))
 	mux.HandleFunc("GET /api/method/frappe.auth.get_logged_user", browser.loggedUser)
 	mux.HandleFunc("POST /api/method/logout", browser.logout)
+	browser.mountDesk(mux)
 	mux.Handle("/", handler)
 	return mux
 }
@@ -116,7 +117,7 @@ func (browser *demoBrowserSessions) loggedUser(w http.ResponseWriter, r *http.Re
 		return
 	}
 	if grant.CSRFToken != "" {
-		// Desk boot will eventually supply the token to browser code.
+		// Desk uses this header to resume a session after a page reload.
 		w.Header().Set(demoCSRFHeader, grant.CSRFToken)
 	}
 	writeSessionJSON(w, http.StatusOK, map[string]string{"message": grant.Actor})

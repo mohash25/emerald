@@ -37,8 +37,14 @@ go build -o /tmp/emerald-demo ./cmd/emerald-demo
 demo_pid=$!
 ```
 
-Use your own PostgreSQL DSN if you connect over TCP. Once the server prints the
-resource URL, create a record in the same shell.
+Open [Emerald Desk](http://127.0.0.1:8080/desk) and sign in as
+`demo@example.test` with the value of `EMERALD_DEMO_TOKEN`. Choose Demo Task
+or Demo Note, fill out the generated form, and select **Create record**. The
+result opens at a record URL you can reload or bookmark. You can also open an
+existing record by its ID.
+
+Use your own PostgreSQL DSN if you connect over TCP. To try the same workflow
+through the API, create a record in the same shell once the server starts.
 
 ```sh
 curl -fsS http://127.0.0.1:8080/api/resource/Demo%20Task \

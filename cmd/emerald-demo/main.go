@@ -1,4 +1,4 @@
-// Command emerald-demo runs the local Demo Task create and read workflow.
+// Command emerald-demo runs the local Emerald Desk and document API demo.
 package main
 
 import (
@@ -89,6 +89,7 @@ func run(address string) error {
 		_ = server.Shutdown(shutdown)
 	}()
 	log.Printf("Synced %d DocTypes from %s", len(definitions), definitionRoot)
+	log.Printf("Emerald Desk at http://%s/desk", listener.Addr())
 	log.Printf("Demo Task resource at http://%s/api/resource/Demo%%20Task", listener.Addr())
 	if err := server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
 		return err

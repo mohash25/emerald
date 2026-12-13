@@ -20,7 +20,7 @@ Runtime verification applies only to scenarios with recorded provenance.
 | Multi-site isolation | implemented (bounded) | Host routing with separate site databases in Gin |
 | Desk form metadata | differential-verified (bounded) | Regular DocType bundle |
 | Desk sessions | differential-verified (bounded) | Local cookie login, CSRF and logout |
-| Desk browser workflow | missing | M5 |
+| Desk browser workflow | browser-verified (bounded) | Generated Demo Task and Demo Note forms, create and reopen |
 | Runtime scripting and SDK | missing | JavaScript/Goja selected; implementation and SDK/version/isolation pending |
 | Jobs/realtime/workflows | missing | M6 |
 | Files/reports/printing/email | missing | M6 |
@@ -262,8 +262,8 @@ The loopback demo accepts Frappe-shaped login and logout requests and the
 logged-user method. It creates expiring host-only `sid` cookies and
 persists their hashed identifiers, actors, CSRF state and expiry in the
 site's PostgreSQL session table. Cookie writes require a matching
-`X-Frappe-CSRF-Token`. The demo issues
-that value as a response header until Desk boot supplies it to the page.
+`X-Frappe-CSRF-Token`. Emerald Desk reads the token from the authenticated
+identity response when it starts or resumes a session.
 Bearer access follows the existing route. The cookie is HttpOnly, and
 the demo rejects cross-origin browser logins.
 
@@ -285,6 +285,24 @@ and `EMERALD_M5_SESSION_OBSERVATIONS` to the saved JSON to replay the native
 comparison with `go test -v ./cmd/emerald-demo`. The storage checks use
 `EMERALD_M5_SESSION_DSN` and `EMERALD_M5_OTHER_SESSION_DSN` for two
 disposable PostgreSQL databases.
+
+## Emerald Desk generated forms
+
+The demo serves its embedded HTML, CSS and JavaScript at `/desk`. The two
+demo DocTypes use the same renderer with ordered metadata from the site
+catalog. The browser creates records through the resource API and opens
+them at a durable URL. The server authorizes reads and writes and filters the
+fields returned to the browser.
+
+A local Chrome run built and ran the demo with the reference checkout,
+installation and assets hidden. It covered sign-in and sign-out, form fields
+and the Select default, rejected input, creating and reopening both records,
+lossless currency and JSON display, and denial for a different record owner.
+HTTP requests from the page stayed on the demo origin. PostgreSQL integration
+tests replayed the existing pinned Frappe session, metadata and resource
+observations. Those replays establish API evidence for the covered cases.
+The browser run exercised Emerald's own UI. Record listing, record editing and
+DocType authoring remain open.
 
 ## Current design work
 

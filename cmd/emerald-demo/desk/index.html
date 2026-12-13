@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Emerald Desk</title>
+  <link rel="stylesheet" href="/desk/assets/desk.css">
+  <script type="module" src="/desk/assets/desk.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/desk">Emerald Desk</a>
+    <div id="account" hidden>
+      <span id="actor"></span>
+      <button id="sign-out" class="secondary" type="button">Sign out</button>
+    </div>
+  </header>
+  <main>
+    <noscript>Enable JavaScript to use Emerald Desk.</noscript>
+    <p id="status" role="status" hidden></p>
+    <section id="sign-in" class="card" hidden>
+      <h1>Sign in</h1>
+      <form id="login" method="post" action="/api/method/login">
+        <label>Email
+          <input name="usr" type="email" autocomplete="username" value="demo@example.test" required>
+        </label>
+        <label>Demo token
+          <input name="pwd" type="password" autocomplete="current-password" required>
+        </label>
+        <button type="submit">Sign in</button>
+      </form>
+    </section>
+    <div id="desk" class="workspace" hidden>
+      <aside>
+        <h2>DocTypes</h2>
+        <nav aria-label="DocTypes">
+          <a href="/desk?doctype=Demo+Task">Demo Task</a>
+          <a href="/desk?doctype=Demo+Note">Demo Note</a>
+        </nav>
+      </aside>
+      <section class="card" aria-labelledby="doctype-title">
+        <div class="heading">
+          <h1 id="doctype-title"></h1>
+          <a id="new-record" class="secondary" hidden>New record</a>
+        </div>
+        <form id="record-lookup" method="get" action="/desk">
+          <input id="lookup-doctype" type="hidden" name="doctype">
+          <label for="lookup-name">Record ID</label>
+          <div class="lookup">
+            <input id="lookup-name" name="name" required>
+            <button class="secondary" type="submit">Open record</button>
+          </div>
+        </form>
+        <form id="document-form" method="post" hidden>
+          <div id="fields"></div>
+          <button type="submit">Create record</button>
+        </form>
+        <dl id="document-values" hidden></dl>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

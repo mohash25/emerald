@@ -177,5 +177,11 @@ For each browser slice, build and run Emerald with the Frappe checkout,
 installation, service and assets unavailable. Compare the in-scope actions,
 validation, permission outcomes and persisted state separately against the
 isolated oracle. Compatibility evidence covers workflow behavior and API
-contracts. The browser stack and detailed acceptance scenarios remain part of
-the concrete milestone plan.
+contracts.
+
+The first browser slice uses embedded HTML, CSS and JavaScript in the loopback
+demo. It uses the available session, form metadata, create and named-read APIs.
+Verify typed controls and the static Select default, rejected input, exact
+currency and JSON values, record ownership checks, and session handling in a
+browser. Listing records and editing existing records require additional
+document APIs.

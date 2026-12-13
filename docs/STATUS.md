@@ -87,8 +87,13 @@ session after restart and verified that logout in one process revokes it
 for another. The PostgreSQL session slice was committed as `deea8b1`.
 Production credential validation remains open.
 
-The Desk direction is an Emerald-owned UI over the existing Go APIs. Frappe
-is the source and test oracle only. The committed demo currently serves APIs.
-The next browser work is to render and use regular DocType forms, then let an
-authorized actor define a DocType in the browser and use its generated form.
-See [PLAN](PLAN.md#m5-browser-slices) for the acceptance outline.
+The Emerald-owned Desk specification was committed as `dc18a2c`. The first
+browser slice serves `/desk` from the loopback demo. Sign in to create and open
+Demo Task and Demo Note records using the same metadata-driven renderer.
+Chrome exercised both forms against the compiled demo with the Frappe reference
+files hidden. See [README](../README.md#run-the-local-doctype-demo) for startup
+and [COMPATIBILITY](COMPATIBILITY.md#emerald-desk-generated-forms) for the evidence.
+
+The next authoring slice lets an authorized actor define a regular DocType in
+the browser and use its generated form. See [PLAN](PLAN.md#m5-browser-slices)
+for the acceptance outline.
