@@ -18,6 +18,20 @@ ordered hooks. Goja SDK calls must join that same transaction rather than commit
 independently. Queue/email/realtime effects preserve the pinned explicit
 commit-timing options; do not invent new defaults.
 
+## Emerald Desk
+
+Emerald serves its own browser code, styles and assets. Desk starts from the
+site's Emerald session and asks Emerald for DocType metadata. One form renderer
+uses effective metadata to choose fields and controls. The server validates
+writes and enforces record and field access through its permission engine.
+DocType authoring uses the same site catalog and schema synchronization that
+support imported definitions.
+
+Use the pinned browser and backend as references for workflows, data contracts
+and error behavior. Keep the reference checkout and compiled assets outside
+Emerald's product build and deployment. The Desk plan will select the browser
+stack and how Emerald packages its assets.
+
 ## Site resources and initial capacity
 
 Database-per-site is fixed. Propose a separate PostgreSQL login/database mapping
@@ -51,8 +65,10 @@ sites for correctness; define load/resource targets before capacity acceptance.
 These are dated research candidates, not a tested bill of materials. M1-A records versioned image tags, index digests and linux/amd64 child digests in reference/runtime.lock.json. This does not pin application dependency sums, settings, fixtures or startup and does not claim provenance was reverified offline. M1-B/C and remaining dependencies still need explicit approval.
 
 The Frappe oracle needs Python >=3.14,<3.15 and Node >=24; host Python is 3.12.3
-and Node is 24.20.0. Propose isolated oracle/build containers. Python remains
-reference/test infrastructure only. Do not reuse the original bench environment.
+and Node is 24.20.0. The native oracle uses the approved installed interpreter,
+dependencies and pinned checkout read-only. Its sites, processes and data live
+under Emerald's private reference directory. Python and the Frappe installation
+are reference/test infrastructure only.
 
 ## Tenant-authored Goja scripts
 
@@ -64,15 +80,15 @@ The isolation requirements and pending process design are in
 
 JavaScript/Goja remains the script language regardless of the template decision.
 
-| Option | Existing Frappe template conversion | Integration cost / limitation |
+| Option | Frappe template syntax compatibility | Integration cost / limitation |
 | --- | --- | --- |
 | Gonja/Jinja-style Go engine | Lowest potential syntax conversion | Implement/test Frappe globals, filters, methods, escaping and context; library compatibility claims are not parity evidence |
 | Go html/template | Broad syntax/template conversion | Standard-library engine with contextual escaping, but layouts/helpers and behavior need adaptation |
 | Scriggo templates | Broad syntax/expression conversion | Inheritance/macros and Go expressions; introduces a distinct template language and does not preserve Jinja automatically |
 
-Recommendation: evaluate Gonja against a pinned template corpus first. Compare
-loops, macros, inheritance/includes, missing values, escaping, dates/currency,
-locale, authorized document helpers and error locations. No Python helper
+Emerald ships its own templates. Evaluate Gonja against a pinned test corpus
+first. Compare loops, macros, inheritance/includes, missing values, escaping,
+dates/currency, locale, authorized document helpers and error locations. No Python helper
 execution is permitted. Template-authored capabilities must not expose raw Go
 objects, credentials, arbitrary files/network or unscoped database access.
 

@@ -38,9 +38,10 @@ Split into atomic tasks using docs/templates/ATOMIC_TASK.md.
    rollback and two-site isolation.
 4. **M4 — Broader semantics.** Child tables, links, customizations, naming series,
    decimals, submit/cancel/amend, concurrency, sharing and permission-aware queries.
-5. **M5 — First Desk workflow.** Pinned Desk boot/session/CSRF, assets, metadata,
-   methods and realtime integration. Cover login, list/form, edit/save and
-   permission failures.
+5. **M5 — Emerald Desk.** Build Emerald's browser UI over its own session,
+   metadata and document APIs. Cover login, list/form, edit/save, permission
+   failures and end-to-end DocType authoring. Use pinned Frappe for workflow
+   and API comparisons. Plan realtime integration as a separate slice.
 6. **M6 — Remaining framework and operations.** Separately planned slices for
    extensions/scripts, patches/install, jobs/scheduler, realtime, workflows,
    files, reports, printing, email, backup/restore, upgrades, search and templates.
@@ -142,10 +143,10 @@ scope.
 
 ## Desk form metadata slice
 
-Expose the pinned Desk metadata method for synchronized regular DocTypes.
-Use the configured site's catalog and a metadata access policy. Compare
+Implement the pinned Desk metadata method in Emerald for synchronized regular
+DocTypes. Use the configured site's catalog and a metadata access policy. Compare
 the `docs` envelope, field order and metadata, user settings shape and
-error statuses with pinned Frappe. Browser boot, sessions, assets and DocType
+error statuses with pinned Frappe. Browser startup, sessions and DocType
 authoring have their own acceptance checks.
 
 ## Desk browser session slice
@@ -155,4 +156,26 @@ login request shape, persist the site-scoped session in PostgreSQL, protect
 cookie writes with the pinned CSRF header, and revoke the session on logout.
 Compare supported responses with the native Frappe oracle. Verify that
 separate web processes share the session state across restart and logout.
-Desk page boot and asset delivery use this session boundary in a later slice.
+Emerald Desk uses this session boundary in a later slice.
+
+## M5 browser slices
+
+1. **Open and use generated forms.** Sign in through Emerald Desk, open
+   Demo Task and Demo Note, and create and reopen records. One form renderer uses
+   each DocType's effective metadata for field types, order, required fields and
+   defaults. The server validates writes and enforces record and field
+   permissions. Demonstrate rejected invalid input and denied access.
+2. **Define a DocType in the browser.** As an authorized actor, create a regular
+   DocType with fields and save it. Verify that the site persists its definition,
+   creates its PostgreSQL table and makes its form available from the same
+   metadata and document paths. Create and reopen a record from that form
+   without a manually imported definition or a server restart. Verify that an
+   unauthorized actor cannot create the DocType and that a failed save leaves
+   neither published metadata nor a partial schema.
+
+For each browser slice, build and run Emerald with the Frappe checkout,
+installation, service and assets unavailable. Compare the in-scope actions,
+validation, permission outcomes and persisted state separately against the
+isolated oracle. Compatibility evidence covers workflow behavior and API
+contracts. The browser stack and detailed acceptance scenarios remain part of
+the concrete milestone plan.

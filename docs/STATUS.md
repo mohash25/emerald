@@ -84,5 +84,11 @@ The loopback demo accepts Frappe-shaped login and logout and checks CSRF
 tokens on cookie-authenticated writes. Session state is stored in each
 site's PostgreSQL database. A compiled-process check resumed the same
 session after restart and verified that logout in one process revokes it
-for another. Production credential validation, Desk boot and assets, and
-in-browser DocType authoring remain open.
+for another. The PostgreSQL session slice was committed as `deea8b1`.
+Production credential validation remains open.
+
+The Desk direction is an Emerald-owned UI over the existing Go APIs. Frappe
+is the source and test oracle only. The committed demo currently serves APIs.
+The next browser work is to render and use regular DocType forms, then let an
+authorized actor define a DocType in the browser and use its generated form.
+See [PLAN](PLAN.md#m5-browser-slices) for the acceptance outline.

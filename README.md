@@ -1,7 +1,9 @@
 # Emerald
 
-Emerald reimplements pinned Frappe Framework behavior with Go/Gin and PostgreSQL.
-ERPNext is excluded. The approved scope and stack are in [SPEC.md](SPEC.md).
+Emerald is a Go/Gin and PostgreSQL framework based on Frappe's DocType and
+document architecture. Emerald implements the backend and Desk independently.
+Frappe is used only as a source and test reference. The approved scope and
+stack are in [SPEC.md](SPEC.md).
 
 Current phase is M3. The Go prototype includes named document reads, Gin site
 routing, and regular DocType schema sync. Runtime scripting uses JavaScript
@@ -67,7 +69,7 @@ The server binds to loopback and uses the demo token for both requests.
 You can restart it against the same database to verify that schema sync
 preserves the record.
 
-Fetch the metadata payload that Desk uses to build the Demo Task form.
+Fetch the Demo Task form metadata through Emerald's compatibility API.
 
 ```sh
 curl -fsS 'http://127.0.0.1:8080/api/method/frappe.desk.form.load.getdoctype?doctype=Demo%20Task&with_parent=1' \

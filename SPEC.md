@@ -2,12 +2,33 @@
 
 ## Approved scope and stack
 
-Reimplement the pinned Frappe Framework at v16.61.0,
-commit `8b19f8c8e334b48e14ecee7231a1a98774c2ebd5`. ERPNext is excluded:
-no dependency, installation, business modules or parity work.
+Emerald independently implements the architecture and framework behavior of
+Frappe v16.61.0, commit `8b19f8c8e334b48e14ecee7231a1a98774c2ebd5`.
+DocTypes define metadata, document storage and forms. The site-scoped document
+loader resolves metadata and hydrates records and child tables. A separate
+permission engine checks record access and filters client-visible fields.
+Document operations follow the reference lifecycle. ERPNext is outside the scope.
+
+### Implementation boundary
+
+Emerald owns the backend, browser UI, workers, scripts and operational tooling.
+Use pinned Frappe source to understand contracts and an isolated Frappe instance
+to compare behavior. Building, packaging, starting and using Emerald must work
+without a Frappe checkout, installation or service. Frappe source, packages,
+templates and compiled frontend assets belong only in reference and test tooling.
+
+Match observable framework behavior, including public API names and payloads,
+document lifecycle, permissions, and browser workflow steps and outcomes. Public
+names such as `/api/method/frappe.desk.form.load.getdoctype` are compatibility
+identifiers served by Emerald. Emerald uses its own browser components, styling
+and branding. Obtain approval for intentional behavior differences and record
+them in [COMPATIBILITY](docs/COMPATIBILITY.md).
+
+### Stack
 
 - Go backend with Gin; PostgreSQL application database, one database per site.
-- Reuse pinned Frappe Desk and preserve browser/UI contracts.
+- Emerald-owned Desk implements metadata-driven forms and browser workflows.
+  The browser stack and dependency versions are selected in the Desk plan.
 - Preserve Frappe app/site/path and `patches.txt`/model-sync migration behavior;
   do not replace the public contract with generic numbered SQL migrations.
 - Redis cache and job queues; Go workers with Frappe-observable queue and

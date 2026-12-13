@@ -89,10 +89,11 @@ that all schedule metadata or leader state lives in Redis.
 
 ## Desk, realtime and files
 
-The pinned frontend has existing asset/build lockfiles and a Socket.IO client.
-Preserve browser routes/method contracts and test using the actual pinned client.
-frappe/realtime/README.md describes a Python realtime process for the reference;
-the implementation of Emerald's approved Socket.IO contract is still unselected.
+Use the pinned browser client in the isolated oracle to observe routes, method
+contracts and workflow outcomes. Emerald Desk implements those contracts with
+its own UI and assets. The pinned Socket.IO client is a compatibility test input.
+`frappe/realtime/README.md` describes the reference's Python realtime process.
+The implementation of Emerald's approved Socket.IO contract is still unselected.
 
 Local files retain public/private paths and access checks. Private file content
 must not become public merely because it sits on a shared Compose volume.
