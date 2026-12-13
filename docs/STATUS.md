@@ -59,4 +59,9 @@ into an Emerald site catalog and creates or adds supported PostgreSQL columns.
 The `Demo Task` integration fixture generated its schema from JSON, inserted a
 test record, re-synced, and retrieved the record through Gin. A live pinned
 Frappe probe matched the column signatures before and after the additive sync.
-The runnable create/read demo remains the next slice.
+The schema slice was committed as `3c877b2`.
+
+The `cmd/emerald-demo` command imports the DocType at startup, creates a
+Demo Task over HTTP and reads it through the site-bound resource handler.
+The compiled loopback server returned the same record after a restart.
+Run instructions are in the [README](../README.md).

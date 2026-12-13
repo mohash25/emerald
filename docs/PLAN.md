@@ -120,3 +120,12 @@ field adds its column. Verify against the pinned PostgreSQL oracle and read a
 fixture record through Gin from the generated table. The runnable create/read
 demo, full migration lifecycle, and additional schema operations have their own
 acceptance checks.
+
+## M3 local DocType demo slice
+
+Start the local command against an empty PostgreSQL database and import
+`Demo Task` from its Frappe-style path. Create the record with the demo
+HTTP endpoint and read it back with the existing Gin resource handler.
+Compare the covered create, read and missing-title responses with the pinned
+Frappe API. Session authentication, general document writes and Desk form
+generation have separate scope.

@@ -185,6 +185,25 @@ Data value as `XXXXXXXX` for Guest. This mask probe did not establish Guest
 record access. Emerald omits masked fields. The additional observations are
 saved in `.cache/m3-schema-options-observations.json`.
 
+## M3 local DocType create and read
+
+In an isolated clone of the native reference site, Frappe v16 at
+`8b19f8c8e334b48e14ecee7231a1a98774c2ebd5` imported the Demo Task definition
+and served the v1 resource create and read through its WSGI application.
+The Emerald demo integration test compares the saved HTTP statuses, the
+doctype, title, completed and estimate values, the generated name length,
+and the 417 `MandatoryError` for a missing title. Generated identifiers
+and system timestamps are excluded from exact value comparison.
+
+The terminal demo uses a loopback listener and its own bearer token.
+Its create route is scoped to Demo Task and three input fields. The test
+also verifies exact decimals, rejection of forged owner fields, and that
+failed requests create no rows. A compiled-process smoke test created a
+record over HTTP, restarted the process against the same database and
+read the same record. Set `EMERALD_M3_DEMO_DSN` to a fresh database and
+`EMERALD_M3_DEMO_OBSERVATIONS` to the saved native JSON to replay the
+differential check with `go test -v ./cmd/emerald-demo`.
+
 ## Current design work
 
 Tenant-admin script authoring and mutually untrusted tenants are confirmed

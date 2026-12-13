@@ -3,10 +3,9 @@
 Emerald reimplements pinned Frappe Framework behavior with Go/Gin and PostgreSQL.
 ERPNext is excluded. The approved scope and stack are in [SPEC.md](SPEC.md).
 
-Current phase: D0 design review. Detailed architecture, coding standards,
-libraries/versions, Goja SDK/isolation and milestone plans remain proposals.
-No Go framework implementation is approved. Runtime scripting uses JavaScript
-through Goja; its SDK and execution design are pending in [SCRIPTING](docs/SCRIPTING.md).
+Current phase is M3. The Go prototype includes named document reads, Gin site
+routing, and regular DocType schema sync. Runtime scripting uses JavaScript
+through Goja, with SDK and execution design tracked in [SCRIPTING](docs/SCRIPTING.md).
 
 Read [STATUS](docs/STATUS.md) for handoff, [PLAN](docs/PLAN.md) for draft
 milestones, [ARCHITECTURE](docs/ARCHITECTURE.md) for internal proposals,
@@ -19,3 +18,41 @@ and commits it; future commits require separate explicit approval.
 
 The original bench remains untouched. Source artifacts are local; see
 [reference README](reference/README.md) for preservation instructions.
+
+## Run the local DocType demo
+
+From the repository root, point the demo at a fresh PostgreSQL database. The
+server imports the [Demo Task definition](internal/schema/testdata/apps/demo/demo/tasks/doctype/demo_task/demo_task.json)
+on startup. Emerald creates the metadata and table.
+
+```sh
+createdb emerald_demo
+export EMERALD_DEMO_DSN='postgres:///emerald_demo?host=/var/run/postgresql'
+export EMERALD_DEMO_TOKEN="$(openssl rand -hex 24)"
+go build -o /tmp/emerald-demo ./cmd/emerald-demo
+/tmp/emerald-demo &
+demo_pid=$!
+```
+
+Use your own PostgreSQL DSN if you connect over TCP. Once the server prints the
+resource URL, create a record in the same shell.
+
+```sh
+curl -fsS http://127.0.0.1:8080/api/resource/Demo%20Task \
+  -H "Authorization: Bearer $EMERALD_DEMO_TOKEN" \
+  -H 'Content-Type: application/json' \
+  --data '{"title":"My first generated document","estimate":12.5,"completed":1}'
+```
+
+Copy the returned `data.name` into `name` and read the document.
+
+```sh
+name='PASTE_DATA_NAME_HERE'
+curl -fsS "http://127.0.0.1:8080/api/resource/Demo%20Task/$name" \
+  -H "Authorization: Bearer $EMERALD_DEMO_TOKEN"
+kill "$demo_pid"
+```
+
+The server binds to loopback and uses the demo token for both requests.
+You can restart it against the same database to verify that schema sync
+preserves the record.
