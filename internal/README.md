@@ -8,6 +8,7 @@
 | Metadata | Read and write raw DocType JSON | [metadata/doctype_json.go](metadata/doctype_json.go) |
 | Metadata | Read site DocType and DocField rows | [metadata/doctype_from_db.go](metadata/doctype_from_db.go) |
 | API | Read one named resource over HTTP | [api/resource_read.go](api/resource_read.go) |
+| Web | Compose Gin, configured sites and authentication | [web/server.go](web/server.go) |
 | Database | Decode PostgreSQL rows and quote identifiers | [database/postgres](database/postgres) |
 
 The document package follows Frappe's `model/document.py` for loading and

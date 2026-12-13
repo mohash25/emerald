@@ -1,5 +1,5 @@
 name = "commit_reviewer"
-description = "One focused independent review per atomic commit; delta checks after fixes."
+description = "Focused independent review on user request, with delta checks after fixes."
 model = "gpt-6.2-sol"
 model_reasoning_effort = "medium"
 developer_instructions = """

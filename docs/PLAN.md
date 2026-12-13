@@ -101,3 +101,12 @@ site-bound reader. Return the filtered document in `data` and compare the
 allowed, missing and denied ToDo responses with the pinned Frappe API.
 The adapter uses the Go standard library. Wiring it into the Gin server
 depends on the Gin version and the site's routing and authentication setup.
+
+## M3 Gin site routing slice
+
+Pin Gin v1.12.0 and mount the named resource handler in a Gin router. Resolve
+each HTTP host against the configured sites before invoking the site's
+authenticator and reader. Test the same ToDo name on two separate PostgreSQL
+databases, an unknown host, a site-scoped credential and the saved Frappe ToDo
+outcomes. Production configuration loading and session and token
+authentication are separate work.

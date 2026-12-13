@@ -14,19 +14,14 @@ dependency adoption, deployment, destructive action, remote or branch change.
 
 ## Minimal workflow
 
-Follow docs/AGENT_WORKFLOW.md. Use a short task packet, not the conversation.
-The coordinator may directly handle documentation, configuration and mechanical
-edits. Use atomic_implementer for substantive implementation. One writer at a
-time; no nested agents or agent commits.
-Use behavior_verifier only for new/changed Frappe behavior or a changed parity
-contract. Record NOT_APPLICABLE for workflow/docs/setup with no such behavior.
-Every commit gets one independent commit_reviewer. Batch all findings; use the
-same reviewer for focused fix checks against a new fingerprint. Reuse unchanged
-source contracts and check results when their inputs remain identical.
-Only independent read-only work runs in parallel. Use Luna/Sol only; no Astra.
-Default effort is medium or lower. Announce Sol/high only for a demonstrated
-blocker where the expected benefit warrants the cost; risk labels alone do not
-justify escalation. Never silently change models.
+Follow docs/AGENT_WORKFLOW.md. The coordinator implements directly using
+GPT-6.2 Sol. Keep sub-agents disabled. Perform independent review only when
+the user requests it. The coordinator verifies changed Frappe behavior or
+parity contracts and records NOT_APPLICABLE for workflow/docs/setup with no
+such behavior. Reuse source contracts and check results when their inputs
+remain identical. Default effort is medium or lower. Announce high effort only
+for a demonstrated blocker where the expected benefit warrants the cost.
+Never silently change models.
 
 Run required checks once per exact candidate. A complete intended working tree
 may be tested directly; isolate partial candidates or conflicting workspace

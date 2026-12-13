@@ -37,7 +37,7 @@ sites for correctness; define load/resource targets before capacity acceptance.
 | Toolchain | M1-A image metadata pin: Go 1.27.5, linux/amd64 | Image-only metadata in reference/runtime.lock.json; not a completed runtime/oracle lock |
 | PostgreSQL | Propose 18.7 for initial evaluation | Pinned Frappe CI uses 18.0; current supported 18-series minor is 18.7. M1 must prove oracle viability |
 | Gin | Propose 1.12.0 | User selected Gin; release reviewed, project compatibility untested |
-| PostgreSQL driver | Propose pgx v5.11.0 and its pool | Driver is a new dependency needing approval; no static ORM assumed |
+| PostgreSQL driver | pgx v5.11.0 approved for the first M3 read slice | The slice uses pgx with `database/sql`; wider pool ownership has separate scope |
 | Redis client | Propose go-redis v9.24.1 | Client approval and actual command/namespace behavior tests required |
 | Redis service | M1-A image metadata pin: Redis 8.12.2, linux/amd64 | Separate cache/queue policies and compatibility remain unverified |
 | Goja | Language/runtime selected; resolve immutable revision before first SDK integration | Do not treat a branch or the latest documentation as a dependency pin |
