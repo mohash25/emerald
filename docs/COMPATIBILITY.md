@@ -14,7 +14,7 @@ Runtime verification applies only to scenarios with recorded provenance.
 | PostgreSQL schema synchronization | missing | M3 bounded case |
 | Frappe patch/path conventions | source-reviewed | FRAPPE_CONVENTIONS.md; not implemented |
 | Redis-backed Go jobs/scheduler | source-reviewed | Source contract only; no RQ wire compatibility required |
-| Documents/transactions | missing | M3/M4 |
+| Documents/transactions | differential-verified (bounded) | Named reads, child hydration and a read-only snapshot |
 | Authentication/permissions | missing | M3/M4 |
 | Resource/method APIs | missing | M3 resources; methods tracked separately |
 | Multi-site isolation | missing | M3 |
@@ -65,6 +65,45 @@ source:
 ```sh
 EMERALD_M2_TODO_JSON="$PWD/reference/frappe/frappe/desk/doctype/todo/todo.json" go test ./...
 ```
+
+## M3 named document reads
+
+Frappe 16.61.0 at `8b19f8c8e334b48e14ecee7231a1a98774c2ebd5` defines the
+loading contract in `frappe/model/document.py`. The named-record path selects
+the full row and loads each stored child table by parent name, parent DocType
+and parent field in ascending `idx` order. The client handlers in
+`frappe/desk/form/load.py` and `frappe/api/v1.py` check record access and apply
+field-level read restrictions after loading.
+
+Emerald resolves base DocType and DocField rows in the site's database. It
+loads named stored documents and applies the caller's read policy, then
+filters the parent and child fields using the parent's granted permission
+levels. The client boundary omits fields absent from metadata, apart from
+standard document properties, and omits masked values conservatively.
+Effective metadata customizations, Single and virtual documents, and general
+role, share and mask-grant resolution remain outside this slice.
+
+The saved Frappe ToDo resource observations returned 200 for the assignee,
+404 with `DoesNotExistError` for an absent name, and 403 with
+`PermissionError` for an unrelated user. The two test users had no explicit
+roles or shares. The PostgreSQL 16 integration test uses the bounded ToDo
+actor rules and maps those HTTP outcomes to reader results and error kinds.
+It compares status, priority and the visible keys present in its fixture,
+excluding timestamps, trace details and fields absent from the fixture.
+The second DocType checks dynamic metadata, complete rows, child table
+relationship predicates, field grants, SQL and JSON nulls, and exact numbers.
+
+A live comparison on the isolated native reference site matched 29
+`Has Role` children on `User/Administrator`, their parent relationship and
+`idx` ordering. The field-filter probe checks that neither implementation
+returns role rows without a level-one field grant. Frappe clears the field
+and may serialize an empty array. Emerald omits the field in its client
+document. This probe isolates the field filter from the record policy.
+
+To repeat the Go integration test, set `EMERALD_M3_TEST_DSN` to a disposable
+PostgreSQL database and run `go test -v ./internal/document`. Set
+`EMERALD_M3_FRAPPE_OBSERVATIONS` to the saved native observation JSON to replay
+the ToDo comparison.
 
 ## Current design work
 

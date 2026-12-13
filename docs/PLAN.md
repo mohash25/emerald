@@ -82,3 +82,13 @@ Round-trip all JSON properties, including unfamiliar values and exact numbers.
 Check the pinned Frappe ToDo definition and a synthetic definition that covers
 unknown properties and missing versus explicit null values. Effective metadata
 and document storage have separate scope.
+
+## First M3 slice
+
+Load a named document through a site-bound reader. Resolve stored DocType and
+DocField metadata at read time, load the whole record, and hydrate its stored
+child tables in order. Use a separate read policy and metadata-based field
+filter for client reads. Verify ToDo against the pinned Frappe outcomes and use a
+second DocType to exercise child hydration and field permissions on disposable
+PostgreSQL with pgx v5.11.0. HTTP routing, effective metadata customizations,
+general role and share resolution, and writes have separate scope.

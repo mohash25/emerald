@@ -1,9 +1,9 @@
 # Handoff
 
-Workflow optimization committed as 7a73e2b. Use Luna/Sol, medium or lower by
-default; no Astra. Higher effort requires a demonstrated blocker and clear
-benefit. Reuse unchanged contracts and test inputs; keep independent review
-and candidate-specific commit approval.
+The coordinator implements directly using GPT-6.2 Sol, with medium effort or
+lower by default. Sub-agents are disabled. Independent review is user-requested.
+Reuse unchanged contracts and test evidence. Each commit still requires approval
+for its exact candidate.
 
 M1-A was committed as `0e25ce9` after nine black-box tests, offline lock
 validation and live read-only Docker preflight passed with Compose 5.0.0 on
@@ -26,6 +26,17 @@ The first M2 slice adds the root Emerald Go module and `internal/metadata`.
 The raw DocType reader and writer round-tripped the pinned Frappe ToDo definition
 and preserved its distinct field orders. Tests also checked unknown properties,
 missing and null values, and exact numbers. DocType errors identify the operation
-and JSON location and preserve their causes for callers. M2 commit approval is
-tracked in the session. Effective metadata and later feature engines require
-separate decisions.
+and JSON location and preserve their causes for callers. The first M2 slice was
+committed as `9622455`.
+
+The first M3 slice follows the Frappe ORM for named document reads in
+`internal/document`. `GetDoc` resolves stored metadata at read time and loads the
+parent and ordered child documents in one site transaction. `Read` checks the
+record through an injected policy and filters parent and child fields by
+permission level. The PostgreSQL tests matched the saved ToDo outcomes. A live
+Frappe comparison on the native reference site matched User child loading and
+field filtering. See COMPATIBILITY for scope and comparison details.
+
+See [Internal Go packages](../internal/README.md) for the layout. DocType
+JSON and site metadata live in `internal/metadata`. PostgreSQL row decoding
+and identifier quoting live in `internal/database/postgres`.

@@ -1,0 +1,98 @@
+package metadata
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
+
+	"emerald/internal/database/postgres"
+)
+
+var (
+	// ErrInvalidMetadata reports ambiguous field metadata or an unsafe table identifier.
+	ErrInvalidMetadata = errors.New("invalid DocType metadata")
+	// ErrUnknownDocType reports a DocType absent from the site's catalog.
+	ErrUnknownDocType = errors.New("DocType not found")
+)
+
+// StoredDocType describes the base metadata for a DocType in the site database.
+type StoredDocType struct {
+	Name  string
+	Table string // Validated and quoted for direct use as a SQL identifier.
+
+	IsChild bool
+	Virtual bool
+	Single  bool
+	Fields  []StoredField // Stored DocField rows in idx order.
+}
+
+// StoredField describes a DocField row. For table fields, Options names the child DocType.
+type StoredField struct {
+	Name      string
+	Type      string
+	Options   string
+	PermLevel int
+	Virtual   bool
+	Masked    bool
+}
+
+// IsTable reports whether this field holds child documents.
+func (field StoredField) IsTable() bool {
+	return field.Type == "Table" || field.Type == "Table MultiSelect"
+}
+
+// LoadDocType reads base DocType metadata using the caller's site transaction.
+// It uses the same snapshot as parent and child row reads.
+func LoadDocType(ctx context.Context, tx *sql.Tx, name string) (StoredDocType, error) {
+	table, err := postgres.QuoteIdentifier("tab" + name)
+	if err != nil {
+		return StoredDocType{}, fmt.Errorf("%w: DocType %q: %v", ErrInvalidMetadata, name, err)
+	}
+	meta := StoredDocType{Name: name, Table: table}
+	var child, virtual, single int
+	err = tx.QueryRowContext(ctx, `
+SELECT COALESCE("istable", 0), COALESCE("is_virtual", 0), COALESCE("issingle", 0)
+FROM "tabDocType" WHERE "name" = $1`, name).Scan(&child, &virtual, &single)
+	if errors.Is(err, sql.ErrNoRows) {
+		return StoredDocType{}, fmt.Errorf("%w: %q", ErrUnknownDocType, name)
+	}
+	if err != nil {
+		return StoredDocType{}, fmt.Errorf("resolve DocType %q: %w", name, err)
+	}
+	meta.IsChild, meta.Virtual, meta.Single = child != 0, virtual != 0, single != 0
+
+	// DocField rows are children of the DocType record. Match the whole
+	// relationship so a shared parent name cannot bring in unrelated fields.
+	rows, err := tx.QueryContext(ctx, `
+SELECT "fieldname", "fieldtype", COALESCE("options", ''), COALESCE("permlevel", 0),
+       COALESCE("is_virtual", 0), COALESCE("mask", 0)
+FROM "tabDocField"
+WHERE "parent" = $1 AND "parenttype" = 'DocType' AND "parentfield" = 'fields'
+ORDER BY "idx"`, name)
+	if err != nil {
+		return StoredDocType{}, fmt.Errorf("query fields for %q: %w", name, err)
+	}
+	defer rows.Close()
+
+	// Duplicate field names would make a field’s permission level ambiguous.
+	seen := make(map[string]bool)
+	for rows.Next() {
+		var field StoredField
+		var virtual, masked int
+		if err := rows.Scan(&field.Name, &field.Type, &field.Options, &field.PermLevel, &virtual, &masked); err != nil {
+			return StoredDocType{}, fmt.Errorf("scan fields for %q: %w", name, err)
+		}
+		if strings.TrimSpace(field.Name) == "" || seen[field.Name] || field.PermLevel < 0 {
+			return StoredDocType{}, fmt.Errorf("%w: field %q in %q", ErrInvalidMetadata, field.Name, name)
+		}
+		seen[field.Name] = true
+		field.Virtual, field.Masked = virtual != 0, masked != 0
+		meta.Fields = append(meta.Fields, field)
+	}
+	if err := rows.Err(); err != nil {
+		return StoredDocType{}, fmt.Errorf("read fields for %q: %w", name, err)
+	}
+	return meta, nil
+}

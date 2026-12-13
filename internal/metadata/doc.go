@@ -1,6 +1,7 @@
-// Package metadata reads and writes raw Frappe DocType metadata.
+// Package metadata handles Frappe DocType definitions and site metadata.
 //
-// The package preserves source properties, including properties it does not
-// interpret. It does not apply custom fields, property setters, field sorting,
-// or other runtime transformations.
+// ParseDocType reads raw JSON and preserves source properties, including the
+// fields array and the separate field_order property. LoadDocType reads base
+// metadata from the site's DocType and DocField rows in the caller's database
+// transaction. Its results describe child tables and field permission levels.
 package metadata

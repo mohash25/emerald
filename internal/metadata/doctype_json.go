@@ -58,6 +58,8 @@ func ParseDocType(data []byte) (*DocType, error) {
 	if !isJSONObject(data) && json.Valid(data) {
 		return nil, invalidShape("ParseDocType", "$", "an object")
 	}
+	// Defer decoding each property until a caller requests it. This
+	// retains unfamiliar values and their original numeric precision.
 	var properties map[string]json.RawMessage
 	if err := json.Unmarshal(data, &properties); err != nil {
 		return nil, docTypeError("ParseDocType", "$", err)
@@ -120,6 +122,8 @@ func (docType *DocType) FieldOrder() ([]string, error) {
 	if err := json.Unmarshal(data, &values); err != nil {
 		return nil, docTypeError("FieldOrder", "$.field_order", err)
 	}
+	// Go’s JSON decoder accepts null in a string destination. Check the
+	// token before decoding so every field_order entry is actually a string.
 	order := make([]string, len(values))
 	for index, value := range values {
 		trimmed := bytes.TrimSpace(value)
