@@ -49,6 +49,82 @@ Split into atomic tasks using docs/templates/ATOMIC_TASK.md.
 These are draft boundaries, not approved acceptance plans or technology choices.
 The entire pinned framework remains in scope. ERPNext remains excluded.
 
+## Emerald roadmap to Frappe framework parity
+
+### Target and approved boundaries
+
+Use Frappe Framework v16.61.0 at
+`8b19f8c8e334b48e14ecee7231a1a98774c2ebd5` as the fixed target.
+Match behavior at the boundaries users and apps depend on: DocType and app
+files, API requests and errors, persisted state, Desk workflows, extension
+hooks, background work, and site operations. Emerald ships its own Go/Gin,
+PostgreSQL and JavaScript/Goja implementation and its own Desk. ERPNext and
+execution of Python applications are outside the approved scope. Record and
+obtain approval for any other intentional differences.
+
+This roadmap expands the existing M1–M6 milestones into release gates. It uses
+the existing approved stack and leaves pending engine choices to their slices.
+
+### Starting point
+
+The isolated oracle and reference fingerprint checks exist. Raw DocType
+round-tripping, scoped document loading, basic schema sync, draft CRUD,
+session-backed Desk forms, custom DocType authoring, child table authoring and
+static parent Links are implemented with bounded evidence. Child-row Links
+have passed their bounded checks and await commit approval. Live record and
+list updates have been exercised across Redis and Socket.IO sidecars. Runtime
+roles, effective custom metadata and the full document lifecycle are open.
+
+The initial source inventory found 332 DocType definitions and 409
+upstream test modules at the pin. These are discovery inputs, not a
+count of all public behavior or a claim of coverage. Existing coverage maps
+from COMPATIBILITY.md and recorded captures. Add the public API and CLI
+surfaces, browser workflows, events, app hooks and side effects as named
+contracts. Each contract maps to a source entry point, release gate, scenario
+and evidence. Give uncovered cases an explicit status.
+
+### Release gates in dependency order
+
+| Gate | Scope and order | What must work end to end |
+| --- | --- | --- |
+| 0. Baseline and coverage | Reuse M1–M3 oracle, raw metadata and document evidence. Map upstream tests to capabilities, including authentication, public v1 and v2 APIs, and site boundaries. Add reusable fixtures and keep a compatibility ledger. | Replay the existing scenarios from a clean fixture. A deliberate difference fails the comparison and reports its scenario and contract. |
+| 1. Identity and authorization | Complete site-scoped users, roles and sessions. Build effective role rules and the Desk permission admin flow. Cover read/select and queries first, then writes, ownership, field levels, User Permissions, shares, and permission revocation on realtime delivery. | An administrator grants and revokes access in Desk. The same persisted rules govern document and list APIs, Link results, field visibility, writes and socket delivery. Compare denied and cross-site cases. |
+| 2. Metadata, ORM and lifecycle | Implement effective custom fields and property overrides, metadata cache invalidation, field semantics, naming rules and series, exact numerics and precision, validation hook ordering, child relations, Dynamic Link and reverse-link behavior. Add submission, cancellation, amendment, concurrency checks, version history and the corresponding API operations. | Customize a DocType, create and edit a linked document, submit, cancel and amend it, and inspect the saved child rows, version history and errors. Verify rollback, migration of existing records and same-name sites. |
+| 3. Desk and developer workflows | Complete the metadata-driven form/list behavior, filters, search, workspace, bulk actions, import/export, customizations and attachment workflows. Complete public query/API surfaces and standard DocType authoring within the approved app layout. Reuse existing realtime transport. | An administrator defines and customizes an app DocType, imports records, filters them, edits one and exports the authorized result. Run the same workflow in the pinned oracle and compare outcomes. |
+| 4. App lifecycle, extensions and background work | Implement site and app install/remove, fixtures, hook dispatch, model sync and pre/post sync patches, then upgrades. Define the JavaScript SDK and prove tenant isolation before enabling tenant-authored scripts. Add Redis cache, queues, workers, scheduler and workflow execution. Evaluate engines against pinned cases before adoption. | Install a sample app with patches and fixtures, upgrade it twice, run scheduled and queued work, and verify retries, site isolation, and failed-patch behavior. Verify a site cannot reach another site's data or capabilities through a script or job. |
+| 5. Remaining framework modules | Break out files, attachments and access, reporting, templates/printing/PDF, email, notifications, search, website/portal/web forms, translation/localization, communications, contacts, automation, integrations, Flow, Studio and remaining pinned modules as individual subplans. Select template and other engines using the approved comparison process. | Each module ships with its own browser/API or job flow and comparison cases. Track coverage against the source inventory and expand discovery to capabilities with no DocType definition. |
+| 6. Operations and parity release | Finish site provisioning/configuration, deployment, backups, restore, upgrades, observability and operational CLI. Triage remaining unverified cases and approve documented differences before claiming full parity. | Build and start Emerald without Frappe in the environment, provision two sites, install a test app, run the cross-layer workflow suite, then upgrade and restore it with data intact. |
+
+### How to decide that a slice is done
+
+1. Establish the pinned source contract and run a matching fixture on the
+   isolated oracle before writing or changing runtime behavior. Capture
+   identities, role settings, requests and results with provenance.
+2. Compare both runtimes at their public boundaries. Assert status/error
+   type, response data and ordering, persisted state, emitted events, and
+   failure behavior where applicable. Normalize only explicitly documented
+   values such as generated IDs or times. For Desk compare the actions and
+   outcomes using the two products' own interfaces.
+3. Keep a coverage ledger with missing, source-reviewed, implemented, and
+   differential-verified states. Record the exact evidence and scope. A source
+   reading, a passing demo or a passing test on only one runtime cannot
+   establish parity. Treat failures and unavailable required evidence as open.
+4. Run the relevant Emerald checks including disposable PostgreSQL, Chrome,
+   isolation, concurrency and upgrade checks. Keep the source freeze and
+   prove Emerald can build and run independently of Frappe.
+5. Publish milestone evidence and remaining gaps before advancing to the
+   next approved slice. A release can claim framework parity only after every
+   in-scope capability has a defined acceptance result or an approved,
+   published difference.
+
+### Immediate sequence
+
+After child-row Link support, the first proposed slice is the metadata-driven authorization editor
+and runtime read/list/lookup enforcement, with the acceptance cases in Gate 1. In that milestone, map the existing API, Desk and
+realtime evidence into the coverage ledger while adding the new scenarios.
+Before entering the remaining-module gate, turn every unmapped pinned module
+into named contracts with an acceptance owner and a release gate.
+
 ## M1 planning outline
 
 M1-A, native M1-B and the standalone M1-C tool are approved within the bounds below.
