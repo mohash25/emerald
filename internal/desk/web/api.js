@@ -6,6 +6,7 @@ const errors = new Map(Object.entries({
   CSRFTokenError: "Refresh the page before trying again.",
   DoesNotExistError: "The requested DocType or record could not be found.",
   DuplicateEntryError: "A DocType with this name already exists.",
+  LinkValidationError: "Select an existing record for the Link field.",
   MandatoryError: "Fill in all required fields.",
   NotImplementedError: "This form is unavailable in the demo.",
   PermissionError: "You do not have permission for this action.",
@@ -69,6 +70,17 @@ export async function listDocTypes() {
 
 export async function listChildDocTypes() {
   const { message } = await request("/api/method/emerald.desk.list_child_doctypes");
+  return message;
+}
+
+export async function searchLink(source, field, text, signal) {
+  const query = new URLSearchParams({
+    reference_doctype: source,
+    link_fieldname: field.fieldname,
+    doctype: field.options,
+    txt: text,
+  });
+  const { message } = await request("/api/method/frappe.desk.search.search_link?" + query, { signal });
   return message;
 }
 

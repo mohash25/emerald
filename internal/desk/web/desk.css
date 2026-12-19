@@ -149,3 +149,5 @@ dd { margin: 0.15rem 0 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
   padding: 0.5rem 0.75rem;
   border-bottom: 1px solid var(--line);
 }
+
+.link-choices button { display: block; margin-bottom: .25rem; text-align: left; }

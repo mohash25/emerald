@@ -143,6 +143,9 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 			scope.Realtime.ServeHTTP(c.Writer, c.Request)
 		})
 	}
+	if listEnabled {
+		router.GET(api.LinkSearchPath, gin.WrapH(api.NewLinkSearchHandler(resolve)))
+	}
 	if formsEnabled {
 		router.GET(api.FormMetadataPath, gin.WrapH(api.NewFormMetadataHandler(resolve)))
 		router.GET(api.DocTypeListPath, gin.WrapH(api.NewDocTypeListHandler(resolve)))

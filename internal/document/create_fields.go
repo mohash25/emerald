@@ -83,12 +83,12 @@ func selectDefault(field metadata.StoredField) (string, bool) {
 
 func parseFieldValue(field metadata.StoredField, raw json.RawMessage) (any, error) {
 	switch field.Type {
-	case "Data", "Select", "Text", "Small Text", "Long Text", "Date":
+	case "Data", "Link", "Select", "Text", "Small Text", "Long Text", "Date":
 		var text string
 		if err := json.Unmarshal(raw, &text); err != nil || strings.ContainsRune(text, '\x00') {
 			return nil, ErrInvalidRequest
 		}
-		if (field.Type == "Data" || field.Type == "Select") && utf8.RuneCountInString(text) > 140 {
+		if (field.Type == "Data" || field.Type == "Link" || field.Type == "Select") && utf8.RuneCountInString(text) > 140 {
 			return nil, ErrInvalidRequest
 		}
 		if field.Type == "Select" && strings.TrimSpace(text) != "" && field.Options != "" {

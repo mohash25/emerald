@@ -1,6 +1,7 @@
 // The form and DocType editor share one list of supported controls.
 const controls = new Map(Object.entries({
   Data: { tag: "input" },
+  Link: { tag: "input" },
   Text: { tag: "textarea" },
   "Small Text": { tag: "textarea" },
   "Long Text": { tag: "textarea" },

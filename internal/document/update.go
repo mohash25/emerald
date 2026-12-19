@@ -84,6 +84,9 @@ func (reader *Reader) Update(ctx context.Context, site, actor, doctype, name str
 	if err != nil {
 		return UpdateResult{}, err
 	}
+	if err := validateLinks(ctx, tx, meta, updated); err != nil {
+		return UpdateResult{}, err
+	}
 	var children map[string]metadata.StoredDocType
 	if slices.ContainsFunc(meta.Fields, metadata.StoredField.IsTable) {
 		if err := saveChildren(ctx, tx, meta, name, actor, properties.Required, access.PermLevels, input, false); err != nil {

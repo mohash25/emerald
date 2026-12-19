@@ -113,6 +113,9 @@ func parseDefinition(data []byte) (definition, error) {
 		if storedField.IsLayout() || (field.Type == "Table" && !result.child && field.Options != "") {
 			continue
 		}
+		if field.Type == "Link" && (result.child || strings.TrimSpace(field.Options) == "") {
+			return definition{}, fmt.Errorf("%w: Link field %q requires a target on a regular DocType", ErrUnsupportedSchema, field.Name)
+		}
 		sqlType, ok := columnTypes[field.Type]
 		if !ok {
 			return definition{}, fmt.Errorf("%w: field %q has type %q", ErrUnsupportedSchema, field.Name, field.Type)

@@ -240,3 +240,24 @@ node-redis 6.4.0 on Node.js 24.20.0, and Redis 7.0.15. The Go publisher
 delivered the site-scoped event to two independent Node.js subscribers.
 The earlier go-redis 9.24.1 candidate requires Go 1.26.
 The pinned clients are approved for the Redis realtime integration.
+
+## M4 static Link fields
+
+Approved slice. In Desk, an author can add a `Link` field targeting
+a regular DocType, and a record editor can search for and select a target
+document. The field stores the target's document name. Start with a Link
+on a regular draft form, such as a Purchase Request linked to a Supplier.
+
+- Resolve the target DocType from field metadata. Use the existing site
+  and list permission boundary for bounded lookup results. Determine
+  search matching, permission behavior and error responses against the
+  pinned Frappe oracle before implementation.
+- Validate the target on create and update in the document transaction.
+  Compare a valid link, an optional empty link, and a missing target.
+  Check that lookup excludes denied records and that a record on another
+  site cannot satisfy validation.
+- Verify in Chrome that a user can author the field, find and select a
+  target, save the source record, and reopen the saved link.
+
+Dynamic Link, Link fields in child rows, and reverse-link checks on
+rename and deletion are separate slices.

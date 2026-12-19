@@ -154,3 +154,10 @@ now creates child DocTypes and lets authors select them as Table field
 targets on a new parent. Chrome verified creating both definitions,
 saving a parent with a child row, and reopening it. The authoring API
 matched the pinned Frappe oracle for the covered cases.
+
+Desk child DocType authoring was committed as `5660dcd`. The next M4
+slice adds [static Link fields](PLAN.md#m4-static-link-fields) to regular
+draft forms. Chrome verified authoring, title search, selection, saving,
+reopening and following a Link. See
+[COMPATIBILITY](COMPATIBILITY.md#static-link-fields) for the oracle and
+two-site PostgreSQL checks.

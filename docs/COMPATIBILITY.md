@@ -521,3 +521,27 @@ child row in the generated form, and reopening the saved record. This
 extends the previous import-only authoring scope to new custom DocTypes.
 Set `EMERALD_CHILD_AUTHOR_ORACLE` with the disposable demo DSN and
 `EMERALD_CHILD_ORACLE` to replay the authoring cases.
+
+## Static Link fields
+
+Pinned Frappe `8b19f8c8e334b48e14ecee7231a1a98774c2ebd5` exposed the
+configured title as a suggestion label and stored the target document
+name. A native test used an owner-only user to search overlapping
+supplier titles. Only the user's own record appeared. An optional Link
+could be left empty or cleared. Creating or saving with a missing target
+returned HTTP 417 `LinkValidationError`, and the previous Link survived
+the failed save.
+
+Emerald compared those outcomes using `EMERALD_LINK_ORACLE`, the
+disposable demo database and a second site database. The PostgreSQL test
+also verified that a target present only on the other site was absent
+from lookup and failed save validation. Search uses literal substring
+matching on the document name and its readable configured title, with
+name-prefix matches first. It applies list access before paging. Save
+validation checks target existence in the current site transaction.
+Chrome verified authoring the Link, searching by title, selecting a
+supplier, and reopening and following the saved Link.
+
+This slice covers regular draft forms. Dynamic Link, child-row Link
+fields, custom search queries, additional metadata search fields, and
+reverse-link handling for rename and deletion have separate scope.

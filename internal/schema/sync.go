@@ -16,6 +16,8 @@ var (
 	ErrUnsupportedSchema = errors.New("unsupported DocType schema")
 	// ErrInvalidTableTarget reports a Table field pointing to an incompatible DocType.
 	ErrInvalidTableTarget = errors.New("Table field requires a child DocType")
+	// ErrInvalidLinkTarget reports a Link definition pointing to an unsupported DocType.
+	ErrInvalidLinkTarget = errors.New("Link field requires a regular DocType")
 	// ErrSiteMismatch reports a sync addressed to a different site.
 	ErrSiteMismatch = errors.New("site does not match schema synchronizer")
 )
@@ -92,14 +94,23 @@ func (syncer *Synchronizer) sync(ctx context.Context, def definition, authorizeC
 		return ErrUnsupportedSchema
 	}
 	for _, field := range def.fields {
-		if !field.IsTable() {
+		if field.Type == "Link" && field.Options == def.name {
 			continue
 		}
-		child, err := metadata.LoadDocType(ctx, tx, field.Options)
+		if !field.IsTable() && field.Type != "Link" {
+			continue
+		}
+		target, err := metadata.LoadDocType(ctx, tx, field.Options)
 		if err != nil {
 			return err
 		}
-		if !child.IsChild || child.Single || child.Virtual {
+		if field.Type == "Link" {
+			if target.IsChild || target.Single || target.Virtual {
+				return fmt.Errorf("%w: %w for field %q", ErrUnsupportedSchema, ErrInvalidLinkTarget, field.Name)
+			}
+			continue
+		}
+		if !target.IsChild || target.Single || target.Virtual {
 			return fmt.Errorf("%w: %w for field %q", ErrUnsupportedSchema, ErrInvalidTableTarget, field.Name)
 		}
 	}

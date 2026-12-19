@@ -27,13 +27,15 @@ var (
 // DocTypeDraft describes a new custom DocType. Role configuration
 // belongs to the site policy. The authoring API sets initial permissions for regular DocTypes.
 type DocTypeDraft struct {
-	DocType  string       `json:"doctype,omitempty"`
-	Name     string       `json:"name"`
-	Module   string       `json:"module"`
-	Custom   int          `json:"custom,omitempty"`
-	IsChild  int          `json:"istable,omitempty"`
-	Autoname string       `json:"autoname,omitempty"`
-	Fields   []DraftField `json:"fields"`
+	DocType         string       `json:"doctype,omitempty"`
+	Name            string       `json:"name"`
+	Module          string       `json:"module"`
+	Custom          int          `json:"custom,omitempty"`
+	IsChild         int          `json:"istable,omitempty"`
+	Autoname        string       `json:"autoname,omitempty"`
+	TitleField      string       `json:"title_field,omitempty"`
+	ShowTitleInLink int          `json:"show_title_field_in_link,omitempty"`
+	Fields          []DraftField `json:"fields"`
 }
 
 // DraftField describes a regular input supported by schema sync and the ORM.
@@ -130,6 +132,9 @@ func validateDraft(draft DocTypeDraft) error {
 	if (draft.DocType != "" && draft.DocType != "DocType") ||
 		(draft.Custom != 0 && draft.Custom != 1) ||
 		(draft.IsChild != 0 && draft.IsChild != 1) ||
+		(draft.ShowTitleInLink != 0 && draft.ShowTitleInLink != 1) ||
+		(draft.ShowTitleInLink == 1 && draft.TitleField == "") ||
+		(draft.IsChild == 1 && draft.TitleField != "") ||
 		(draft.Autoname != "" && draft.Autoname != "hash") ||
 		!draftName.MatchString(draft.Name) || strings.TrimSpace(draft.Name) != draft.Name ||
 		len(draft.Name) > 60 || draft.Name == "constructor" || draft.Name == "prototype" ||
@@ -137,21 +142,27 @@ func validateDraft(draft DocTypeDraft) error {
 		return ErrInvalidDraft
 	}
 	seen := make(map[string]bool, len(draft.Fields))
+	validTitle := draft.TitleField == ""
 	for _, field := range draft.Fields {
 		_, supported := columnTypes[field.Type]
 		table := field.Type == "Table"
-		if (!supported && !(table && draft.IsChild == 0)) || !draftField.MatchString(field.Name) || strings.TrimSpace(field.Label) == "" ||
+		link := field.Type == "Link"
+		validTitle = validTitle || (field.Name == draft.TitleField && field.Type == "Data")
+		if (!supported && !table) || ((table || link) && draft.IsChild != 0) || !draftField.MatchString(field.Name) || strings.TrimSpace(field.Label) == "" ||
 			field.Name == "__proto__" || field.Name == "constructor" || field.Name == "prototype" || field.Name == "autoname" ||
 			(field.Required != 0 && field.Required != 1) ||
 			(field.Type == "Select" && (strings.TrimSpace(field.Options) == "" || field.Options == "[Select]" || field.Options == "Loading...")) ||
-			(table && strings.TrimSpace(field.Options) == "") ||
-			(!table && field.Type != "Select" && field.Options != "") {
+			((table || link) && strings.TrimSpace(field.Options) == "") ||
+			(!table && !link && field.Type != "Select" && field.Options != "") {
 			return fmt.Errorf("%w: field %q", ErrInvalidDraft, field.Name)
 		}
 		if seen[field.Name] {
 			return ErrRepeatedField
 		}
 		seen[field.Name] = true
+	}
+	if !validTitle {
+		return ErrInvalidDraft
 	}
 	return nil
 }

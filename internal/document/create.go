@@ -111,6 +111,9 @@ func (creator *Creator) insert(ctx context.Context, site, actor, doctype string,
 	if err != nil {
 		return nil, err
 	}
+	if err := validateLinks(ctx, tx, meta, doc); err != nil {
+		return nil, err
+	}
 	var children map[string]metadata.StoredDocType
 	if slices.ContainsFunc(meta.Fields, metadata.StoredField.IsTable) {
 		name := doc["name"].(string)

@@ -36,6 +36,7 @@ var (
 	}
 	columnTypes = map[string]columnType{
 		"Data":       {"character varying(140)", ""},
+		"Link":       {"character varying(140)", ""},
 		"Select":     {"character varying(140)", ""},
 		"Text":       {"text", ""},
 		"Small Text": {"text", ""},
