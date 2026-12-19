@@ -100,14 +100,36 @@ dd { margin: 0.15rem 0 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
   .definition-details, .field-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-#list-records {
-  list-style: none;
-  padding: 0;
+#list-results {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  text-align: left;
+}
+
+#list-results th, #list-results td {
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+#list-results th {
+  background: var(--page);
+}
+
+#list-results td:last-child:not(:first-child) {
+  color: var(--muted);
+  font-size: 0.875rem;
 }
 
 #list-records a {
-  display: block;
-  padding: 0.7rem 0;
-  border-bottom: 1px solid var(--line);
   color: var(--accent);
+}
+
+.primary {
+  padding: 0.5rem 0.7rem;
+  border-radius: 0.4rem;
+  background: var(--accent);
+  color: white;
+  text-decoration: none;
 }

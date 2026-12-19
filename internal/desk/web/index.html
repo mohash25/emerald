@@ -41,10 +41,15 @@
       <section id="list-page" class="card" aria-labelledby="list-title" hidden>
         <div class="heading">
           <h1 id="list-title"></h1>
-          <a id="list-create" class="secondary">New record</a>
+          <a id="list-create" class="primary">New record</a>
         </div>
         <p id="list-empty" hidden>No records to show.</p>
-        <ul id="list-records"></ul>
+        <table id="list-results" aria-labelledby="list-title" hidden>
+          <thead>
+            <tr><th id="list-subject" scope="col">Record</th><th id="list-id" scope="col">Record ID</th></tr>
+          </thead>
+          <tbody id="list-records"></tbody>
+        </table>
         <div class="heading">
           <a id="list-previous" class="secondary" hidden>Previous</a>
           <a id="list-next" class="secondary" hidden>Next</a>

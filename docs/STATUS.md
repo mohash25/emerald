@@ -115,3 +115,10 @@ The draft editing slice was committed as `7262942`. Desk also offers confirmed
 deletion for regular drafts and returns to the DocType list after success.
 See [COMPATIBILITY](COMPATIBILITY.md#draft-record-deletion) for the comparison
 and the supported deletion scope.
+
+M5 passed a single-session browser run from sign-in and DocType authoring
+through record creation, listing, editing and reopening. The run also
+checked required-field validation, a stale save and cross-owner read denial.
+The build and server ran with Frappe hidden. Saved oracle cases passed in
+the Go suite for the supported contracts. The list now displays labeled
+columns and a primary **New record** action.
