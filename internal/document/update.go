@@ -34,6 +34,7 @@ type UpdatePolicy func(ctx context.Context, tx *sql.Tx, site, actor string, doc 
 type UpdateResult struct {
 	Document Document
 	Modified time.Time
+	Owner    string
 }
 
 // Update saves supplied scalar fields on an existing draft. The current row
@@ -93,7 +94,8 @@ func (reader *Reader) Update(ctx context.Context, site, actor, doctype, name str
 		return UpdateResult{}, err
 	}
 	modified, _ := updated["modified"].(time.Time)
-	return UpdateResult{Document: visible, Modified: modified}, nil
+	owner, _ := updated["owner"].(string)
+	return UpdateResult{Document: visible, Modified: modified, Owner: owner}, nil
 }
 
 func checkModified(current any, raw json.RawMessage) error {

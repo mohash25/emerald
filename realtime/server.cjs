@@ -46,13 +46,24 @@ function readDocument(site, cookie, doctype, name) {
   return readSession(site, cookie, "/api/method/emerald.realtime.authorize?" + new URLSearchParams({ doctype, name }));
 }
 
+function readList(site, cookie, doctype) {
+  return readSession(site, cookie, "/api/method/emerald.realtime.authorize?" + new URLSearchParams({ doctype, list: "1" }));
+}
+
+function doctypeRoom(doctype) {
+  return "doctype:" + doctype;
+}
+
 function docRoom(doctype, name) {
   return "doc:" + doctype + "/" + name;
 }
 
+function validDoctype(doctype) {
+  return typeof doctype === "string" && doctype.length > 0 && doctype.length <= 140 && !doctype.includes("/");
+}
+
 function documentKey(doctype, name) {
-  return typeof doctype === "string" && typeof name === "string" &&
-    doctype.length > 0 && doctype.length <= 140 && !doctype.includes("/") &&
+  return validDoctype(doctype) && typeof name === "string" &&
     name.length > 0 && name.length <= 140 && name !== "." && name !== "..";
 }
 
@@ -62,23 +73,50 @@ const server = createServer((_request, response) => {
 });
 
 async function deliver(payload) {
-  const { event, namespace: site, room, message } = JSON.parse(payload);
+  const { event, namespace: site, room, owner, message } = JSON.parse(payload);
   const namespace = namespaces.get(site);
-  if (event !== "doc_update" || !namespace || !message) return;
-  const { doctype, name, modified } = message;
-  if (!documentKey(doctype, name) || typeof modified !== "string" || room !== docRoom(doctype, name)) return;
+  if (!namespace || !message || !documentKey(message.doctype, message.name)) return;
+  const { doctype, name, modified, user } = message;
+  const list = event === "list_update";
+  if (list) {
+    if (typeof user !== "string" || room !== doctypeRoom(doctype)) return;
+  } else if (event !== "doc_update" || typeof modified !== "string" || room !== docRoom(doctype, name)) {
+    return;
+  }
 
   const sockets = await namespace.in(room).fetchSockets();
   await Promise.all(sockets.map(async (subscriber) => {
-    const allowed = await readDocument(site, subscriber.data.cookie, doctype, name);
+    const cookie = subscriber.data.cookie;
+    const access = list ? await readList(site, cookie, doctype) : await readDocument(site, cookie, doctype, name);
     const socket = namespace.sockets.get(subscriber.id);
     if (!socket?.rooms.has(room)) return;
-    if (!allowed) {
+    if (!access) {
       await socket.leave(room);
       return;
     }
-    socket.emit("doc_update", { doctype, name, modified });
+    if (list && access.owner_only && access.actor !== owner) return;
+    socket.emit(event, list ? { doctype, name, user } : { doctype, name, modified });
   }));
+}
+
+function roomMembership(socket) {
+  const pending = new Map();
+
+  return {
+    async subscribe(room, authorize) {
+      const attempt = Symbol();
+      pending.set(room, attempt);
+      const grant = await authorize();
+      if (pending.get(room) !== attempt) return null;
+      pending.delete(room);
+      if (grant && socket.connected) await socket.join(room);
+      return grant;
+    },
+    async unsubscribe(room) {
+      pending.delete(room);
+      await socket.leave(room);
+    },
+  };
 }
 
 const io = new Server(server, {
@@ -99,23 +137,24 @@ for (const [site, origin] of sites) {
     next();
   });
   namespace.on("connection", (socket) => {
-    const pending = new Map();
+    const membership = roomMembership(socket);
     socket.on("doc_subscribe", async (doctype, name, ack) => {
       if (!documentKey(doctype, name)) return;
-      const room = docRoom(doctype, name);
-      const attempt = Symbol();
-      pending.set(room, attempt);
-      const grant = await readDocument(site, socket.data.cookie, doctype, name);
-      if (pending.get(room) !== attempt) return;
-      pending.delete(room);
-      if (grant && socket.connected) await socket.join(room);
+      const grant = await membership.subscribe(docRoom(doctype, name),
+        () => readDocument(site, socket.data.cookie, doctype, name));
       if (typeof ack === "function") ack(grant ? { modified: grant.modified } : null);
     });
     socket.on("doc_unsubscribe", async (doctype, name) => {
-      if (!documentKey(doctype, name)) return;
-      const room = docRoom(doctype, name);
-      pending.delete(room);
-      await socket.leave(room);
+      if (documentKey(doctype, name)) await membership.unsubscribe(docRoom(doctype, name));
+    });
+    socket.on("doctype_subscribe", async (doctype, ack) => {
+      if (!validDoctype(doctype)) return;
+      const grant = await membership.subscribe(doctypeRoom(doctype),
+        () => readList(site, socket.data.cookie, doctype));
+      if (typeof ack === "function") ack(Boolean(grant));
+    });
+    socket.on("doctype_unsubscribe", async (doctype) => {
+      if (validDoctype(doctype)) await membership.unsubscribe(doctypeRoom(doctype));
     });
   });
 }

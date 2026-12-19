@@ -58,22 +58,9 @@ func (reader *Reader) List(ctx context.Context, site, actor, doctype string, pol
 	}
 	defer tx.Rollback()
 
-	meta, err := metadata.LoadDocType(ctx, tx, doctype)
-	if errors.Is(err, metadata.ErrUnknownDocType) {
-		return nil, ErrNotFound
-	}
+	meta, access, err := resolveListAccess(ctx, tx, site, actor, doctype, policy)
 	if err != nil {
 		return nil, err
-	}
-	if meta.Virtual || meta.Single || meta.IsChild {
-		return nil, ErrUnsupportedDocType
-	}
-	access, err := policy(ctx, tx, site, actor, doctype)
-	if err != nil {
-		return nil, err
-	}
-	if !access.Allowed {
-		return nil, ErrPermissionDenied
 	}
 	columns, err := listColumns(meta, access, options.Fields)
 	if err != nil {
@@ -84,6 +71,50 @@ func (reader *Reader) List(ctx context.Context, site, actor, doctype string, pol
 		return nil, err
 	}
 	return result, tx.Commit()
+}
+
+// CheckListAccess authorizes a list subscription using the same policy as List.
+func (reader *Reader) CheckListAccess(ctx context.Context, site, actor, doctype string, policy ListPolicy) (ListAccess, error) {
+	if reader == nil || policy == nil {
+		return ListAccess{}, ErrPermissionDenied
+	}
+	if site != reader.site {
+		return ListAccess{}, ErrSiteMismatch
+	}
+	if ctx == nil || strings.TrimSpace(actor) == "" || actor == "Guest" || strings.TrimSpace(doctype) == "" {
+		return ListAccess{}, ErrInvalidRequest
+	}
+	tx, err := reader.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true, Isolation: sql.LevelRepeatableRead})
+	if err != nil {
+		return ListAccess{}, err
+	}
+	defer tx.Rollback()
+	_, access, err := resolveListAccess(ctx, tx, site, actor, doctype, policy)
+	if err != nil {
+		return ListAccess{}, err
+	}
+	return access, tx.Commit()
+}
+
+func resolveListAccess(ctx context.Context, tx *sql.Tx, site, actor, doctype string, policy ListPolicy) (metadata.StoredDocType, ListAccess, error) {
+	meta, err := metadata.LoadDocType(ctx, tx, doctype)
+	if errors.Is(err, metadata.ErrUnknownDocType) {
+		return metadata.StoredDocType{}, ListAccess{}, ErrNotFound
+	}
+	if err != nil {
+		return metadata.StoredDocType{}, ListAccess{}, err
+	}
+	if meta.Virtual || meta.Single || meta.IsChild {
+		return metadata.StoredDocType{}, ListAccess{}, ErrUnsupportedDocType
+	}
+	access, err := policy(ctx, tx, site, actor, doctype)
+	if err != nil {
+		return metadata.StoredDocType{}, ListAccess{}, err
+	}
+	if !access.Allowed {
+		return metadata.StoredDocType{}, ListAccess{}, ErrPermissionDenied
+	}
+	return meta, access, nil
 }
 
 func queryListPage(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType, columns []string, order, actor string, ownerOnly bool, options ListOptions) ([]Document, error) {

@@ -459,3 +459,21 @@ on a background tab connected to the other sidecar. It covered both a
 clean form reload and preservation of unsaved input. Desk subscribes on
 connection and responds to pushed updates. It uses the pinned Frappe
 client's credential and reconnect settings for this flow.
+
+### Realtime list updates
+
+Pinned Frappe emitted `list_update` after create, save and delete, and
+emitted nothing after rollback. The Redis envelope used the site
+namespace, the `doctype:<name>` room and the `doctype`, `name`, and `user`
+message fields. Emerald matched the browser event for all three
+operations with the fixture names and actor mapped across runtimes.
+
+Emerald reuses its list policy when a socket joins the DocType room
+and before delivery. For owner-only access, private routing data lets
+the sidecar omit events about another owner's record, including when
+a record was deleted. The owner value remains inside the Redis envelope.
+The list refreshes its current page through the standard list API.
+
+Chrome received a pushed event from a different sidecar and refreshed
+the open list in place. The integration check also verified suppression
+for other sites, unauthorized owners, revoked sessions and failed saves.

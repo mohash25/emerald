@@ -39,10 +39,14 @@ func NewResourceCreateHandler(resolve ResolveDocumentRequest) http.Handler {
 			writeResourceError(w, document.ErrInvalidRequest)
 			return
 		}
-		doc, err := scope.Creator.Create(r.Context(), scope.Site, scope.Actor, r.PathValue("doctype"), input)
+		doctype := r.PathValue("doctype")
+		doc, err := scope.Creator.Create(r.Context(), scope.Site, scope.Actor, doctype, input)
 		if err != nil {
 			writeResourceError(w, err)
 			return
+		}
+		if name, ok := doc["name"].(string); ok {
+			publishListUpdate(r.Context(), scope, doctype, name, scope.Actor)
 		}
 		writeResourceDocument(w, doc)
 	})

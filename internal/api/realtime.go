@@ -1,11 +1,14 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
+	"log"
 	"net/http"
 	"strings"
 
 	"emerald/internal/document"
+	"emerald/internal/realtime"
 )
 
 const (
@@ -37,7 +40,15 @@ func NewRealtimeHandler(resolve ResolveDocumentRequest) http.Handler {
 				return
 			}
 			query := r.URL.Query()
-			if query.Has("doctype") || query.Has("name") {
+			if query.Get("list") == "1" {
+				access, err := scope.Reader.CheckListAccess(r.Context(), scope.Site, scope.Actor, query.Get("doctype"), scope.ListPolicy)
+				if err != nil {
+					writeResourceError(w, err)
+					return
+				}
+				reply["actor"] = scope.Actor
+				reply["owner_only"] = access.OwnerOnly
+			} else if query.Has("doctype") || query.Has("name") {
 				doc, err := scope.Reader.Read(r.Context(), scope.Site, scope.Actor, query.Get("doctype"), query.Get("name"))
 				if err != nil {
 					writeResourceError(w, err)
@@ -53,4 +64,14 @@ func NewRealtimeHandler(resolve ResolveDocumentRequest) http.Handler {
 		}
 		writeJSON(w, http.StatusOK, body)
 	})
+}
+
+func publishListUpdate(ctx context.Context, scope DocumentRequest, doctype, name, owner string) {
+	if scope.Realtime == nil || scope.ListPolicy == nil {
+		return
+	}
+	update := realtime.ListUpdate{DocType: doctype, Name: name, User: scope.Actor}
+	if err := scope.Realtime.PublishList(ctx, scope.Site, owner, update); err != nil {
+		log.Printf("publish realtime list update: %v", err)
+	}
 }

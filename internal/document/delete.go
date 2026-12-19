@@ -12,37 +12,37 @@ import (
 // DeletePolicy checks delete access against the locked current record.
 type DeletePolicy func(ctx context.Context, tx *sql.Tx, site, actor string, doc Document) (bool, error)
 
-// Delete removes a draft from a regular site table after checking delete access.
-func (reader *Reader) Delete(ctx context.Context, site, actor, doctype, name string, policy DeletePolicy) error {
+// Delete removes a draft after checking delete access and returns its previous owner.
+func (reader *Reader) Delete(ctx context.Context, site, actor, doctype, name string, policy DeletePolicy) (string, error) {
 	if reader == nil || policy == nil {
-		return ErrReaderUnavailable
+		return "", ErrReaderUnavailable
 	}
 	if site != reader.site {
-		return ErrSiteMismatch
+		return "", ErrSiteMismatch
 	}
 	if ctx == nil || strings.TrimSpace(actor) == "" || actor == "Guest" ||
 		strings.TrimSpace(doctype) == "" || strings.TrimSpace(name) == "" {
-		return ErrInvalidRequest
+		return "", ErrInvalidRequest
 	}
 	tx, err := reader.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer tx.Rollback()
 
 	meta, current, err := loadLockedRecord(ctx, tx, doctype, name)
 	if err != nil {
-		return err
+		return "", err
 	}
 	allowed, err := policy(ctx, tx, site, actor, current)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if !allowed {
-		return ErrPermissionDenied
+		return "", ErrPermissionDenied
 	}
 	if fmt.Sprint(current["docstatus"]) != "0" {
-		return ErrUnsupportedDocType
+		return "", ErrUnsupportedDocType
 	}
 
 	// Link validation and naming-series cleanup require their own contracts.
@@ -53,18 +53,22 @@ func (reader *Reader) Delete(ctx context.Context, site, actor, doctype, name str
 		AND ("fieldtype" = 'Dynamic Link' OR ("fieldtype" = 'Link' AND "options" = $1))
 	)`, doctype).Scan(&hasLinks)
 	if err != nil {
-		return err
+		return "", err
 	}
 	properties, err := metadata.LoadInsertProperties(ctx, tx, doctype)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if hasLinks || (properties.Autoname != "" && properties.Autoname != "hash") {
-		return ErrUnsupportedDocType
+		return "", ErrUnsupportedDocType
 	}
 
 	if _, err := tx.ExecContext(ctx, `DELETE FROM `+meta.Table+` WHERE "name" = $1`, name); err != nil {
-		return err
+		return "", err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return "", err
+	}
+	owner, _ := current["owner"].(string)
+	return owner, nil
 }

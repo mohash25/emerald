@@ -43,6 +43,7 @@ func NewResourceUpdateHandler(resolve ResolveDocumentRequest) http.Handler {
 				log.Printf("publish realtime update: %v", err)
 			}
 		}
+		publishListUpdate(r.Context(), scope, r.PathValue("doctype"), name, updated.Owner)
 		writeResourceDocument(w, updated.Document)
 	})
 	return mux

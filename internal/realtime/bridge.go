@@ -86,15 +86,38 @@ type DocumentUpdate struct {
 // Publish delivers a committed update with a bounded wait. A caller can report
 // transport failure independently of the already-committed write.
 func (bridge *Bridge) Publish(ctx context.Context, update DocumentUpdate) error {
-	payload, err := json.Marshal(struct {
-		Event     string         `json:"event"`
-		Namespace string         `json:"namespace"`
-		Room      string         `json:"room"`
-		Message   DocumentUpdate `json:"message"`
-	}{
+	return bridge.publish(ctx, envelope{
 		Event: "doc_update", Namespace: update.Site,
 		Room: "doc:" + update.DocType + "/" + update.Name, Message: update,
 	})
+}
+
+// ListUpdate matches the browser notification payload used by Frappe.
+type ListUpdate struct {
+	DocType string `json:"doctype"`
+	Name    string `json:"name"`
+	User    string `json:"user"`
+}
+
+// PublishList routes a committed change to the DocType room. Owner is private
+// routing data for the sidecar's owner-only permission check.
+func (bridge *Bridge) PublishList(ctx context.Context, site, owner string, update ListUpdate) error {
+	return bridge.publish(ctx, envelope{
+		Event: "list_update", Namespace: site,
+		Room: "doctype:" + update.DocType, Owner: owner, Message: update,
+	})
+}
+
+type envelope struct {
+	Event     string `json:"event"`
+	Namespace string `json:"namespace"`
+	Room      string `json:"room"`
+	Owner     string `json:"owner,omitempty"`
+	Message   any    `json:"message"`
+}
+
+func (bridge *Bridge) publish(ctx context.Context, event envelope) error {
+	payload, err := json.Marshal(event)
 	if err != nil {
 		return err
 	}

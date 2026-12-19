@@ -135,3 +135,9 @@ Committed document updates now pass through Redis Pub/Sub. The same-site
 browser test worked across two Socket.IO sidecars with a separate-site
 fixture. Rejected saves and revoked sessions produced no eligible delivery.
 The database write still succeeded during a Redis outage.
+
+The Redis document-event slice was committed as `cc6740a`. The live list
+slice adds post-commit notifications for create, save and delete. Chrome
+verified that the current page refreshed across sidecars. See
+[COMPATIBILITY](COMPATIBILITY.md#realtime-list-updates) for oracle and
+permission coverage.

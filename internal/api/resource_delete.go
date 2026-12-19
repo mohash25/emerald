@@ -21,10 +21,13 @@ func NewResourceDeleteHandler(resolve ResolveDocumentRequest) http.Handler {
 			writeResourceError(w, document.ErrNotFound)
 			return
 		}
-		if err := scope.Reader.Delete(r.Context(), scope.Site, scope.Actor, r.PathValue("doctype"), name, scope.DeletePolicy); err != nil {
+		doctype := r.PathValue("doctype")
+		owner, err := scope.Reader.Delete(r.Context(), scope.Site, scope.Actor, doctype, name, scope.DeletePolicy)
+		if err != nil {
 			writeResourceError(w, err)
 			return
 		}
+		publishListUpdate(r.Context(), scope, doctype, name, owner)
 		writeJSON(w, http.StatusAccepted, []byte(`{"data":"ok"}`))
 	})
 	return mux
