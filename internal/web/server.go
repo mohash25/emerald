@@ -23,6 +23,7 @@ type Site struct {
 	ReadPolicy   document.ReadPolicy
 	ListPolicy   document.ListPolicy
 	UpdatePolicy document.UpdatePolicy
+	DeletePolicy document.DeletePolicy
 	CreatePolicy document.CreatePolicy
 	FormPolicy   metadata.FormPolicy
 	AuthorPolicy schema.AuthorPolicy
@@ -40,7 +41,7 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 	}
 
 	resources := make(map[string]api.DocumentRequest, len(sites))
-	createEnabled, formsEnabled, authoringEnabled, listEnabled, updateEnabled := false, false, false, false, false
+	createEnabled, formsEnabled, authoringEnabled, listEnabled, updateEnabled, deleteEnabled := false, false, false, false, false, false
 	databases := make(map[*sql.DB]string, len(sites))
 	for host, config := range sites {
 		site := requestHostname(host)
@@ -58,7 +59,7 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 			return nil, fmt.Errorf("sites %q and %q share a database handle", other, site)
 		}
 		databases[config.Database] = site
-		scope := api.DocumentRequest{Site: site, Reader: reader, ListPolicy: config.ListPolicy, UpdatePolicy: config.UpdatePolicy}
+		scope := api.DocumentRequest{Site: site, Reader: reader, ListPolicy: config.ListPolicy, UpdatePolicy: config.UpdatePolicy, DeletePolicy: config.DeletePolicy}
 		if config.CreatePolicy != nil {
 			scope.Creator, err = document.NewCreator(reader, config.CreatePolicy)
 			if err != nil {
@@ -82,6 +83,7 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 		}
 		listEnabled = listEnabled || scope.ListPolicy != nil
 		updateEnabled = updateEnabled || scope.UpdatePolicy != nil
+		deleteEnabled = deleteEnabled || scope.DeletePolicy != nil
 		resources[site] = scope
 	}
 
@@ -109,6 +111,9 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 	router.UseEscapedPath = true
 	router.RedirectTrailingSlash = false
 	router.Match([]string{http.MethodGet, http.MethodHead}, "/api/resource/:doctype/*name", gin.WrapH(api.NewResourceReadHandler(resolve)))
+	if deleteEnabled {
+		router.DELETE("/api/resource/:doctype/*name", gin.WrapH(api.NewResourceDeleteHandler(resolve)))
+	}
 	if updateEnabled {
 		router.PUT("/api/resource/:doctype/*name", gin.WrapH(api.NewResourceUpdateHandler(resolve)))
 	}

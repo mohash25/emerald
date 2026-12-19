@@ -49,25 +49,10 @@ func (reader *Reader) Update(ctx context.Context, site, actor, doctype, name str
 	}
 	defer tx.Rollback()
 
-	// Keep metadata and table definitions stable while checking and saving.
-	if _, err := tx.ExecContext(ctx, "SELECT pg_catalog.pg_advisory_xact_lock_shared($1)", postgres.ModelSyncLock); err != nil {
-		return nil, err
-	}
-	meta, err := metadata.LoadDocType(ctx, tx, doctype)
+	meta, current, err := loadLockedRecord(ctx, tx, doctype, name)
 	if err != nil {
 		return nil, err
 	}
-	if meta.IsChild || meta.Virtual || meta.Single || slices.ContainsFunc(meta.Fields, metadata.StoredField.IsTable) {
-		return nil, ErrUnsupportedDocType
-	}
-	rows, err := queryDocuments(ctx, tx, doctype, `SELECT * FROM `+meta.Table+` WHERE "name" = $1 FOR UPDATE`, name)
-	if err != nil {
-		return nil, err
-	}
-	if len(rows) == 0 {
-		return nil, ErrNotFound
-	}
-	current := rows[0]
 	access, err := policy(ctx, tx, site, actor, current)
 	if err != nil {
 		return nil, err

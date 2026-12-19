@@ -7,6 +7,7 @@
 | Open an existing record | [Reader.Read](document/reader.go). Loads the document and applies record and field permissions. |
 | List records in Desk | [Reader.List](document/list.go). Checks list access, selects visible fields and fetches one page. |
 | Save changes to an existing record | [Reader.Update](document/update.go). Locks the draft, checks write access and rejects stale edits. |
+| Delete a draft record | [Reader.Delete](document/delete.go). Checks delete access before removing the locked row. |
 | Save a new record | [Creator.Create](document/create.go). Checks create access, validates fields and inserts the record. |
 | Load a complete document in trusted server code | [Reader.GetDoc](document/reader.go). Loads the document and its child tables. |
 | See how read access becomes visible fields | [read_permissions.go](document/read_permissions.go). Applies the policy decision to the loaded document. |

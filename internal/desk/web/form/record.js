@@ -1,4 +1,4 @@
-import { createRecord, loadFields, loadRecord, updateRecord } from "../api.js";
+import { createRecord, deleteRecord, loadFields, loadRecord, updateRecord } from "../api.js";
 import { recordURL } from "../workspace/navigation.js";
 import { element, runAction } from "../workspace/shell.js";
 import { displayValue, fieldLabel, recordBody, renderControl } from "./controls.js";
@@ -25,6 +25,7 @@ export async function openForm(doctype, name, editing = false) {
     edit.href = recordURL(doctype, name, "edit-record");
     edit.hidden = false;
     showRecord(fields, record);
+    if (record.docstatus?.rawJSON === "0") bindDelete(doctype, record.name);
     return;
   }
   showEditor(doctype, fields);
@@ -75,4 +76,17 @@ function showRecord(fields, record) {
     list.append(label, value);
   }
   list.hidden = false;
+}
+
+
+function bindDelete(doctype, name) {
+  const button = element("delete-record");
+  button.hidden = false;
+  button.addEventListener("click", () => {
+    if (!window.confirm("Permanently delete this record?")) return;
+    return runAction(button, async () => {
+      await deleteRecord(doctype, name);
+      location.assign(recordURL(doctype));
+    });
+  });
 }

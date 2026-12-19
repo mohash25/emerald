@@ -29,6 +29,7 @@ type DocumentRequest struct {
 	Reader       *document.Reader
 	ListPolicy   document.ListPolicy
 	UpdatePolicy document.UpdatePolicy
+	DeletePolicy document.DeletePolicy
 	Creator      *document.Creator
 	Forms        *metadata.FormReader
 	DocTypes     *schema.DocTypeAuthor

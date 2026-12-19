@@ -110,3 +110,8 @@ Desk now opens an edit form for regular draft records. The save uses the
 record's modification timestamp to reject stale edits, then reopens the same
 record. See [COMPATIBILITY](COMPATIBILITY.md#resource-updates) for the pinned
 Frappe comparison.
+
+The draft editing slice was committed as `7262942`. Desk also offers confirmed
+deletion for regular drafts and returns to the DocType list after success.
+See [COMPATIBILITY](COMPATIBILITY.md#draft-record-deletion) for the comparison
+and the supported deletion scope.

@@ -108,3 +108,10 @@ export function updateRecord(doctype, name, body) {
     body,
   });
 }
+
+export function deleteRecord(doctype, name) {
+  return request(resource(doctype) + "/" + encodeURIComponent(name), {
+    method: "DELETE",
+    headers: { [csrfHeader]: csrfToken },
+  });
+}
