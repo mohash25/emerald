@@ -67,6 +67,11 @@ export async function listDocTypes() {
   return message;
 }
 
+export async function listChildDocTypes() {
+  const { message } = await request("/api/method/emerald.desk.list_child_doctypes");
+  return message;
+}
+
 export async function loadForm(doctype) {
   const query = new URLSearchParams({ doctype, with_parent: "1" });
   const { docs } = await request("/api/method/frappe.desk.form.load.getdoctype?" + query);

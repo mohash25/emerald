@@ -90,6 +90,7 @@
               <input name="module" value="Emerald Reference" required>
             </label>
           </div>
+          <label class="check"><input name="istable" type="checkbox"> Is Child Table</label>
           <div class="heading section-heading">
             <h2>Fields</h2>
             <button id="add-field" class="secondary" type="button">Add field</button>
@@ -110,6 +111,9 @@
             </div>
             <label class="field-options" hidden>Options
               <textarea name="options" rows="3" placeholder="One option per line" disabled></textarea>
+            </label>
+            <label class="field-options" hidden>Child DocType
+              <select name="child_type" disabled></select>
             </label>
             <div class="field-actions">
               <label class="check"><input name="required" type="checkbox"> Required</label>

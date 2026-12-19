@@ -14,6 +14,8 @@ import (
 var (
 	// ErrUnsupportedSchema reports a definition or schema change outside additive sync.
 	ErrUnsupportedSchema = errors.New("unsupported DocType schema")
+	// ErrInvalidTableTarget reports a Table field pointing to an incompatible DocType.
+	ErrInvalidTableTarget = errors.New("Table field requires a child DocType")
 	// ErrSiteMismatch reports a sync addressed to a different site.
 	ErrSiteMismatch = errors.New("site does not match schema synchronizer")
 )
@@ -98,7 +100,7 @@ func (syncer *Synchronizer) sync(ctx context.Context, def definition, authorizeC
 			return err
 		}
 		if !child.IsChild || child.Single || child.Virtual {
-			return ErrUnsupportedSchema
+			return fmt.Errorf("%w: %w for field %q", ErrUnsupportedSchema, ErrInvalidTableTarget, field.Name)
 		}
 	}
 	if err := syncTable(ctx, tx, def, exists); err != nil {

@@ -127,6 +127,7 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 		router.POST("/api/resource/:doctype", gin.WrapH(api.NewResourceCreateHandler(resolve)))
 	}
 	if authoringEnabled {
+		router.GET(api.ChildDocTypeListPath, gin.WrapH(api.NewChildDocTypeListHandler(resolve)))
 		router.POST("/api/resource/DocType", gin.WrapH(api.NewDocTypeCreateHandler(resolve)))
 	}
 	if realtimeEnabled {

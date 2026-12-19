@@ -148,3 +148,9 @@ parent such as the imported `Demo Order`. The parent and its rows save
 in one site transaction. The pinned Frappe replay and a Chrome create,
 edit and reload workflow passed. See
 [COMPATIBILITY](COMPATIBILITY.md#child-table-writes) for the supported scope.
+
+Child-row editing was committed as `258ab04`. Desk's New DocType editor
+now creates child DocTypes and lets authors select them as Table field
+targets on a new parent. Chrome verified creating both definitions,
+saving a parent with a child row, and reopening it. The authoring API
+matched the pinned Frappe oracle for the covered cases.

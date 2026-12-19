@@ -503,3 +503,21 @@ Import the child DocType before the parent. Child types use generated
 names, and their rows are managed through the parent. Nested tables,
 `Table MultiSelect`, authoring child DocTypes in Desk and deleting a
 parent with child tables are outside this slice.
+
+### Child DocType authoring
+
+The next slice adds interactive authoring through the existing custom
+DocType resource endpoint. The pinned Frappe API accepted a custom
+`istable=1` definition with no permission rows and no explicit naming
+rule. A regular parent accepted a `Table` field targeting that definition
+and rejected a regular DocType as the target with HTTP 417
+`ValidationError`. Emerald's PostgreSQL integration test matched those
+observations. The authoring picker lists eligible child DocTypes from
+the current site's catalog after checking the site's authoring policy.
+
+Chrome verified the full path from **New DocType** with **Is Child Table**
+enabled through creating a parent with a **Table** field, entering a
+child row in the generated form, and reopening the saved record. This
+extends the previous import-only authoring scope to new custom DocTypes.
+Set `EMERALD_CHILD_AUTHOR_ORACLE` with the disposable demo DSN and
+`EMERALD_CHILD_ORACLE` to replay the authoring cases.

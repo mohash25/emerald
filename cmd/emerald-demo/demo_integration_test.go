@@ -89,8 +89,9 @@ func TestDemoCreateAndRead(t *testing.T) {
 }
 
 type demoReply struct {
-	Data      map[string]any `json:"data"`
-	ErrorType string         `json:"exc_type"`
+	Data      map[string]any  `json:"data"`
+	Message   json.RawMessage `json:"message"`
+	ErrorType string          `json:"exc_type"`
 }
 
 func requestDemo(t *testing.T, ctx context.Context, router http.Handler, method, url, token, payload string) (demoReply, int) {

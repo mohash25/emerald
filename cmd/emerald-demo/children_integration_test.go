@@ -34,11 +34,26 @@ func TestChildTablesOracle(t *testing.T) {
 		}
 		definitions = append(definitions, data)
 	}
+	if authorCapture := os.Getenv("EMERALD_CHILD_AUTHOR_ORACLE"); authorCapture != "" {
+		capture = authorCapture
+	}
 	data, err := os.ReadFile(capture)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var oracle struct {
+		Authoring struct {
+			IsChild       json.Number `json:"istable"`
+			Custom        json.Number
+			Autoname      *string
+			Permissions   int
+			FieldType     string
+			TargetMatches bool `json:"target_matches"`
+		}
+		InvalidTarget struct {
+			Status int
+			Error  string
+		} `json:"invalid_target"`
 		Created []map[string]any
 		Updated []map[string]any
 		Invalid struct {
@@ -60,6 +75,47 @@ func TestChildTablesOracle(t *testing.T) {
 	router, err := newDemo(ctx, db, "127.0.0.1", token, nil, definitions...)
 	if err != nil {
 		t.Fatal(err)
+	}
+
+	if os.Getenv("EMERALD_CHILD_AUTHOR_ORACLE") != "" {
+		const authorURL = base + "DocType"
+		const pickerURL = "http://127.0.0.1/api/method/emerald.desk.list_child_doctypes"
+		child, status := requestDemo(t, ctx, router, http.MethodPost, authorURL, token,
+			`{"name":"Authored Line","module":"Emerald Reference","istable":1,"fields":[{"fieldname":"item","fieldtype":"Data","label":"Item","reqd":1}]}`)
+		if status != 200 || child.Data["istable"] != oracle.Authoring.IsChild || child.Data["custom"] != oracle.Authoring.Custom ||
+			oracle.Authoring.Autoname != nil || child.Data["autoname"] != nil {
+			t.Fatalf("authored child differs from oracle: HTTP %d %+v", status, child)
+		}
+		var permissions int
+		if err := db.QueryRowContext(ctx, `SELECT json_array_length(source_json->'permissions') FROM "tabDocType" WHERE name=$1`, "Authored Line").Scan(&permissions); err != nil || permissions != oracle.Authoring.Permissions {
+			t.Fatalf("child permissions differ from oracle: %d (%v)", permissions, err)
+		}
+		picker, status := requestDemo(t, ctx, router, http.MethodGet, pickerURL, token, "")
+		if status != 200 || string(picker.Message) != `["Authored Line","Demo Line"]` {
+			t.Fatalf("unexpected child target list: HTTP %d %s", status, picker.Message)
+		}
+		_, status = requestDemo(t, ctx, router, http.MethodGet, pickerURL, "invalid", "")
+		if status != http.StatusUnauthorized {
+			t.Fatalf("unauthenticated picker returned HTTP %d", status)
+		}
+		invalid, status := requestDemo(t, ctx, router, http.MethodPost, authorURL, token,
+			`{"name":"Invalid Order","module":"Emerald Reference","fields":[{"fieldname":"lines","fieldtype":"Table","label":"Lines","options":"Demo Order"}]}`)
+		if status != oracle.InvalidTarget.Status || invalid.ErrorType != oracle.InvalidTarget.Error {
+			t.Fatalf("invalid target differs from oracle: HTTP %d %+v", status, invalid)
+		}
+		parent, status := requestDemo(t, ctx, router, http.MethodPost, authorURL, token,
+			`{"name":"Authored Order","module":"Emerald Reference","fields":[{"fieldname":"lines","fieldtype":"Table","label":"Lines","options":"Authored Line"}]}`)
+		if status != 200 {
+			t.Fatalf("create parent returned HTTP %d %+v", status, parent)
+		}
+		field := parent.Data["fields"].([]any)[0].(map[string]any)
+		if field["fieldtype"] != oracle.Authoring.FieldType || (field["options"] == child.Data["name"]) != oracle.Authoring.TargetMatches {
+			t.Fatalf("parent table field differs from oracle: %+v", field)
+		}
+		saved, status := requestDemo(t, ctx, router, http.MethodPost, base+"Authored%20Order", token, `{"lines":[{"item":"From Desk"}]}`)
+		if status != 200 || saved.Data["lines"].([]any)[0].(map[string]any)["item"] != "From Desk" {
+			t.Fatalf("authored tables did not accept a record: HTTP %d %+v", status, saved)
+		}
 	}
 
 	order := func(method, name, payload string) (demoReply, int) {
