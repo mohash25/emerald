@@ -2,33 +2,43 @@
 package realtime
 
 import (
-	"bytes"
 	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
 	"strconv"
 	"time"
+
+	"github.com/redis/go-redis/v9"
 )
 
 // Bridge proxies Socket.IO connections and sends committed document events.
 type Bridge struct {
-	target *url.URL
-	key    string
-	proxy  *httputil.ReverseProxy
+	key     string
+	proxy   *httputil.ReverseProxy
+	redis   *redis.Client
+	channel string
 }
 
 // NewBridge binds a loopback Socket.IO process to this framework server.
-func NewBridge(port int, key string) (*Bridge, error) {
+func NewBridge(port int, key, redisURL, channel string) (*Bridge, error) {
 	if port < 1 || port > 65535 || len(key) < 32 {
 		return nil, errors.New("realtime requires a loopback port and a shared key of at least 32 bytes")
 	}
 	target := &url.URL{Scheme: "http", Host: "127.0.0.1:" + strconv.Itoa(port)}
-	bridge := &Bridge{target: target, key: key}
+	if channel == "" {
+		channel = "emerald:realtime:events"
+	}
+	options, err := redis.ParseURL(redisURL)
+	if err != nil {
+		return nil, errors.New("invalid realtime Redis URL")
+	}
+	options.ContextTimeoutEnabled = true
+	options.MaxRetries = -1
+	bridge := &Bridge{key: key, redis: redis.NewClient(options), channel: channel}
 	bridge.proxy = &httputil.ReverseProxy{Rewrite: func(request *httputil.ProxyRequest) {
 		request.SetURL(target)
 		request.Out.Host = request.In.Host
@@ -36,6 +46,11 @@ func NewBridge(port int, key string) (*Bridge, error) {
 		request.Out.Header.Del("Authorization")
 	}}
 	return bridge, nil
+}
+
+// Close releases the Redis connections owned by the bridge.
+func (bridge *Bridge) Close() error {
+	return bridge.redis.Close()
 }
 
 // Trusted identifies an authorization callback from the realtime process.
@@ -62,7 +77,7 @@ func (bridge *Bridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // DocumentUpdate contains the public notification fields and its site scope.
 type DocumentUpdate struct {
-	Site     string    `json:"site"`
+	Site     string    `json:"-"`
 	DocType  string    `json:"doctype"`
 	Name     string    `json:"name"`
 	Modified time.Time `json:"modified"`
@@ -71,25 +86,19 @@ type DocumentUpdate struct {
 // Publish delivers a committed update with a bounded wait. A caller can report
 // transport failure independently of the already-committed write.
 func (bridge *Bridge) Publish(ctx context.Context, update DocumentUpdate) error {
-	payload, err := json.Marshal(update)
+	payload, err := json.Marshal(struct {
+		Event     string         `json:"event"`
+		Namespace string         `json:"namespace"`
+		Room      string         `json:"room"`
+		Message   DocumentUpdate `json:"message"`
+	}{
+		Event: "doc_update", Namespace: update.Site,
+		Room: "doc:" + update.DocType + "/" + update.Name, Message: update,
+	})
 	if err != nil {
 		return err
 	}
-	target := bridge.target.ResolveReference(&url.URL{Path: "/publish"})
-	request, err := http.NewRequestWithContext(context.WithoutCancel(ctx), http.MethodPost, target.String(), bytes.NewReader(payload))
-	if err != nil {
-		return err
-	}
-	request.Header.Set("X-Emerald-Realtime-Key", bridge.key)
-	request.Header.Set("Content-Type", "application/json")
-	client := http.Client{Timeout: 3 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	response, err := client.Do(request)
-	if err != nil {
-		return err
-	}
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusAccepted {
-		return fmt.Errorf("realtime publish returned HTTP %d", response.StatusCode)
-	}
-	return nil
+	publishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+	defer cancel()
+	return bridge.redis.Publish(publishCtx, bridge.channel, payload).Err()
 }

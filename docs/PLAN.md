@@ -216,6 +216,27 @@ updates after commit.
   an unauthorized subscriber, revoked access, and a failed or rolled-back
   save. Check subscription, unsubscribe and reconnect with the chosen client.
 
-Cross-process Redis fanout, list notifications, presence and background job
-events are separate slices. The isolated Frappe publication results are in
+List notifications, presence and background job events are separate slices. The isolated Frappe publication results are in
 [COMPATIBILITY](COMPATIBILITY.md#realtime-document-updates).
+
+## Redis delivery for document updates
+
+Replace the Go-to-sidecar HTTP publish call with Redis Pub/Sub, following
+the pinned Frappe event flow. Go publishes the event, site namespace and
+document room after PostgreSQL commits. Each Node.js sidecar subscribes to
+the deployment's realtime channel and forwards eligible events to its own
+Socket.IO clients. Keep the existing Go session and document permission
+checks at subscription and delivery.
+
+Acceptance uses two sidecars, two sites with identical document names,
+and a real Desk save. A tab connected to the other sidecar on the same
+site receives the update. A different site, a revoked session and a rolled
+back save receive no event. A Redis interruption must leave the database
+save successful. Reconnecting or reopening the form reads the current
+document. Redis Pub/Sub does not replay events missed during an outage.
+
+The disposable transport probe passed with go-redis 9.22.0 on Go 1.25.1,
+node-redis 6.4.0 on Node.js 24.20.0, and Redis 7.0.15. The Go publisher
+delivered the site-scoped event to two independent Node.js subscribers.
+The earlier go-redis 9.24.1 candidate requires Go 1.26.
+The pinned clients are approved for the Redis realtime integration.

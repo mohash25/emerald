@@ -438,5 +438,24 @@ reconnect passed. Revoking record access or the session stopped delivery.
 
 In Chrome, saving in one Desk tab refreshed a clean tab on the same record.
 When the second tab contained unsaved input, it preserved that input and
-showed a conflict message. Cross-process fanout and delivery recovery after
-a sidecar restart remain separate work.
+showed a conflict message. The first integration run used one sidecar.
+
+### Redis delivery across sidecars
+
+Emerald published `doc_update` to Redis after the database commit using
+the same event, namespace, room and message shape as the pinned Frappe
+probe. A live integration run used two independent Socket.IO sidecars
+and two site databases. An update reached both sidecars on the matching
+site. The same record name on the other site received no event. A revoked
+session and a rejected save also received no event.
+
+In Chrome, a tab connected through a different sidecar refreshed after
+a save. A dirty tab retained its input and showed a conflict. After
+Redis was stopped, the API still committed a save and reopened the
+updated record. Pub/Sub does not replay missed notifications.
+
+The browser regression check captured a real `doc_update` WebSocket frame
+on a background tab connected to the other sidecar. It covered both a
+clean form reload and preservation of unsaved input. Desk subscribes on
+connection and responds to pushed updates. It uses the pinned Frappe
+client's credential and reconnect settings for this flow.

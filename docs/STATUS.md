@@ -130,3 +130,8 @@ suppression on rollback. Emerald now integrates the approved Node.js
 Socket.IO sidecar through its shared site router. The loopback demo
 exercises the same framework routes. The browser check covered clean
 refresh and preservation of a dirty form after a conflicting update.
+
+Committed document updates now pass through Redis Pub/Sub. The same-site
+browser test worked across two Socket.IO sidecars with a separate-site
+fixture. Rejected saves and revoked sessions produced no eligible delivery.
+The database write still succeeded during a Redis outage.

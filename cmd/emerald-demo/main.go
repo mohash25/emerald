@@ -68,7 +68,14 @@ func run(address string) error {
 	if err := db.PingContext(startup); err != nil {
 		return errors.New("connect to demo PostgreSQL database")
 	}
-	handler, err := newDemo(startup, db, host, token, definitions...)
+	bridge, err := configuredRealtime()
+	if err != nil {
+		return err
+	}
+	if bridge != nil {
+		defer bridge.Close()
+	}
+	handler, err := newDemo(startup, db, host, token, bridge, definitions...)
 	if err != nil {
 		return err
 	}

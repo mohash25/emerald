@@ -38,7 +38,7 @@ func TestDemoCreateAndRead(t *testing.T) {
 	}
 	const token = "integration-demo-only"
 	const resource = "/api/resource/Demo%20Task"
-	router, err := newDemo(ctx, db, "127.0.0.1", token, definition, noteDefinition)
+	router, err := newDemo(ctx, db, "127.0.0.1", token, nil, definition, noteDefinition)
 	if err != nil {
 		t.Fatal(err)
 	}

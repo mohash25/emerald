@@ -1,9 +1,12 @@
-const { createServer, STATUS_CODES } = require("node:http");
+const { createServer } = require("node:http");
 const { timingSafeEqual } = require("node:crypto");
 const { Server } = require("socket.io");
+const { createClient } = require("redis");
 
 const key = process.env.EMERALD_REALTIME_KEY || "";
 const port = Number(process.env.EMERALD_REALTIME_PORT);
+const redisURL = process.env.EMERALD_REALTIME_REDIS_URL;
+const channel = process.env.EMERALD_REALTIME_CHANNEL || "emerald:realtime:events";
 const sites = new Map(Object.entries(JSON.parse(process.env.EMERALD_REALTIME_SITES || "{}")).map(([site, target]) => {
   const url = new URL(target);
   if (url.protocol !== "http:" || url.hostname !== site || url.href !== url.origin + "/") {
@@ -11,8 +14,8 @@ const sites = new Map(Object.entries(JSON.parse(process.env.EMERALD_REALTIME_SIT
   }
   return [site, url];
 }));
-if (key.length < 32 || !Number.isInteger(port) || port < 1 || port > 65535 || sites.size === 0) {
-  throw new Error("Configure EMERALD_REALTIME_KEY, EMERALD_REALTIME_PORT and EMERALD_REALTIME_SITES");
+if (key.length < 32 || !Number.isInteger(port) || port < 1 || port > 65535 || sites.size === 0 || !redisURL) {
+  throw new Error("Configure EMERALD_REALTIME_KEY, EMERALD_REALTIME_PORT, EMERALD_REALTIME_SITES and EMERALD_REALTIME_REDIS_URL");
 }
 
 function trusted(request) {
@@ -53,41 +56,30 @@ function documentKey(doctype, name) {
     name.length > 0 && name.length <= 140 && name !== "." && name !== "..";
 }
 
-function reply(response, status) {
-  response.writeHead(status);
-  response.end(STATUS_CODES[status] || "");
-}
-
 const namespaces = new Map();
-const server = createServer(async (request, response) => {
-  if (request.method !== "POST" || request.url !== "/publish") return reply(response, 404);
-  if (!trusted(request)) return reply(response, 403);
-  try {
-    let body = "";
-    for await (const chunk of request) {
-      body += chunk;
-      if (Buffer.byteLength(body) > 4096) return reply(response, 413);
-    }
-    const { site, doctype, name, modified } = JSON.parse(body);
-    const namespace = namespaces.get(site);
-    if (!namespace || !documentKey(doctype, name) || typeof modified !== "string") return reply(response, 400);
-    const room = docRoom(doctype, name);
-    const sockets = await namespace.in(room).fetchSockets();
-    await Promise.all(sockets.map(async (subscriber) => {
-      const allowed = await readDocument(site, subscriber.data.cookie, doctype, name);
-      const socket = namespace.sockets.get(subscriber.id);
-      if (!socket?.rooms.has(room)) return;
-      if (!allowed) {
-        await socket.leave(room);
-        return;
-      }
-      socket.emit("doc_update", { doctype, name, modified });
-    }));
-    return reply(response, 202);
-  } catch {
-    return reply(response, 400);
-  }
+const server = createServer((_request, response) => {
+  response.writeHead(404).end();
 });
+
+async function deliver(payload) {
+  const { event, namespace: site, room, message } = JSON.parse(payload);
+  const namespace = namespaces.get(site);
+  if (event !== "doc_update" || !namespace || !message) return;
+  const { doctype, name, modified } = message;
+  if (!documentKey(doctype, name) || typeof modified !== "string" || room !== docRoom(doctype, name)) return;
+
+  const sockets = await namespace.in(room).fetchSockets();
+  await Promise.all(sockets.map(async (subscriber) => {
+    const allowed = await readDocument(site, subscriber.data.cookie, doctype, name);
+    const socket = namespace.sockets.get(subscriber.id);
+    if (!socket?.rooms.has(room)) return;
+    if (!allowed) {
+      await socket.leave(room);
+      return;
+    }
+    socket.emit("doc_update", { doctype, name, modified });
+  }));
+}
 
 const io = new Server(server, {
   maxHttpBufferSize: 4096,
@@ -127,4 +119,19 @@ for (const [site, origin] of sites) {
     });
   });
 }
-server.listen(port, "127.0.0.1", () => console.log("Emerald realtime listening on 127.0.0.1:" + port));
+const subscriber = createClient({ url: redisURL });
+subscriber.on("error", (error) => console.error("Realtime Redis:", error.code || error.name));
+
+async function start() {
+  await subscriber.connect();
+  await subscriber.subscribe(channel, (payload) => {
+    deliver(payload).catch((error) => console.error("Realtime delivery:", error.name));
+  });
+  server.listen(port, "127.0.0.1", () => console.log("Emerald realtime listening on 127.0.0.1:" + port));
+}
+
+start().catch((error) => {
+  console.error("Realtime startup:", error.code || error.name);
+  process.exitCode = 1;
+  if (subscriber.isOpen) subscriber.destroy();
+});

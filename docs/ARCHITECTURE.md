@@ -54,10 +54,10 @@ sites for correctness; define load/resource targets before capacity acceptance.
 | PostgreSQL | Propose 18.7 for initial evaluation | Pinned Frappe CI uses 18.0; current supported 18-series minor is 18.7. M1 must prove oracle viability |
 | Gin | Propose 1.12.0 | User selected Gin; release reviewed, project compatibility untested |
 | PostgreSQL driver | pgx v5.11.0 approved for the first M3 read slice | The slice uses pgx with `database/sql`; wider pool ownership has separate scope |
-| Redis client | Propose go-redis v9.24.1 | Client approval and actual command/namespace behavior tests required |
+| Redis clients | go-redis 9.22.0 and node-redis 6.4.0 | Approved and tested for realtime Pub/Sub. Cache and job contracts remain separate. |
 | Redis service | M1-A image metadata pin: Redis 8.12.2, linux/amd64 | Separate cache/queue policies and compatibility remain unverified |
 | Goja | Language/runtime selected; resolve immutable revision before first SDK integration | Do not treat a branch or the latest documentation as a dependency pin |
-| Realtime | Node.js sidecar with Socket.IO server and client 4.8.4 | Go owns session and permission decisions and sends committed update events. The sidecar manages client connections and rooms. |
+| Realtime | Node.js sidecar with Socket.IO server and client 4.8.4 | Go publishes committed updates through Redis. Sidecars manage connections and rooms. Go owns session and permission decisions. |
 | Jobs | Compare a framework-owned Redis engine with an Asynq adapter | Preserve queue/job behavior; no arbitrary queue library is already compatible |
 | Logging/quality | Propose slog, gofmt, vet and targeted tests | Baseline checks are mandatory after Go exists; additional tooling needs review |
 | CLI/config | Preserve site JSON config and site/app command contracts | Executable/library and environment mapping remain open |

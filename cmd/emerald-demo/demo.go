@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"emerald/internal/document"
+	"emerald/internal/realtime"
 	"emerald/internal/schema"
 	"emerald/internal/session"
 	"emerald/internal/web"
@@ -15,7 +16,7 @@ import (
 
 const demoActor = "demo@example.test"
 
-func newDemo(ctx context.Context, db *sql.DB, site, token string, definitions ...[]byte) (http.Handler, error) {
+func newDemo(ctx context.Context, db *sql.DB, site, token string, bridge *realtime.Bridge, definitions ...[]byte) (http.Handler, error) {
 	if token == "" || len(definitions) == 0 {
 		return nil, errors.New("the demo requires a bearer token and at least one DocType definition")
 	}
@@ -33,15 +34,11 @@ func newDemo(ctx context.Context, db *sql.DB, site, token string, definitions ..
 	if err != nil {
 		return nil, err
 	}
-	realtime, err := configuredRealtime()
-	if err != nil {
-		return nil, err
-	}
 	browser := &demoBrowserSessions{site: site, token: token, store: store}
 	router, err := web.NewServer(map[string]web.Site{
 		site: {
 			Database: db,
-			Realtime: realtime,
+			Realtime: bridge,
 			ReadPolicy: func(_ context.Context, _ *sql.Tx, _, actor string, doc document.Document) (document.ReadAccess, error) {
 				return document.ReadAccess{Allowed: doc["owner"] == actor}, nil
 			},

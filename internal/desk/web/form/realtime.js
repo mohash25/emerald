@@ -19,26 +19,32 @@ export async function watchRecord(record, hasChanges = () => false, isSaving = (
     if (!response.ok) return;
     const { message: site } = await response.json();
     const io = await socketClient();
-    socket = io("/" + site, { autoConnect: false });
-  } catch {
+    socket = io("/" + site, {
+      autoConnect: false,
+      withCredentials: true,
+      reconnectionAttempts: 3,
+      secure: location.protocol === "https:",
+    });
+  } catch (error) {
+    console.error("Unable to start realtime:", error);
     return;
   }
 
-  function refresh(modified) {
-    if (!modified || modified === record.modified || isSaving()) return;
+  socket.on("connect_error", (error) => {
+    console.error("Error connecting to Socket.IO:", error.message);
+  });
+  socket.on("connect", () => {
+    socket.emit("doc_subscribe", record.doctype, record.name);
+  });
+  socket.on("doc_update", (event) => {
+    if (event.doctype !== record.doctype || event.name !== record.name ||
+        !event.modified || event.modified === record.modified || isSaving()) return;
     if (hasChanges()) {
       showStatus("This record changed in another session. Your unsaved changes are still here.", true);
     } else {
       socket.disconnect();
       location.reload();
     }
-  }
-
-  socket.on("connect", () => {
-    socket.emit("doc_subscribe", record.doctype, record.name, (grant) => refresh(grant?.modified));
-  });
-  socket.on("doc_update", (event) => {
-    if (event.doctype === record.doctype && event.name === record.name) refresh(event.modified);
   });
   window.addEventListener("pagehide", () => socket.disconnect(), { once: true });
   socket.connect();
