@@ -1,0 +1,9 @@
+{
+  "doctype": "DocType",
+  "name": "Demo Order",
+  "autoname": "hash",
+  "fields": [
+    {"fieldname": "title", "fieldtype": "Data", "label": "Title", "reqd": 1},
+    {"fieldname": "lines", "fieldtype": "Table", "label": "Lines", "options": "Demo Line"}
+  ]
+}

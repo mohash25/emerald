@@ -15,6 +15,7 @@ type definition struct {
 	source  string
 	fields  []metadata.StoredField
 	columns []column
+	child   bool
 }
 
 type sourceDocType struct {
@@ -64,7 +65,7 @@ func parseDefinition(data []byte) (definition, error) {
 	if header.Doctype != "DocType" || header.Name == "" || strings.TrimSpace(header.Name) != header.Name {
 		return definition{}, fmt.Errorf("%w: expected a named DocType", metadata.ErrInvalidMetadata)
 	}
-	if header.IsChild != 0 || header.Single != 0 || header.Virtual != 0 || header.IsTree != 0 || header.TrackSeen != 0 ||
+	if header.Single != 0 || header.Virtual != 0 || header.IsTree != 0 || header.TrackSeen != 0 ||
 		header.Autoname == "UUID" || header.Autoname == "autoincrement" ||
 		header.Name == "DocType" || header.Name == "DocField" {
 		return definition{}, fmt.Errorf("%w: unsupported table configuration for %q", ErrUnsupportedSchema, header.Name)
@@ -74,8 +75,13 @@ func parseDefinition(data []byte) (definition, error) {
 		return definition{}, fmt.Errorf("%w: DocType %q: %v", metadata.ErrInvalidMetadata, header.Name, err)
 	}
 
-	result := definition{name: header.Name, table: table, source: string(source)}
+	result := definition{name: header.Name, table: table, source: string(source), child: header.IsChild == 1}
 	result.columns = append(result.columns, defaultColumns[:]...)
+	if result.child {
+		for _, name := range []string{"parent", "parenttype", "parentfield"} {
+			result.columns = append(result.columns, column{name: name, identifier: `"` + name + `"`, columnType: columnType{sqlType: "character varying(140)"}})
+		}
+	}
 	// A source field must have its own name so it cannot override a standard
 	// column or acquire a second permission level through another DocField.
 	seen := map[string]bool{"doctype": true, "parent": true, "parenttype": true, "parentfield": true}
@@ -104,7 +110,7 @@ func parseDefinition(data []byte) (definition, error) {
 			field.Length != 0 || isConfigured(field.Precision) || isConfigured(field.Default) {
 			return definition{}, fmt.Errorf("%w: options on field %q", ErrUnsupportedSchema, field.Name)
 		}
-		if storedField.IsLayout() {
+		if storedField.IsLayout() || (field.Type == "Table" && !result.child && field.Options != "") {
 			continue
 		}
 		sqlType, ok := columnTypes[field.Type]

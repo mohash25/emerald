@@ -477,3 +477,29 @@ The list refreshes its current page through the standard list API.
 Chrome received a pushed event from a different sidecar and refreshed
 the open list in place. The integration check also verified suppression
 for other sites, unauthorized owners, revoked sessions and failed saves.
+
+## Child table writes
+
+The native oracle ran pinned Frappe
+`8b19f8c8e334b48e14ecee7231a1a98774c2ebd5` with an isolated parent and child
+DocType. The observations follow `Document.update_children` and
+`Document.update_child_table` in `frappe/model/document.py`. The parent
+save retained existing row IDs, reset `idx` from the submitted order,
+inserted new rows and deleted omitted rows. A missing mandatory child
+value returned HTTP 417 with `MandatoryError` and left the saved record
+unchanged.
+
+The PostgreSQL differential test compared the row values, order, parent
+field and validation response with that capture. Generated IDs and
+DocType names were mapped across runtimes. The test also checked stable
+row IDs, rollback of the parent timestamp and child edits, rejection of a
+row ID from another parent, owner enforcement and denial of standalone
+child reads. Chrome exercised create, edit, reorder, removal and reload
+through Desk. The form gets child field definitions in the metadata
+bundle authorized for its parent.
+
+This slice supports one level of regular `Table` fields on draft records.
+Import the child DocType before the parent. Child types use generated
+names, and their rows are managed through the parent. Nested tables,
+`Table MultiSelect`, authoring child DocTypes in Desk and deleting a
+parent with child tables are outside this slice.

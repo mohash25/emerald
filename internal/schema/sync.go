@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"emerald/internal/database/postgres"
+	"emerald/internal/metadata"
 )
 
 var (
@@ -76,14 +77,31 @@ func (syncer *Synchronizer) sync(ctx context.Context, def definition, authorizeC
 	}
 
 	var previous string
-	err = tx.QueryRowContext(ctx, `SELECT "source_json"::text FROM "tabDocType" WHERE "name" = $1`, def.name).Scan(&previous)
+	var previousChild bool
+	err = tx.QueryRowContext(ctx, `SELECT "source_json"::text, "istable" <> 0 FROM "tabDocType" WHERE "name" = $1`, def.name).Scan(&previous, &previousChild)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("read registered definition: %w", err)
 	}
 	if err == nil && authorizeCreate != nil {
 		return ErrDocTypeExists
 	}
-	if err := syncTable(ctx, tx, def, err == nil); err != nil {
+	exists := err == nil
+	if exists && previousChild != def.child {
+		return ErrUnsupportedSchema
+	}
+	for _, field := range def.fields {
+		if !field.IsTable() {
+			continue
+		}
+		child, err := metadata.LoadDocType(ctx, tx, field.Options)
+		if err != nil {
+			return err
+		}
+		if !child.IsChild || child.Single || child.Virtual {
+			return ErrUnsupportedSchema
+		}
+	}
+	if err := syncTable(ctx, tx, def, exists); err != nil {
 		return fmt.Errorf("synchronize table: %w", err)
 	}
 	if previous != def.source {

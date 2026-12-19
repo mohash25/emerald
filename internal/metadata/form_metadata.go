@@ -73,6 +73,10 @@ type FormPermission struct {
 }
 
 func buildFormMetadata(name string, data []byte) (FormDocType, error) {
+	return decodeFormMetadata(name, data, false)
+}
+
+func decodeFormMetadata(name string, data []byte, child bool) (FormDocType, error) {
 	var source struct {
 		FormDocType
 		FieldOrder []string `json:"field_order"`
@@ -84,7 +88,7 @@ func buildFormMetadata(name string, data []byte) (FormDocType, error) {
 	if form.Name != name || form.Doctype != "DocType" || form.Fields == nil {
 		return FormDocType{}, ErrInvalidMetadata
 	}
-	if form.IsTable != 0 || form.IsSingle != 0 || form.IsVirtual != 0 || form.IsSubmittable != 0 {
+	if (form.IsTable != 0) != child || form.IsSingle != 0 || form.IsVirtual != 0 || form.IsSubmittable != 0 {
 		return FormDocType{}, ErrUnsupportedForm
 	}
 
@@ -128,7 +132,7 @@ func orderFormFields(fields []FormField, order []string) ([]FormField, error) {
 		if _, exists := index[field.FieldName]; exists {
 			return nil, ErrInvalidMetadata
 		}
-		if field.FieldType == "Table" || field.FieldType == "Table MultiSelect" {
+		if field.FieldType == "Table MultiSelect" || (field.FieldType == "Table" && !safeFormName(field.Options)) {
 			return nil, ErrUnsupportedForm
 		}
 		index[field.FieldName] = i

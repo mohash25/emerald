@@ -33,9 +33,7 @@ func NewFormMetadataHandler(resolve ResolveDocumentRequest) http.Handler {
 			return
 		}
 
-		// Desk supplies with_parent=1 even for regular DocTypes. These have
-		// no parent bundle. Child DocTypes are outside this metadata slice.
-		form, err := scope.Forms.Read(r.Context(), scope.Site, scope.Actor, r.URL.Query().Get("doctype"))
+		forms, err := scope.Forms.ReadBundle(r.Context(), scope.Site, scope.Actor, r.URL.Query().Get("doctype"))
 		if err != nil {
 			writeResourceError(w, err)
 			return
@@ -43,7 +41,7 @@ func NewFormMetadataHandler(resolve ResolveDocumentRequest) http.Handler {
 		body, err := json.Marshal(struct {
 			Docs         []metadata.FormDocType `json:"docs"`
 			UserSettings string                 `json:"user_settings"`
-		}{Docs: []metadata.FormDocType{form}, UserSettings: "{}"})
+		}{Docs: forms, UserSettings: "{}"})
 		if err != nil {
 			writeResourceError(w, err)
 			return

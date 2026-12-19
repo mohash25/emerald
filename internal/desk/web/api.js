@@ -67,10 +67,15 @@ export async function listDocTypes() {
   return message;
 }
 
-export async function loadFields(doctype) {
+export async function loadForm(doctype) {
   const query = new URLSearchParams({ doctype, with_parent: "1" });
-  const { docs: [metadata] } = await request("/api/method/frappe.desk.form.load.getdoctype?" + query);
-  return metadata.fields;
+  const { docs } = await request("/api/method/frappe.desk.form.load.getdoctype?" + query);
+  return docs;
+}
+
+export async function loadFields(doctype) {
+  const [form] = await loadForm(doctype);
+  return form.fields;
 }
 
 export async function loadRecord(doctype, name) {

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"emerald/internal/database/postgres"
@@ -106,11 +107,22 @@ func (creator *Creator) insert(ctx context.Context, site, actor, doctype string,
 	if err != nil {
 		return nil, err
 	}
-	doc, err := insertDocument(ctx, tx, meta, actor, columns, values)
+	doc, err := insertDocument(ctx, tx, meta, actor, columns, values, nil)
 	if err != nil {
 		return nil, err
 	}
-	visible, err := creator.reader.applyReadPermissions(ctx, tx, actor, doc, meta, nil)
+	var children map[string]metadata.StoredDocType
+	if slices.ContainsFunc(meta.Fields, metadata.StoredField.IsTable) {
+		name := doc["name"].(string)
+		if err := saveChildren(ctx, tx, meta, name, actor, properties.Required, access.PermLevels, input, true); err != nil {
+			return nil, err
+		}
+		doc, children, err = loadFromDB(ctx, tx, meta, name)
+		if err != nil {
+			return nil, err
+		}
+	}
+	visible, err := creator.reader.applyReadPermissions(ctx, tx, actor, doc, meta, children)
 	if errors.Is(err, ErrPermissionDenied) {
 		visible = Document{"doctype": doc["doctype"], "name": doc["name"]}
 	} else if err != nil {
@@ -122,16 +134,23 @@ func (creator *Creator) insert(ctx context.Context, site, actor, doctype string,
 	return visible, nil
 }
 
-func insertDocument(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType, actor string, columns []string, values []any) (Document, error) {
-	columnNames := append([]string{`"name"`, `"owner"`, `"modified_by"`, `"creation"`, `"modified"`}, columns...)
+func insertDocument(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType, actor string, columns []string, values []any, link *childLink) (Document, error) {
+	columnNames := []string{`"name"`, `"owner"`, `"modified_by"`, `"creation"`, `"modified"`}
 	const utcNow = "CURRENT_TIMESTAMP AT TIME ZONE 'UTC'"
 	bindings := []string{"$1", "$2", "$2", utcNow, utcNow}
-	for i := range values {
-		bindings = append(bindings, fmt.Sprintf("$%d", i+3))
+	args := []any{"", actor}
+	if link != nil {
+		columnNames = append(columnNames, `"parent"`, `"parenttype"`, `"parentfield"`, `"idx"`)
+		bindings = append(bindings, "$3", "$4", "$5", "$6")
+		args = append(args, link.parent, link.parentType, link.field, link.index)
+	}
+	columnNames = append(columnNames, columns...)
+	for _, value := range values {
+		args = append(args, value)
+		bindings = append(bindings, fmt.Sprintf("$%d", len(args)))
 	}
 	query := "INSERT INTO " + meta.Table + " (" + strings.Join(columnNames, ", ") + ") VALUES (" +
 		strings.Join(bindings, ", ") + `) ON CONFLICT ("name") DO NOTHING RETURNING *`
-	args := append([]any{"", actor}, values...)
 	for range 3 {
 		args[0] = strings.ToLower(rand.Text()[:10])
 		rows, err := queryDocuments(ctx, tx, meta.Name, query, args...)

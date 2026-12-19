@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
 
 	"emerald/internal/metadata"
@@ -41,7 +42,7 @@ func (reader *Reader) Delete(ctx context.Context, site, actor, doctype, name str
 	if !allowed {
 		return "", ErrPermissionDenied
 	}
-	if fmt.Sprint(current["docstatus"]) != "0" {
+	if fmt.Sprint(current["docstatus"]) != "0" || slices.ContainsFunc(meta.Fields, metadata.StoredField.IsTable) {
 		return "", ErrUnsupportedDocType
 	}
 

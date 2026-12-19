@@ -1,0 +1,9 @@
+{
+  "doctype": "DocType",
+  "name": "Demo Line",
+  "istable": 1,
+  "fields": [
+    {"fieldname": "item", "fieldtype": "Data", "label": "Item", "reqd": 1},
+    {"fieldname": "quantity", "fieldtype": "Int", "label": "Quantity"}
+  ]
+}

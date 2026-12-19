@@ -26,10 +26,13 @@ func buildInsertFields(meta metadata.StoredDocType, properties metadata.InsertPr
 		if field.IsLayout() {
 			continue
 		}
-		if field.IsTable() || field.Virtual {
+		if field.Virtual {
 			return nil, nil, fmt.Errorf("%w: field %q", ErrUnsupportedDocType, field.Name)
 		}
 		known[field.Name] = true
+		if field.IsTable() {
+			continue
+		}
 		raw, supplied := input[field.Name]
 		if supplied && field.PermLevel != 0 && !slices.Contains(access.PermLevels, field.PermLevel) {
 			return nil, nil, fmt.Errorf("%w: field %q", ErrCreatePermissionDenied, field.Name)

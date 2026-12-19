@@ -30,9 +30,13 @@ CREATE TABLE IF NOT EXISTS "tabDocField" (
 )`
 
 func storeDefinition(ctx context.Context, tx *sql.Tx, def definition) error {
+	childFlag := 0
+	if def.child {
+		childFlag = 1
+	}
 	if _, err := tx.ExecContext(ctx, `
-INSERT INTO "tabDocType" ("name", "source_json") VALUES ($1, $2::json)
-ON CONFLICT ("name") DO UPDATE SET "source_json" = EXCLUDED."source_json"`, def.name, def.source); err != nil {
+INSERT INTO "tabDocType" ("name", "source_json", "istable") VALUES ($1, $2::json, $3)
+ON CONFLICT ("name") DO UPDATE SET "source_json" = EXCLUDED."source_json"`, def.name, def.source, childFlag); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `

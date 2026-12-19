@@ -36,36 +36,53 @@ func NewFormReader(site string, db *sql.DB, policy FormPolicy) (*FormReader, err
 	return &FormReader{site: site, db: db, policy: policy}, nil
 }
 
-// Read returns the form metadata for a synchronized regular DocType.
-func (reader *FormReader) Read(ctx context.Context, site, actor, doctype string) (FormDocType, error) {
+// ReadBundle returns the parent form and the child forms authorized by it.
+func (reader *FormReader) ReadBundle(ctx context.Context, site, actor, doctype string) ([]FormDocType, error) {
 	if !safeFormName(doctype) {
-		return FormDocType{}, ErrInvalidFormRequest
+		return nil, ErrInvalidFormRequest
 	}
 	tx, err := reader.beginRead(ctx, site, actor)
 	if err != nil {
-		return FormDocType{}, err
+		return nil, err
 	}
 	defer tx.Rollback()
 
 	allowed, err := reader.policy(ctx, tx, site, actor, doctype)
 	if err != nil {
-		return FormDocType{}, fmt.Errorf("check form metadata permission: %w", err)
+		return nil, fmt.Errorf("check form metadata permission: %w", err)
 	}
 	if !allowed {
-		return FormDocType{}, ErrFormPermissionDenied
+		return nil, ErrFormPermissionDenied
 	}
 	source, err := loadDocTypeSource(ctx, tx, doctype)
 	if err != nil {
-		return FormDocType{}, err
+		return nil, err
 	}
 	form, err := buildFormMetadata(doctype, source)
 	if err != nil {
-		return FormDocType{}, fmt.Errorf("load form metadata for %q: %w", doctype, err)
+		return nil, fmt.Errorf("load form metadata for %q: %w", doctype, err)
+	}
+	bundle := []FormDocType{form}
+	seen := map[string]bool{}
+	for _, field := range form.Fields {
+		if field.FieldType != "Table" || seen[field.Options] {
+			continue
+		}
+		childSource, err := loadDocTypeSource(ctx, tx, field.Options)
+		if err != nil {
+			return nil, err
+		}
+		child, err := decodeFormMetadata(field.Options, childSource, true)
+		if err != nil {
+			return nil, err
+		}
+		seen[field.Options] = true
+		bundle = append(bundle, child)
 	}
 	if err := tx.Commit(); err != nil {
-		return FormDocType{}, err
+		return nil, err
 	}
-	return form, nil
+	return bundle, nil
 }
 
 func (reader *FormReader) beginRead(ctx context.Context, site, actor string) (*sql.Tx, error) {

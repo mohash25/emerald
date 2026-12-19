@@ -1,8 +1,9 @@
-import { createRecord, deleteRecord, loadFields, loadRecord, updateRecord } from "../api.js";
+import { createRecord, deleteRecord, loadForm, loadRecord, updateRecord } from "../api.js";
 import { recordURL } from "../workspace/navigation.js";
 import { element, runAction } from "../workspace/shell.js";
 import { watchRecord } from "./realtime.js";
-import { displayValue, fieldLabel, recordBody, renderControl } from "./controls.js";
+import { editChildTable, showChildTable } from "./children.js";
+import { changedInput, displayValue, fieldInput, fieldLabel, recordBody } from "./controls.js";
 
 export async function openForm(doctype, name, editing = false) {
   element("record-page").hidden = false;
@@ -12,74 +13,78 @@ export async function openForm(doctype, name, editing = false) {
   element("new-record").href = recordURL(doctype, "", "new-record");
   element("new-record").hidden = !name;
 
-  const fields = await loadFields(doctype);
+  const [form, ...children] = await loadForm(doctype);
+  const fields = form.fields;
+  const childFields = new Map(children.map(child => [child.name, child.fields]));
   if (name) {
     const record = await loadRecord(doctype, name);
     if (editing) {
       const cancel = element("cancel-edit");
       cancel.href = recordURL(doctype, name);
       cancel.hidden = false;
-      showEditor(doctype, fields, record);
+      showEditor(doctype, fields, childFields, record);
       return;
     }
     const edit = element("edit-record");
     edit.href = recordURL(doctype, name, "edit-record");
     edit.hidden = false;
-    showRecord(fields, record);
+    showRecord(fields, childFields, record);
     watchRecord(record);
-    if (record.docstatus?.rawJSON === "0") bindDelete(doctype, record.name);
+    if (record.docstatus?.rawJSON === "0" && childFields.size === 0) bindDelete(doctype, record.name);
     return;
   }
-  showEditor(doctype, fields);
+  showEditor(doctype, fields, childFields);
 }
 
-function showEditor(doctype, fields, record) {
+function showEditor(doctype, fields, childFields, record) {
   const inputs = [];
+  const tables = [];
   const container = element("fields");
   for (const field of fields) {
-    // The demo actor writes level-zero fields. The server checks permissions
-    // independently on all document writes.
-    if (field.hidden || field.read_only || field.mask || field.permlevel !== 0) continue;
-    const input = renderControl(field, container);
-    if (!input) continue;
-    if (record && record[field.fieldname] != null) {
-      const value = displayValue(field, record[field.fieldname]);
-      if (input.type === "checkbox") input.checked = value === "Yes";
-      else input.value = record[field.fieldname] === "" ? "" : value;
+    if (field.fieldtype === "Table") {
+      if (field.hidden || field.read_only || field.mask || field.permlevel !== 0) continue;
+      tables.push(editChildTable(container, field, childFields.get(field.options), record?.[field.fieldname] || []));
+    } else {
+      const input = fieldInput(field, container, record);
+      if (input) inputs.push(input);
     }
-    inputs.push({ field, input, initial: input.type === "checkbox" ? input.checked : input.value });
   }
   const form = element("document-form");
   const button = form.querySelector("button[type=submit]");
   if (record) {
     button.textContent = "Save changes";
-    const hasChanges = () => inputs.some(({ input, initial }) =>
-      (input.type === "checkbox" ? input.checked : input.value) !== initial);
+    const hasChanges = () => inputs.some(changedInput) || tables.some(table => table.changed());
     watchRecord(record, hasChanges, () => button.disabled);
   }
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     return runAction(button, async () => {
+      const extra = tables.filter(table => !record || table.changed()).map(table => table.entry());
+      const body = recordBody(inputs, record, extra);
       if (record) {
-        await updateRecord(doctype, record.name, recordBody(inputs, record));
+        await updateRecord(doctype, record.name, body);
         location.assign(recordURL(doctype, record.name));
         return;
       }
-      const saved = await createRecord(doctype, recordBody(inputs));
+      const saved = await createRecord(doctype, body);
       location.assign(recordURL(doctype, saved.name));
     });
   });
   form.hidden = false;
 }
 
-function showRecord(fields, record) {
+function showRecord(fields, childFields, record) {
   const list = element("document-values");
   for (const field of fields) {
     if (field.hidden || !Object.hasOwn(record, field.fieldname)) continue;
     const label = document.createElement("dt");
     const value = document.createElement("dd");
     label.textContent = fieldLabel(field);
-    value.textContent = displayValue(field, record[field.fieldname]);
+    if (field.fieldtype === "Table") {
+      showChildTable(value, childFields.get(field.options), record[field.fieldname]);
+    } else {
+      value.textContent = displayValue(field, record[field.fieldname]);
+    }
     list.append(label, value);
   }
   list.hidden = false;

@@ -3,7 +3,6 @@ package document
 import (
 	"context"
 	"database/sql"
-	"slices"
 
 	"emerald/internal/database/postgres"
 	"emerald/internal/metadata"
@@ -19,7 +18,7 @@ func loadLockedRecord(ctx context.Context, tx *sql.Tx, doctype, name string) (me
 	if err != nil {
 		return metadata.StoredDocType{}, nil, err
 	}
-	if meta.IsChild || meta.Virtual || meta.Single || slices.ContainsFunc(meta.Fields, metadata.StoredField.IsTable) {
+	if meta.IsChild || meta.Virtual || meta.Single {
 		return metadata.StoredDocType{}, nil, ErrUnsupportedDocType
 	}
 	rows, err := queryDocuments(ctx, tx, doctype, `SELECT * FROM `+meta.Table+` WHERE "name" = $1 FOR UPDATE`, name)

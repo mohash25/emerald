@@ -84,7 +84,17 @@ func (reader *Reader) Update(ctx context.Context, site, actor, doctype, name str
 	if err != nil {
 		return UpdateResult{}, err
 	}
-	visible, err := reader.applyReadPermissions(ctx, tx, actor, updated, meta, nil)
+	var children map[string]metadata.StoredDocType
+	if slices.ContainsFunc(meta.Fields, metadata.StoredField.IsTable) {
+		if err := saveChildren(ctx, tx, meta, name, actor, properties.Required, access.PermLevels, input, false); err != nil {
+			return UpdateResult{}, err
+		}
+		updated, children, err = loadFromDB(ctx, tx, meta, name)
+		if err != nil {
+			return UpdateResult{}, err
+		}
+	}
+	visible, err := reader.applyReadPermissions(ctx, tx, actor, updated, meta, children)
 	if errors.Is(err, ErrPermissionDenied) {
 		visible = Document{"doctype": doctype, "name": name}
 	} else if err != nil {
@@ -132,6 +142,9 @@ func saveDocumentFields(ctx context.Context, tx *sql.Tx, meta metadata.StoredDoc
 			continue
 		}
 		known[field.Name] = true
+		if field.IsTable() {
+			continue
+		}
 		value := current[field.Name]
 		raw, supplied := input[field.Name]
 		// Frappe restores fields outside the actor's write levels.

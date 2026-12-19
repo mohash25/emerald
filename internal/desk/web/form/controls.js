@@ -55,11 +55,31 @@ export function renderControl(field, container) {
   return input;
 }
 
-export function recordBody(inputs, record) {
-  const parts = [];
+export function fieldInput(field, container, record) {
+  if (field.hidden || field.read_only || field.mask || field.permlevel !== 0) return null;
+  const input = renderControl(field, container);
+  if (!input) return null;
+  const stored = record?.[field.fieldname];
+  if (stored != null) {
+    if (input.type === "checkbox") input.checked = displayValue(field, stored) === "Yes";
+    else input.value = stored === "" ? "" : displayValue(field, stored);
+  }
+  return { field, input, initial: inputValue(input) };
+}
+
+function inputValue(input) {
+  return input.type === "checkbox" ? input.checked : input.value;
+}
+
+export function changedInput({ input, initial }) {
+  return inputValue(input) !== initial;
+}
+
+export function recordBody(inputs, record, extra = []) {
+  const parts = [...extra];
   if (record?.modified) parts.push('"modified":' + JSON.stringify(record.modified));
   for (const { field, input, initial } of inputs) {
-    const valueNow = input.type === "checkbox" ? input.checked : input.value;
+    const valueNow = inputValue(input);
     if (record && valueNow === initial) continue;
     if (!record && input.value === "" && !input.required && field.fieldtype !== "Select") continue;
     // Leave decimal and integer values as text for Go's exact parser.

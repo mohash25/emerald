@@ -141,3 +141,10 @@ slice adds post-commit notifications for create, save and delete. Chrome
 verified that the current page refreshed across sidecars. See
 [COMPATIBILITY](COMPATIBILITY.md#realtime-list-updates) for oracle and
 permission coverage.
+
+Live list updates were committed as `52bbab1`. The first M4 slice adds
+child table editing. Desk can add, edit, reorder and remove rows on a
+parent such as the imported `Demo Order`. The parent and its rows save
+in one site transaction. The pinned Frappe replay and a Chrome create,
+edit and reload workflow passed. See
+[COMPATIBILITY](COMPATIBILITY.md#child-table-writes) for the supported scope.
