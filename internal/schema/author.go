@@ -148,7 +148,7 @@ func validateDraft(draft DocTypeDraft) error {
 		table := field.Type == "Table"
 		link := field.Type == "Link"
 		validTitle = validTitle || (field.Name == draft.TitleField && field.Type == "Data")
-		if (!supported && !table) || ((table || link) && draft.IsChild != 0) || !draftField.MatchString(field.Name) || strings.TrimSpace(field.Label) == "" ||
+		if (!supported && !table) || (table && draft.IsChild != 0) || !draftField.MatchString(field.Name) || strings.TrimSpace(field.Label) == "" ||
 			field.Name == "__proto__" || field.Name == "constructor" || field.Name == "prototype" || field.Name == "autoname" ||
 			(field.Required != 0 && field.Required != 1) ||
 			(field.Type == "Select" && (strings.TrimSpace(field.Options) == "" || field.Options == "[Select]" || field.Options == "Loading...")) ||

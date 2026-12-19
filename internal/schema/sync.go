@@ -94,7 +94,7 @@ func (syncer *Synchronizer) sync(ctx context.Context, def definition, authorizeC
 		return ErrUnsupportedSchema
 	}
 	for _, field := range def.fields {
-		if field.Type == "Link" && field.Options == def.name {
+		if field.Type == "Link" && !def.child && field.Options == def.name {
 			continue
 		}
 		if !field.IsTable() && field.Type != "Link" {

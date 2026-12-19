@@ -2,7 +2,7 @@ import { createRecord, deleteRecord, loadForm, loadRecord, updateRecord } from "
 import { recordURL } from "../workspace/navigation.js";
 import { element, runAction } from "../workspace/shell.js";
 import { watchRecord } from "./realtime.js";
-import { bindLinkSearch } from "./link.js";
+import { bindLinkSearch, showLink } from "./link.js";
 import { editChildTable, showChildTable } from "./children.js";
 import { changedInput, displayValue, fieldInput, fieldLabel, recordBody } from "./controls.js";
 
@@ -86,10 +86,7 @@ function showRecord(fields, childFields, record) {
     if (field.fieldtype === "Table") {
       showChildTable(value, childFields.get(field.options), record[field.fieldname]);
     } else if (field.fieldtype === "Link" && record[field.fieldname]) {
-      const link = document.createElement("a");
-      link.href = recordURL(field.options, record[field.fieldname]);
-      link.textContent = record[field.fieldname];
-      value.append(link);
+      showLink(value, field, record[field.fieldname]);
     } else {
       value.textContent = displayValue(field, record[field.fieldname]);
     }

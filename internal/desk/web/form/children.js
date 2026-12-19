@@ -1,3 +1,4 @@
+import { bindLinkSearch, showLink } from "./link.js";
 import { changedInput, displayValue, fieldInput, fieldLabel, recordBody } from "./controls.js";
 
 function action(label, handler) {
@@ -37,7 +38,9 @@ export function editChildTable(container, field, fields, stored) {
     const row = { name: record?.name, element, label, inputs: [] };
     for (const child of fields) {
       const input = fieldInput(child, cells, record);
-      if (input) row.inputs.push(input);
+      if (!input) continue;
+      row.inputs.push(input);
+      if (child.fieldtype === "Link") bindLinkSearch(field.options, child, input.input);
     }
     function move(step) {
       const index = rows.indexOf(row);
@@ -103,7 +106,10 @@ export function showChildTable(container, fields, rows) {
   for (const row of rows) {
     const line = body.insertRow();
     for (const field of visible) {
-      line.insertCell().textContent = displayValue(field, row[field.fieldname]);
+      const cell = line.insertCell();
+      const value = row[field.fieldname];
+      if (field.fieldtype === "Link" && value) showLink(cell, field, value);
+      else cell.textContent = displayValue(field, value);
     }
   }
   container.append(table);

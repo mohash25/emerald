@@ -337,3 +337,16 @@ on a regular draft form, such as a Purchase Request linked to a Supplier.
 
 Dynamic Link, Link fields in child rows, and reverse-link checks on
 rename and deletion are separate slices.
+
+## M4 Link fields in child rows
+
+Approved slice. A child DocType can define a static `Link` to a regular
+DocType, such as Item on a Purchase Order Line. The row editor uses the
+same Link suggestions as a regular form. Lookup takes the child DocType
+as its field context and applies the target's list access.
+
+Compare authoring, owner-filtered lookup, valid and optional empty
+values, failed create and update, and changing a retained row against
+the pinned Frappe oracle. Verify that a cross-site target and a missing
+target both fail validation without saving any part of the parent or its
+rows. Exercise authoring, selection, save, rollback and reopen in Desk.

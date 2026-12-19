@@ -30,7 +30,6 @@ export function openDocTypeEditor() {
     for (const fieldType of fieldTypes) type.add(new Option(fieldType, fieldType));
     const tableOption = new Option("Table", "Table");
     tableOption.disabled = isChild.checked;
-    type.querySelector('option[value="Link"]').disabled = isChild.checked;
     type.add(tableOption);
     let suggested = "";
     label.addEventListener("input", () => {
@@ -81,8 +80,7 @@ export function openDocTypeEditor() {
   isChild.addEventListener("change", () => {
     for (const type of rows.querySelectorAll("[name=fieldtype]")) {
       type.querySelector('option[value="Table"]').disabled = isChild.checked;
-      type.querySelector('option[value="Link"]').disabled = isChild.checked;
-      if (isChild.checked && ["Table", "Link"].includes(type.value)) type.value = "Data";
+      if (isChild.checked && type.value === "Table") type.value = "Data";
       type.dispatchEvent(new Event("change"));
     }
   });

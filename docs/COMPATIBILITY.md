@@ -545,3 +545,25 @@ supplier, and reopening and following the saved Link.
 This slice covers regular draft forms. Dynamic Link, child-row Link
 fields, custom search queries, additional metadata search fields, and
 reverse-link handling for rename and deletion have separate scope.
+
+### Link fields in child rows
+
+Pinned Frappe `8b19f8c8e334b48e14ecee7231a1a98774c2ebd5` accepted a
+static Link on a custom child DocType. Its search method accepted the
+child as `reference_doctype` and returned only the owner's matching
+Item. The parent could save a valid Link and an optional empty Link, and
+could clear and relink retained rows. A missing Item in the second row
+returned HTTP 417 `LinkValidationError` on create and update. The
+rejected update preserved the earlier row's quantity and the parent
+title.
+
+Emerald's PostgreSQL test matched the search result, error status and
+type, and persisted state. The comparison normalizes generated names
+and error-message text. The test also checked that a valid Item on
+another site cannot satisfy the Link and that a rejected create leaves
+neither a parent nor any rows. Chrome verified creating the child
+field, choosing a record by title, reopening and following the saved
+Link, and rejecting a bad second row without changing the first.
+
+To replay, set `EMERALD_CHILD_LINK_ORACLE`, `EMERALD_CHILD_LINK_DSN`
+and `EMERALD_CHILD_LINK_SITE_B_DSN` with separate disposable databases.

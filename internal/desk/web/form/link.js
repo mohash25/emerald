@@ -1,4 +1,12 @@
 import { searchLink } from "../api.js";
+import { recordURL } from "../workspace/navigation.js";
+
+export function showLink(container, field, value) {
+  const link = document.createElement("a");
+  link.href = recordURL(field.options, value);
+  link.textContent = value;
+  container.append(link);
+}
 
 export function bindLinkSearch(doctype, field, input) {
   const choices = document.createElement("div");

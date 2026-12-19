@@ -161,3 +161,9 @@ draft forms. Chrome verified authoring, title search, selection, saving,
 reopening and following a Link. See
 [COMPATIBILITY](COMPATIBILITY.md#static-link-fields) for the oracle and
 two-site PostgreSQL checks.
+
+Static Link fields were committed as `41067c3`. Desk now supports these
+fields in child rows. It uses the child DocType for lookup and validates
+the parent and its rows before committing the save. See
+[COMPATIBILITY](COMPATIBILITY.md#link-fields-in-child-rows) for the
+pinned oracle, two-site PostgreSQL comparison and browser check.

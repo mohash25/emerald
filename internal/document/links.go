@@ -13,10 +13,20 @@ import (
 // ErrInvalidLink means a nonempty Link value has no target on the current site.
 var ErrInvalidLink = errors.New("linked document does not exist")
 
-// validateLinks checks the effective saved values in the write transaction.
+// validateLinks checks the effective parent and child values in the write transaction.
 // As in Frappe, existence validation and permission-filtered lookup are separate.
-func validateLinks(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType, doc Document) error {
+func validateLinks(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType, doc Document, children map[string]metadata.StoredDocType) error {
 	for _, field := range meta.Fields {
+		if field.IsTable() && !field.Virtual {
+			child := children[field.Options]
+			rows, _ := doc[field.Name].([]Document)
+			for i, row := range rows {
+				if err := validateLinks(ctx, tx, child, row, nil); err != nil {
+					return fmt.Errorf("table %q row %d: %w", field.Name, i+1, err)
+				}
+			}
+			continue
+		}
 		if field.Type != "Link" || field.Virtual || doc[field.Name] == nil || doc[field.Name] == "" {
 			continue
 		}
@@ -50,7 +60,7 @@ type LinkMatch struct {
 	Description string `json:"description"`
 }
 
-// SearchLinks returns a bounded page for a regular DocType Link field.
+// SearchLinks returns a bounded page for a Link on a parent or child DocType.
 func (reader *Reader) SearchLinks(ctx context.Context, site, actor, source, field, target, text string, limit, start int, policy ListPolicy) ([]LinkMatch, error) {
 	if reader == nil || policy == nil {
 		return nil, ErrPermissionDenied
@@ -68,14 +78,14 @@ func (reader *Reader) SearchLinks(ctx context.Context, site, actor, source, fiel
 	}
 	defer tx.Rollback()
 
-	parent, err := metadata.LoadDocType(ctx, tx, source)
+	sourceMeta, err := metadata.LoadDocType(ctx, tx, source)
 	if err != nil {
 		return nil, err
 	}
 	var allowedField bool
-	for _, candidate := range parent.Fields {
+	for _, candidate := range sourceMeta.Fields {
 		if candidate.Name == field && candidate.Type == "Link" && candidate.Options == target &&
-			!candidate.Virtual && !candidate.Masked && !parent.IsChild && !parent.Single && !parent.Virtual {
+			!candidate.Virtual && !candidate.Masked && !sourceMeta.Single && !sourceMeta.Virtual {
 			allowedField = true
 			break
 		}

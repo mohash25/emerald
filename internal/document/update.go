@@ -84,9 +84,6 @@ func (reader *Reader) Update(ctx context.Context, site, actor, doctype, name str
 	if err != nil {
 		return UpdateResult{}, err
 	}
-	if err := validateLinks(ctx, tx, meta, updated); err != nil {
-		return UpdateResult{}, err
-	}
 	var children map[string]metadata.StoredDocType
 	if slices.ContainsFunc(meta.Fields, metadata.StoredField.IsTable) {
 		if err := saveChildren(ctx, tx, meta, name, actor, properties.Required, access.PermLevels, input, false); err != nil {
@@ -96,6 +93,10 @@ func (reader *Reader) Update(ctx context.Context, site, actor, doctype, name str
 		if err != nil {
 			return UpdateResult{}, err
 		}
+	}
+	// Validate the complete saved graph, including tables omitted from the request.
+	if err := validateLinks(ctx, tx, meta, updated, children); err != nil {
+		return UpdateResult{}, err
 	}
 	visible, err := reader.applyReadPermissions(ctx, tx, actor, updated, meta, children)
 	if errors.Is(err, ErrPermissionDenied) {
