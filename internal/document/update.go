@@ -30,63 +30,70 @@ type UpdateAccess struct {
 // UpdatePolicy checks write access against the locked, current record.
 type UpdatePolicy func(ctx context.Context, tx *sql.Tx, site, actor string, doc Document) (UpdateAccess, error)
 
+// UpdateResult carries the permitted response and the committed timestamp.
+type UpdateResult struct {
+	Document Document
+	Modified time.Time
+}
+
 // Update saves supplied scalar fields on an existing draft. The current row
 // stays locked from the write decision through the save.
-func (reader *Reader) Update(ctx context.Context, site, actor, doctype, name string, policy UpdatePolicy, input map[string]json.RawMessage) (Document, error) {
+func (reader *Reader) Update(ctx context.Context, site, actor, doctype, name string, policy UpdatePolicy, input map[string]json.RawMessage) (UpdateResult, error) {
 	if reader == nil || policy == nil {
-		return nil, ErrReaderUnavailable
+		return UpdateResult{}, ErrReaderUnavailable
 	}
 	if site != reader.site {
-		return nil, ErrSiteMismatch
+		return UpdateResult{}, ErrSiteMismatch
 	}
 	if ctx == nil || strings.TrimSpace(actor) == "" || actor == "Guest" ||
 		strings.TrimSpace(doctype) == "" || strings.TrimSpace(name) == "" || input == nil {
-		return nil, ErrInvalidRequest
+		return UpdateResult{}, ErrInvalidRequest
 	}
 	tx, err := reader.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
-		return nil, err
+		return UpdateResult{}, err
 	}
 	defer tx.Rollback()
 
 	meta, current, err := loadLockedRecord(ctx, tx, doctype, name)
 	if err != nil {
-		return nil, err
+		return UpdateResult{}, err
 	}
 	access, err := policy(ctx, tx, site, actor, current)
 	if err != nil {
-		return nil, err
+		return UpdateResult{}, err
 	}
 	if !access.Allowed {
-		return nil, ErrWritePermissionDenied
+		return UpdateResult{}, ErrWritePermissionDenied
 	}
 	if fmt.Sprint(current["docstatus"]) != "0" {
-		return nil, ErrUnsupportedDocType
+		return UpdateResult{}, ErrUnsupportedDocType
 	}
 	if err := checkModified(current["modified"], input["modified"]); err != nil {
-		return nil, err
+		return UpdateResult{}, err
 	}
 	properties, err := metadata.LoadInsertProperties(ctx, tx, doctype)
 	if err != nil {
-		return nil, err
+		return UpdateResult{}, err
 	}
 	if properties.Autoname != "" && properties.Autoname != "hash" {
-		return nil, ErrUnsupportedDocType
+		return UpdateResult{}, ErrUnsupportedDocType
 	}
 	updated, err := saveDocumentFields(ctx, tx, meta, properties, current, access, actor, name, input)
 	if err != nil {
-		return nil, err
+		return UpdateResult{}, err
 	}
 	visible, err := reader.applyReadPermissions(ctx, tx, actor, updated, meta, nil)
 	if errors.Is(err, ErrPermissionDenied) {
 		visible = Document{"doctype": doctype, "name": name}
 	} else if err != nil {
-		return nil, err
+		return UpdateResult{}, err
 	}
 	if err := tx.Commit(); err != nil {
-		return nil, err
+		return UpdateResult{}, err
 	}
-	return visible, nil
+	modified, _ := updated["modified"].(time.Time)
+	return UpdateResult{Document: visible, Modified: modified}, nil
 }
 
 func checkModified(current any, raw json.RawMessage) error {

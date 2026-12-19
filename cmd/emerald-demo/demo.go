@@ -33,10 +33,15 @@ func newDemo(ctx context.Context, db *sql.DB, site, token string, definitions ..
 	if err != nil {
 		return nil, err
 	}
+	realtime, err := configuredRealtime()
+	if err != nil {
+		return nil, err
+	}
 	browser := &demoBrowserSessions{site: site, token: token, store: store}
 	router, err := web.NewServer(map[string]web.Site{
 		site: {
 			Database: db,
+			Realtime: realtime,
 			ReadPolicy: func(_ context.Context, _ *sql.Tx, _, actor string, doc document.Document) (document.ReadAccess, error) {
 				return document.ReadAccess{Allowed: doc["owner"] == actor}, nil
 			},

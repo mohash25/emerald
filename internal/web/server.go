@@ -11,6 +11,7 @@ import (
 	"emerald/internal/api"
 	"emerald/internal/document"
 	"emerald/internal/metadata"
+	"emerald/internal/realtime"
 	"emerald/internal/schema"
 
 	"github.com/gin-gonic/gin"
@@ -23,6 +24,7 @@ type Site struct {
 	ReadPolicy   document.ReadPolicy
 	ListPolicy   document.ListPolicy
 	UpdatePolicy document.UpdatePolicy
+	Realtime     *realtime.Bridge
 	DeletePolicy document.DeletePolicy
 	CreatePolicy document.CreatePolicy
 	FormPolicy   metadata.FormPolicy
@@ -41,7 +43,7 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 	}
 
 	resources := make(map[string]api.DocumentRequest, len(sites))
-	createEnabled, formsEnabled, authoringEnabled, listEnabled, updateEnabled, deleteEnabled := false, false, false, false, false, false
+	createEnabled, formsEnabled, authoringEnabled, listEnabled, updateEnabled, deleteEnabled, realtimeEnabled := false, false, false, false, false, false, false
 	databases := make(map[*sql.DB]string, len(sites))
 	for host, config := range sites {
 		site := requestHostname(host)
@@ -59,7 +61,7 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 			return nil, fmt.Errorf("sites %q and %q share a database handle", other, site)
 		}
 		databases[config.Database] = site
-		scope := api.DocumentRequest{Site: site, Reader: reader, ListPolicy: config.ListPolicy, UpdatePolicy: config.UpdatePolicy, DeletePolicy: config.DeletePolicy}
+		scope := api.DocumentRequest{Site: site, Reader: reader, ListPolicy: config.ListPolicy, UpdatePolicy: config.UpdatePolicy, Realtime: config.Realtime, DeletePolicy: config.DeletePolicy}
 		if config.CreatePolicy != nil {
 			scope.Creator, err = document.NewCreator(reader, config.CreatePolicy)
 			if err != nil {
@@ -84,6 +86,7 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 		listEnabled = listEnabled || scope.ListPolicy != nil
 		updateEnabled = updateEnabled || scope.UpdatePolicy != nil
 		deleteEnabled = deleteEnabled || scope.DeletePolicy != nil
+		realtimeEnabled = realtimeEnabled || scope.Realtime != nil
 		resources[site] = scope
 	}
 
@@ -125,6 +128,19 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 	}
 	if authoringEnabled {
 		router.POST("/api/resource/DocType", gin.WrapH(api.NewDocTypeCreateHandler(resolve)))
+	}
+	if realtimeEnabled {
+		handler := gin.WrapH(api.NewRealtimeHandler(resolve))
+		router.GET(api.RealtimeSitePath, handler)
+		router.GET(api.RealtimeAuthorizePath, handler)
+		router.Match([]string{http.MethodGet, http.MethodPost}, "/socket.io/*path", func(c *gin.Context) {
+			scope := resources[requestHostname(c.Request.Host)]
+			if scope.Realtime == nil {
+				http.NotFound(c.Writer, c.Request)
+				return
+			}
+			scope.Realtime.ServeHTTP(c.Writer, c.Request)
+		})
 	}
 	if formsEnabled {
 		router.GET(api.FormMetadataPath, gin.WrapH(api.NewFormMetadataHandler(resolve)))

@@ -193,3 +193,29 @@ The existing DocType import path and interactive authoring share schema sync.
 Verify denial, duplicate definitions and rollback after a failed catalog write.
 Editing existing definitions, child tables, and configuring role permissions
 have separate scope.
+
+## First realtime slice
+
+The first integration connects Emerald's framework HTTP server to one
+Node.js sidecar on the same host. The approved transport uses the official
+Socket.IO server and client at 4.8.4. Desk reaches the sidecar through
+Emerald's site router. The sidecar manages connections and rooms. The Go
+backend authenticates the session, checks document access and publishes
+updates after commit.
+
+- Authenticate the socket through the site's existing session boundary.
+  Resolve the site from the trusted host and bind the socket namespace
+  to that site. Check record read access before joining a document room.
+- Send `doc_update` with the DocType, record name and modification timestamp
+  after a successful update commits. Keep events scoped to the site and
+  document, and check that access is still valid when delivering an event.
+- In Desk, refresh a clean form when a newer version arrives. Keep unsaved
+  input in a dirty form and show a conflict message. Keep the existing stale
+  save check on the HTTP update path.
+- Verify two tabs on the same record, identical record names on two sites,
+  an unauthorized subscriber, revoked access, and a failed or rolled-back
+  save. Check subscription, unsubscribe and reconnect with the chosen client.
+
+Cross-process Redis fanout, list notifications, presence and background job
+events are separate slices. The isolated Frappe publication results are in
+[COMPATIBILITY](COMPATIBILITY.md#realtime-document-updates).

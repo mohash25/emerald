@@ -122,3 +122,11 @@ checked required-field validation, a stale save and cross-owner read denial.
 The build and server ran with Frappe hidden. Saved oracle cases passed in
 the Go suite for the supported contracts. The list now displays labeled
 columns and a primary **New record** action.
+
+The M5 workflow and list refinements were committed as `fa257ca`. The first
+realtime slice is defined in [PLAN](PLAN.md#first-realtime-slice). The native
+oracle confirmed site-scoped Redis event publication after commit and
+suppression on rollback. Emerald now integrates the approved Node.js
+Socket.IO sidecar through its shared site router. The loopback demo
+exercises the same framework routes. The browser check covered clean
+refresh and preservation of a dirty form after a conflicting update.

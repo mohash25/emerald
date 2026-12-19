@@ -7,6 +7,7 @@ import (
 
 	"emerald/internal/document"
 	"emerald/internal/metadata"
+	"emerald/internal/realtime"
 	"emerald/internal/schema"
 )
 
@@ -29,6 +30,7 @@ type DocumentRequest struct {
 	Reader       *document.Reader
 	ListPolicy   document.ListPolicy
 	UpdatePolicy document.UpdatePolicy
+	Realtime     *realtime.Bridge
 	DeletePolicy document.DeletePolicy
 	Creator      *document.Creator
 	Forms        *metadata.FormReader

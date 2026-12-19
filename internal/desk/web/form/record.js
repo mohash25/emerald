@@ -1,6 +1,7 @@
 import { createRecord, deleteRecord, loadFields, loadRecord, updateRecord } from "../api.js";
 import { recordURL } from "../workspace/navigation.js";
 import { element, runAction } from "../workspace/shell.js";
+import { watchRecord } from "./realtime.js";
 import { displayValue, fieldLabel, recordBody, renderControl } from "./controls.js";
 
 export async function openForm(doctype, name, editing = false) {
@@ -25,6 +26,7 @@ export async function openForm(doctype, name, editing = false) {
     edit.href = recordURL(doctype, name, "edit-record");
     edit.hidden = false;
     showRecord(fields, record);
+    watchRecord(record);
     if (record.docstatus?.rawJSON === "0") bindDelete(doctype, record.name);
     return;
   }
@@ -49,7 +51,12 @@ function showEditor(doctype, fields, record) {
   }
   const form = element("document-form");
   const button = form.querySelector("button[type=submit]");
-  if (record) button.textContent = "Save changes";
+  if (record) {
+    button.textContent = "Save changes";
+    const hasChanges = () => inputs.some(({ input, initial }) =>
+      (input.type === "checkbox" ? input.checked : input.value) !== initial);
+    watchRecord(record, hasChanges, () => button.disabled);
+  }
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     return runAction(button, async () => {

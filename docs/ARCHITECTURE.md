@@ -57,7 +57,7 @@ sites for correctness; define load/resource targets before capacity acceptance.
 | Redis client | Propose go-redis v9.24.1 | Client approval and actual command/namespace behavior tests required |
 | Redis service | M1-A image metadata pin: Redis 8.12.2, linux/amd64 | Separate cache/queue policies and compatibility remain unverified |
 | Goja | Language/runtime selected; resolve immutable revision before first SDK integration | Do not treat a branch or the latest documentation as a dependency pin |
-| Socket.IO | Evaluate zishang520's current v3 server modules | Project advertises v4 support; test with the pinned 4.8.4 client before selecting |
+| Realtime | Node.js sidecar with Socket.IO server and client 4.8.4 | Go owns session and permission decisions and sends committed update events. The sidecar manages client connections and rooms. |
 | Jobs | Compare a framework-owned Redis engine with an Asynq adapter | Preserve queue/job behavior; no arbitrary queue library is already compatible |
 | Logging/quality | Propose slog, gofmt, vet and targeted tests | Baseline checks are mandatory after Go exists; additional tooling needs review |
 | CLI/config | Preserve site JSON config and site/app command contracts | Executable/library and environment mapping remain open |

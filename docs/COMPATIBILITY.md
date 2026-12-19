@@ -402,3 +402,41 @@ delete oracle cases.
 The list uses metadata for its title column and displays the record ID
 alongside it when a title field is available. Frappe's list filters and
 toolbar actions are outside this browser comparison.
+
+## Realtime document updates
+
+An isolated Frappe v16.61.0 probe invoked the document's update notifier on
+two sites with the same fixture record name. The Redis `events` channel
+received no notification before commit and none after rollback. Commit
+published `doc_update` to `doc:Reference Probe/shared`, with the matching
+site namespace and the `doctype`, `name`, and `modified` payload keys.
+It also published a separate `list_update` event.
+
+This verifies native publication timing and message shape. Socket.IO
+interoperability and browser delivery are acceptance checks in the first
+realtime slice.
+
+### Node.js Socket.IO transport evaluation
+
+A disposable Node.js v24.20.0 server and client, both pinned to Socket.IO
+4.8.4, passed connections over WebSocket and HTTP polling. The test delivered
+`doc_update` to subscribers in the same site namespace, kept an identically
+named room in another namespace separate, and covered denied subscriptions,
+unsubscribe, revocation and reconnect. Session and read decisions came from
+fixture callbacks. Emerald's Go session integration, publish path and Desk
+behavior remain integration checks.
+
+### Emerald realtime integration
+
+The Node.js sidecar and framework Go routes passed an integration run with
+real PostgreSQL sessions on two localhost sites. WebSocket and polling
+clients subscribed to identically named records in separate site
+namespaces. Updates went only to the matching site. An unauthorized
+record subscription, a cross-site namespace choice, and an unauthenticated
+handshake were denied. A rejected save produced no event. Unsubscribe and
+reconnect passed. Revoking record access or the session stopped delivery.
+
+In Chrome, saving in one Desk tab refreshed a clean tab on the same record.
+When the second tab contained unsaved input, it preserved that input and
+showed a conflict message. Cross-process fanout and delivery recovery after
+a sidecar restart remain separate work.
