@@ -21,6 +21,7 @@ import (
 type Site struct {
 	Database     *sql.DB
 	ReadPolicy   document.ReadPolicy
+	ListPolicy   document.ListPolicy
 	CreatePolicy document.CreatePolicy
 	FormPolicy   metadata.FormPolicy
 	AuthorPolicy schema.AuthorPolicy
@@ -38,7 +39,7 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 	}
 
 	resources := make(map[string]api.DocumentRequest, len(sites))
-	createEnabled, formsEnabled, authoringEnabled := false, false, false
+	createEnabled, formsEnabled, authoringEnabled, listEnabled := false, false, false, false
 	databases := make(map[*sql.DB]string, len(sites))
 	for host, config := range sites {
 		site := requestHostname(host)
@@ -56,7 +57,7 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 			return nil, fmt.Errorf("sites %q and %q share a database handle", other, site)
 		}
 		databases[config.Database] = site
-		scope := api.DocumentRequest{Site: site, Reader: reader}
+		scope := api.DocumentRequest{Site: site, Reader: reader, ListPolicy: config.ListPolicy}
 		if config.CreatePolicy != nil {
 			scope.Creator, err = document.NewCreator(reader, config.CreatePolicy)
 			if err != nil {
@@ -78,6 +79,7 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 			}
 			authoringEnabled = true
 		}
+		listEnabled = listEnabled || scope.ListPolicy != nil
 		resources[site] = scope
 	}
 
@@ -105,6 +107,9 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 	router.UseEscapedPath = true
 	router.RedirectTrailingSlash = false
 	router.Match([]string{http.MethodGet, http.MethodHead}, "/api/resource/:doctype/*name", gin.WrapH(api.NewResourceReadHandler(resolve)))
+	if listEnabled {
+		router.GET("/api/resource/:doctype", gin.WrapH(api.NewResourceListHandler(resolve)))
+	}
 	if createEnabled {
 		router.POST("/api/resource/:doctype", gin.WrapH(api.NewResourceCreateHandler(resolve)))
 	}

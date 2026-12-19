@@ -301,8 +301,7 @@ lossless currency and JSON display, and denial for a different record owner.
 HTTP requests from the page stayed on the demo origin. PostgreSQL integration
 tests replayed the existing pinned Frappe session, metadata and resource
 observations. Those replays establish API evidence for the covered cases.
-The browser run exercised Emerald's own UI. Record listing and record editing
-remain open.
+The browser run exercised Emerald's own UI. Record editing remains open.
 
 ## Custom DocType authoring
 
@@ -338,3 +337,18 @@ and final review had not run; see the fingerprint-bound session results for
 current candidate status.
 An earlier verifier quota failure is historical and does not replace the returned
 contract.
+
+## Resource lists
+
+Pinned Frappe v16.61.0 and Emerald returned the same two one-row pages
+for a regular DocType with interleaved owners. The owner-only account saw
+Alpha then Charlie, with the restricted field removed. The unrestricted
+account saw Alpha then Bravo, including the restricted field. The Emerald
+test also checked denial for a user without list access.
+
+The comparison covers scalar projections, an explicit name order, ownership,
+field permission levels and pagination. Desk uses a creation-descending
+default with name as a stable tiebreaker. Custom default sorts, shares,
+linked user permissions, query hooks, and general filters remain open.
+Replay the comparison with `EMERALD_LIST_ORACLE` set to the saved capture
+and `EMERALD_M3_TEST_DSN` set to a disposable PostgreSQL database.

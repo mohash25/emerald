@@ -64,7 +64,7 @@ export function openDocTypeEditor() {
         module: form.elements.module.value.trim(),
         fields,
       });
-      location.assign(recordURL(doctype.name));
+      location.assign(recordURL(doctype.name, "", "new-record"));
     });
   });
 }

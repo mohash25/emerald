@@ -38,6 +38,18 @@
         </div>
         <nav id="doctypes" aria-label="DocTypes"></nav>
       </aside>
+      <section id="list-page" class="card" aria-labelledby="list-title" hidden>
+        <div class="heading">
+          <h1 id="list-title"></h1>
+          <a id="list-create" class="secondary">New record</a>
+        </div>
+        <p id="list-empty" hidden>No records to show.</p>
+        <ul id="list-records"></ul>
+        <div class="heading">
+          <a id="list-previous" class="secondary" hidden>Previous</a>
+          <a id="list-next" class="secondary" hidden>Next</a>
+        </div>
+      </section>
       <section id="record-page" class="card" aria-labelledby="doctype-title" hidden>
         <div class="heading">
           <h1 id="doctype-title"></h1>

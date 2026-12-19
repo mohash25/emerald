@@ -1,0 +1,144 @@
+package document
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"strings"
+
+	"emerald/internal/database/postgres"
+	"emerald/internal/metadata"
+)
+
+// ListAccess is the policy decision for a DocType query.
+type ListAccess struct {
+	// Allowed permits querying the DocType.
+	Allowed bool
+
+	// OwnerOnly restricts the query to the actor's records before pagination.
+	OwnerOnly bool
+
+	// PermLevels adds readable field levels to the default level 0.
+	PermLevels []int
+}
+
+// ListPolicy evaluates query access independently of named-record reads.
+type ListPolicy func(ctx context.Context, tx *sql.Tx, site, actor, doctype string) (ListAccess, error)
+
+// ListOptions describes a page of stored scalar fields.
+type ListOptions struct {
+	Fields []string
+	Order  string
+	Start  int
+	Limit  int
+}
+
+// List returns the requested page from the site's regular DocType table.
+func (reader *Reader) List(ctx context.Context, site, actor, doctype string, policy ListPolicy, options ListOptions) ([]Document, error) {
+	if reader == nil || policy == nil {
+		return nil, ErrReaderUnavailable
+	}
+	if site != reader.site {
+		return nil, ErrSiteMismatch
+	}
+	if ctx == nil || strings.TrimSpace(actor) == "" || actor == "Guest" || options.Start < 0 || options.Limit <= 0 || options.Limit > 100 {
+		return nil, ErrInvalidRequest
+	}
+	order, ok := map[string]string{
+		"":          `"creation" DESC, "name" ASC`,
+		"name asc":  `"name" ASC`,
+		"name desc": `"name" DESC`,
+	}[options.Order]
+	if !ok {
+		return nil, ErrInvalidRequest
+	}
+	tx, err := reader.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true, Isolation: sql.LevelRepeatableRead})
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	meta, err := metadata.LoadDocType(ctx, tx, doctype)
+	if errors.Is(err, metadata.ErrUnknownDocType) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if meta.Virtual || meta.Single || meta.IsChild {
+		return nil, ErrUnsupportedDocType
+	}
+	access, err := policy(ctx, tx, site, actor, doctype)
+	if err != nil {
+		return nil, err
+	}
+	if !access.Allowed {
+		return nil, ErrPermissionDenied
+	}
+	columns, err := listColumns(meta, access, options.Fields)
+	if err != nil {
+		return nil, err
+	}
+	result, err := queryListPage(ctx, tx, meta, columns, order, actor, access.OwnerOnly, options)
+	if err != nil {
+		return nil, err
+	}
+	return result, tx.Commit()
+}
+
+func queryListPage(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType, columns []string, order, actor string, ownerOnly bool, options ListOptions) ([]Document, error) {
+	if len(columns) == 0 {
+		return []Document{}, nil
+	}
+
+	// The projection, table and order come from metadata and the order allowlist.
+	query := "SELECT " + strings.Join(columns, ", ") + " FROM " + meta.Table
+	args := []any{options.Limit, options.Start}
+	if ownerOnly {
+		query += ` WHERE "owner" = $1 ORDER BY ` + order + " LIMIT $2 OFFSET $3"
+		args = []any{actor, options.Limit, options.Start}
+	} else {
+		query += " ORDER BY " + order + " LIMIT $1 OFFSET $2"
+	}
+
+	rows, err := postgres.QueryRows(ctx, tx, meta.Name, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]Document, 0, len(rows))
+	for _, row := range rows {
+		result = append(result, Document(row))
+	}
+	return result, nil
+}
+
+func listColumns(meta metadata.StoredDocType, access ListAccess, fields []string) ([]string, error) {
+	levels := map[int]bool{0: true}
+	for _, level := range access.PermLevels {
+		levels[level] = true
+	}
+	allowed := map[string]bool{"name": true, "owner": true, "creation": true, "modified": true, "modified_by": true, "docstatus": true, "idx": true}
+	for _, field := range meta.Fields {
+		if !field.IsTable() && !field.IsLayout() {
+			allowed[field.Name] = levels[field.PermLevel] && !field.Virtual && !field.Masked
+		}
+	}
+	if len(fields) == 0 {
+		fields = []string{"name"}
+	}
+	var columns []string
+	for _, name := range fields {
+		include, known := allowed[name]
+		if !known {
+			return nil, ErrInvalidRequest
+		}
+		if include {
+			column, err := postgres.QuoteIdentifier(name)
+			if err != nil {
+				return nil, err
+			}
+			columns = append(columns, column)
+		}
+	}
+	return columns, nil
+}

@@ -1,19 +1,32 @@
-# Internal Go packages
+# Emerald internals
+
+## Document operations
+
+| If you want to… | Start here |
+| --- | --- |
+| Open an existing record | [Reader.Read](document/reader.go). Loads the document and applies record and field permissions. |
+| List records in Desk | [Reader.List](document/list.go). Checks list access, selects visible fields and fetches one page. |
+| Save a new record | [Creator.Create](document/create.go). Checks create access, validates fields and inserts the record. |
+| Load a complete document in trusted server code | [Reader.GetDoc](document/reader.go). Loads the document and its child tables. |
+| See how read access becomes visible fields | [read_permissions.go](document/read_permissions.go). Applies the policy decision to the loaded document. |
+| Build a form for a DocType | [FormReader.Read](metadata/form_reader.go). Reads the field definitions that Desk renders. |
+| Save a new DocType from Desk | [DocTypeAuthor.Create](schema/author.go). Publishes the definition and creates its table in one transaction. |
+
+The HTTP handlers in [api](api) call these entry points. For any request
+the [web server](web/server.go) selects the site from the hostname and
+authenticates the actor before handing the request to the API.
+
+## Supporting packages
 
 | Domain | Behavior | Start here |
 | --- | --- | --- |
-| Document | Site-bound `GetDoc` and `Read` entry points | [document/reader.go](document/reader.go) |
-| Document | Create a document from site metadata | [document/create.go](document/create.go) |
-| Document | Load the parent row and hydrate child tables | [document/load_from_db.go](document/load_from_db.go) |
-| Document | Check record access and filter parent and child fields | [document/read_permissions.go](document/read_permissions.go) |
 | Metadata | Read and write raw DocType JSON | [metadata/doctype_json.go](metadata/doctype_json.go) |
 | Metadata | Read site DocType and DocField rows | [metadata/doctype_from_db.go](metadata/doctype_from_db.go) |
-| Metadata | Build a Desk form bundle | [metadata/form_reader.go](metadata/form_reader.go) |
 | API | Serve the Desk metadata method | [api/form_metadata.go](api/form_metadata.go) |
 | API | Read one named resource over HTTP | [api/resource_read.go](api/resource_read.go) |
+| API | List resources over HTTP | [api/resource_list.go](api/resource_list.go) |
 | API | Create a resource over HTTP | [api/resource_create.go](api/resource_create.go) |
 | Schema | Import DocType JSON and synchronize its PostgreSQL table | [schema/sync.go](schema/sync.go) |
-| Schema | Author a custom DocType on a site | [schema/author.go](schema/author.go) |
 | Session | Persist, rotate and expire browser sessions in site PostgreSQL | [session/store.go](session/store.go) |
 | Web | Compose Gin, configured sites and authentication | [web/server.go](web/server.go) |
 | Database | Decode PostgreSQL rows and quote identifiers | [database/postgres](database/postgres) |
@@ -32,5 +45,6 @@ Desk serves Emerald's browser modules from [desk/web](desk/web).
 | Talk to the Go APIs and attach the session token | [api.js](desk/web/api.js) |
 | Manage navigation, account and page feedback | [workspace](desk/web/workspace) |
 | Render a DocType form and create or open records | [form](desk/web/form) |
+| List and open records from a DocType | [list/records.js](desk/web/list/records.js) |
 | Define a new DocType and open its generated form | [doctype/editor.js](desk/web/doctype/editor.js) |
 | Serve the embedded shell and modules | [assets.go](desk/assets.go) |

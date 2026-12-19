@@ -5,6 +5,9 @@ document architecture. Emerald implements the backend and Desk independently.
 Frappe is used only as a source and test reference. The approved scope and
 stack are in [SPEC.md](SPEC.md).
 
+Find the entry points for reading, listing and creating documents in
+[Emerald internals](internal/README.md#document-operations).
+
 Current phase is M3. The Go prototype includes named document reads, Gin site
 routing, and regular DocType schema sync. Runtime scripting uses JavaScript
 through Goja, with SDK and execution design tracked in [SCRIPTING](docs/SCRIPTING.md).

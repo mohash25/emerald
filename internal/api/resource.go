@@ -24,12 +24,13 @@ var (
 // DocumentRequest carries the trusted site, authenticated actor, and document operations
 // selected by the web layer for this request.
 type DocumentRequest struct {
-	Site     string
-	Actor    string
-	Reader   *document.Reader
-	Creator  *document.Creator
-	Forms    *metadata.FormReader
-	DocTypes *schema.DocTypeAuthor
+	Site       string
+	Actor      string
+	Reader     *document.Reader
+	ListPolicy document.ListPolicy
+	Creator    *document.Creator
+	Forms      *metadata.FormReader
+	DocTypes   *schema.DocTypeAuthor
 }
 
 // ResolveDocumentRequest resolves the route's site and authenticates its actor.

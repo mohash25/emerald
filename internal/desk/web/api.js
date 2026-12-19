@@ -89,3 +89,13 @@ export async function createRecord(doctype, body) {
 export function createDocType(draft) {
   return createRecord("DocType", JSON.stringify(draft));
 }
+
+export async function listRecords(doctype, fields, start, limit) {
+  const query = new URLSearchParams({
+    fields: JSON.stringify(fields),
+    limit_start: start,
+    limit_page_length: limit,
+  });
+  const { data } = await request(resource(doctype) + "?" + query);
+  return data;
+}

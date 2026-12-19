@@ -8,7 +8,7 @@ export async function openForm(doctype, name) {
   element("doctype-title").textContent = doctype;
   element("lookup-doctype").value = doctype;
   element("lookup-name").value = name || "";
-  element("new-record").href = recordURL(doctype);
+  element("new-record").href = recordURL(doctype, "", "new-record");
   element("new-record").hidden = !name;
 
   const fields = await loadFields(doctype);

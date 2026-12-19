@@ -97,3 +97,11 @@ with workspace, record form and DocType editor modules. Native comparison,
 PostgreSQL rollback checks and Chrome passed for the covered authoring cases.
 See [README](../README.md#run-the-local-doctype-demo) for startup and
 [COMPATIBILITY](COMPATIBILITY.md#custom-doctype-authoring) for comparison scope.
+
+Desk opens a paginated record list from the DocType sidebar. **New record**
+opens the create form, and each list entry opens the existing record view.
+The separate list policy applies ownership and field access before pagination.
+See [COMPATIBILITY](COMPATIBILITY.md#resource-lists) for the oracle comparison.
+The [document operations guide](../internal/README.md#document-operations)
+links each user action to its Go entry point. The list reader delegates SQL
+assembly to its page query helper.

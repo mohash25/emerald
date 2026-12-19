@@ -1,8 +1,9 @@
 import { element } from "./shell.js";
 
-export function recordURL(doctype, name) {
+export function recordURL(doctype, name, view) {
   const query = new URLSearchParams({ doctype });
   if (name) query.set("name", name);
+  if (view) query.set("view", view);
   return "/desk?" + query;
 }
 

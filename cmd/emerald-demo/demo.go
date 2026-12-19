@@ -40,6 +40,9 @@ func newDemo(ctx context.Context, db *sql.DB, site, token string, definitions ..
 			ReadPolicy: func(_ context.Context, _ *sql.Tx, _, actor string, doc document.Document) (document.ReadAccess, error) {
 				return document.ReadAccess{Allowed: doc["owner"] == actor}, nil
 			},
+			ListPolicy: func(_ context.Context, _ *sql.Tx, _, actor, _ string) (document.ListAccess, error) {
+				return document.ListAccess{Allowed: actor == demoActor, OwnerOnly: true}, nil
+			},
 			CreatePolicy: func(_ context.Context, _ *sql.Tx, _, actor, _ string) (document.CreateAccess, error) {
 				return document.CreateAccess{Allowed: actor == demoActor}, nil
 			},

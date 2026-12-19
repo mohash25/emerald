@@ -99,3 +99,15 @@ dd { margin: 0.15rem 0 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 34rem) {
   .definition-details, .field-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+#list-records {
+  list-style: none;
+  padding: 0;
+}
+
+#list-records a {
+  display: block;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--accent);
+}
