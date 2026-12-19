@@ -47,7 +47,7 @@ func buildInsertFields(meta metadata.StoredDocType, properties metadata.InsertPr
 			raw, _ = json.Marshal(option)
 		}
 
-		value, err := insertFieldValue(field, raw)
+		value, err := parseFieldValue(field, raw)
 		if err != nil {
 			return nil, nil, fmt.Errorf("field %q: %w", field.Name, err)
 		}
@@ -78,7 +78,7 @@ func selectDefault(field metadata.StoredField) (string, bool) {
 	return first, true
 }
 
-func insertFieldValue(field metadata.StoredField, raw json.RawMessage) (any, error) {
+func parseFieldValue(field metadata.StoredField, raw json.RawMessage) (any, error) {
 	switch field.Type {
 	case "Data", "Select", "Text", "Small Text", "Long Text", "Date":
 		var text string

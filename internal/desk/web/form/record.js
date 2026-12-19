@@ -1,9 +1,9 @@
-import { createRecord, loadFields, loadRecord } from "../api.js";
+import { createRecord, loadFields, loadRecord, updateRecord } from "../api.js";
 import { recordURL } from "../workspace/navigation.js";
 import { element, runAction } from "../workspace/shell.js";
 import { displayValue, fieldLabel, recordBody, renderControl } from "./controls.js";
 
-export async function openForm(doctype, name) {
+export async function openForm(doctype, name, editing = false) {
   element("record-page").hidden = false;
   element("doctype-title").textContent = doctype;
   element("lookup-doctype").value = doctype;
@@ -14,26 +14,49 @@ export async function openForm(doctype, name) {
   const fields = await loadFields(doctype);
   if (name) {
     const record = await loadRecord(doctype, name);
+    if (editing) {
+      const cancel = element("cancel-edit");
+      cancel.href = recordURL(doctype, name);
+      cancel.hidden = false;
+      showEditor(doctype, fields, record);
+      return;
+    }
+    const edit = element("edit-record");
+    edit.href = recordURL(doctype, name, "edit-record");
+    edit.hidden = false;
     showRecord(fields, record);
     return;
   }
-  showCreate(doctype, fields);
+  showEditor(doctype, fields);
 }
 
-function showCreate(doctype, fields) {
+function showEditor(doctype, fields, record) {
   const inputs = [];
   const container = element("fields");
   for (const field of fields) {
     // The demo actor writes level-zero fields. The server checks permissions
     // independently on all document writes.
-    if (field.hidden || field.read_only || field.permlevel !== 0) continue;
+    if (field.hidden || field.read_only || field.mask || field.permlevel !== 0) continue;
     const input = renderControl(field, container);
-    if (input) inputs.push({ field, input });
+    if (!input) continue;
+    if (record && record[field.fieldname] != null) {
+      const value = displayValue(field, record[field.fieldname]);
+      if (input.type === "checkbox") input.checked = value === "Yes";
+      else input.value = record[field.fieldname] === "" ? "" : value;
+    }
+    inputs.push({ field, input, initial: input.type === "checkbox" ? input.checked : input.value });
   }
   const form = element("document-form");
+  const button = form.querySelector("button[type=submit]");
+  if (record) button.textContent = "Save changes";
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    return runAction(form.querySelector("button[type=submit]"), async () => {
+    return runAction(button, async () => {
+      if (record) {
+        await updateRecord(doctype, record.name, recordBody(inputs, record));
+        location.assign(recordURL(doctype, record.name));
+        return;
+      }
       const saved = await createRecord(doctype, recordBody(inputs));
       location.assign(recordURL(doctype, saved.name));
     });

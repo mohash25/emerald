@@ -105,3 +105,8 @@ See [COMPATIBILITY](COMPATIBILITY.md#resource-lists) for the oracle comparison.
 The [document operations guide](../internal/README.md#document-operations)
 links each user action to its Go entry point. The list reader delegates SQL
 assembly to its page query helper.
+
+Desk now opens an edit form for regular draft records. The save uses the
+record's modification timestamp to reject stale edits, then reopens the same
+record. See [COMPATIBILITY](COMPATIBILITY.md#resource-updates) for the pinned
+Frappe comparison.

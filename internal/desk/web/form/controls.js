@@ -55,14 +55,19 @@ export function renderControl(field, container) {
   return input;
 }
 
-export function recordBody(inputs) {
+export function recordBody(inputs, record) {
   const parts = [];
-  for (const { field, input } of inputs) {
-    if (input.value === "" && !input.required && field.fieldtype !== "Select") continue;
+  if (record?.modified) parts.push('"modified":' + JSON.stringify(record.modified));
+  for (const { field, input, initial } of inputs) {
+    const valueNow = input.type === "checkbox" ? input.checked : input.value;
+    if (record && valueNow === initial) continue;
+    if (!record && input.value === "" && !input.required && field.fieldtype !== "Select") continue;
     // Leave decimal and integer values as text for Go's exact parser.
     // JSON controls keep the original literal after a syntax check.
-    let value = JSON.stringify(input.type === "checkbox" ? input.checked : input.value);
-    if (field.fieldtype === "JSON") {
+    let value = JSON.stringify(valueNow);
+    if (record && input.value === "" && ["JSON", "Currency", "Int"].includes(field.fieldtype)) {
+      value = "null";
+    } else if (field.fieldtype === "JSON") {
       try {
         JSON.parse(input.value);
       } catch {

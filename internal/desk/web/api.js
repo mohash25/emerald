@@ -10,6 +10,7 @@ const errors = new Map(Object.entries({
   NotImplementedError: "This form is unavailable in the demo.",
   PermissionError: "You do not have permission for this action.",
   SessionExpired: "Your session expired. Sign in again.",
+  TimestampMismatchError: "This record changed. Reopen it before saving your changes.",
   UniqueFieldnameError: "Give each field a different name.",
   ValidationError: "Check the values you entered.",
 }));
@@ -98,4 +99,12 @@ export async function listRecords(doctype, fields, start, limit) {
   });
   const { data } = await request(resource(doctype) + "?" + query);
   return data;
+}
+
+export function updateRecord(doctype, name, body) {
+  return request(resource(doctype) + "/" + encodeURIComponent(name), {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", [csrfHeader]: csrfToken },
+    body,
+  });
 }

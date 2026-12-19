@@ -53,7 +53,11 @@
       <section id="record-page" class="card" aria-labelledby="doctype-title" hidden>
         <div class="heading">
           <h1 id="doctype-title"></h1>
-          <a id="new-record" class="secondary" hidden>New record</a>
+          <div class="record-actions">
+            <a id="new-record" class="secondary" hidden>New record</a>
+            <a id="edit-record" class="secondary" hidden>Edit record</a>
+            <a id="cancel-edit" class="secondary" hidden>Cancel</a>
+          </div>
         </div>
         <form id="record-lookup" method="get" action="/desk">
           <input id="lookup-doctype" type="hidden" name="doctype">

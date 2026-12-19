@@ -301,7 +301,7 @@ lossless currency and JSON display, and denial for a different record owner.
 HTTP requests from the page stayed on the demo origin. PostgreSQL integration
 tests replayed the existing pinned Frappe session, metadata and resource
 observations. Those replays establish API evidence for the covered cases.
-The browser run exercised Emerald's own UI. Record editing remains open.
+The browser run exercised Emerald's own UI.
 
 ## Custom DocType authoring
 
@@ -352,3 +352,21 @@ default with name as a stable tiebreaker. Custom default sorts, shares,
 linked user permissions, query hooks, and general filters remain open.
 Replay the comparison with `EMERALD_LIST_ORACLE` set to the saved capture
 and `EMERALD_M3_TEST_DSN` set to a disposable PostgreSQL database.
+
+## Resource updates
+
+The pinned Frappe update path and Emerald agreed on saving an existing
+hash-named draft, preserving a higher-level field outside the actor's
+write grants, denying a write to another owner's record, and rejecting
+a stale update with HTTP 417 and `TimestampMismatchError`. The replay
+compares the returned fields and the stored values. Frappe's generated
+record ID is normalized to the fixture name for comparison.
+
+Desk sends changed fields and the loaded modification timestamp through
+`PUT /api/resource/{doctype}/{name}`. The server locks the row while checking
+and saving the draft. This slice covers scalar field updates. Child table
+updates, other naming rules, lifecycle hooks and submitted documents have
+separate scope.
+
+Replay with `EMERALD_UPDATE_ORACLE` set to the saved capture and
+`EMERALD_M3_TEST_DSN` set to a disposable PostgreSQL database.

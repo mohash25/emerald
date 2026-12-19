@@ -21,7 +21,7 @@ async function start() {
     const doctype = editing ? null : page.get("doctype") || names[0];
     renderNavigation(names, doctype);
     if (editing) openDocTypeEditor();
-    else if (doctype && (page.has("name") || page.get("view") === "new-record")) await openForm(doctype, page.get("name"));
+    else if (doctype && (page.has("name") || page.get("view") === "new-record")) await openForm(doctype, page.get("name"), page.get("view") === "edit-record");
     else if (doctype) await openList(doctype, Number(page.get("start")));
     else showStatus("Create a DocType to get started.");
   } catch (error) {

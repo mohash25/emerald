@@ -24,13 +24,14 @@ var (
 // DocumentRequest carries the trusted site, authenticated actor, and document operations
 // selected by the web layer for this request.
 type DocumentRequest struct {
-	Site       string
-	Actor      string
-	Reader     *document.Reader
-	ListPolicy document.ListPolicy
-	Creator    *document.Creator
-	Forms      *metadata.FormReader
-	DocTypes   *schema.DocTypeAuthor
+	Site         string
+	Actor        string
+	Reader       *document.Reader
+	ListPolicy   document.ListPolicy
+	UpdatePolicy document.UpdatePolicy
+	Creator      *document.Creator
+	Forms        *metadata.FormReader
+	DocTypes     *schema.DocTypeAuthor
 }
 
 // ResolveDocumentRequest resolves the route's site and authenticates its actor.
@@ -67,13 +68,15 @@ func writeResourceError(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrUnknownSite), errors.Is(err, document.ErrSiteMismatch), errors.Is(err, schema.ErrSiteMismatch),
 		errors.Is(err, document.ErrNotFound), errors.Is(err, document.ErrUnknownDocType):
 		status, kind = http.StatusNotFound, "DoesNotExistError"
-	case errors.Is(err, document.ErrPermissionDenied), errors.Is(err, document.ErrCreatePermissionDenied),
+	case errors.Is(err, document.ErrPermissionDenied), errors.Is(err, document.ErrWritePermissionDenied), errors.Is(err, document.ErrCreatePermissionDenied),
 		errors.Is(err, metadata.ErrFormPermissionDenied), errors.Is(err, schema.ErrAuthoringDenied):
 		status, kind = http.StatusForbidden, "PermissionError"
 	case errors.Is(err, schema.ErrDocTypeExists):
 		status, kind = http.StatusConflict, "DuplicateEntryError"
 	case errors.Is(err, schema.ErrRepeatedField):
 		status, kind = http.StatusExpectationFailed, "UniqueFieldnameError"
+	case errors.Is(err, document.ErrStaleDocument):
+		status, kind = http.StatusExpectationFailed, "TimestampMismatchError"
 	case errors.Is(err, document.ErrMandatoryField):
 		status, kind = http.StatusExpectationFailed, "MandatoryError"
 	case errors.Is(err, document.ErrInvalidSelect):

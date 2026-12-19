@@ -6,6 +6,7 @@
 | --- | --- |
 | Open an existing record | [Reader.Read](document/reader.go). Loads the document and applies record and field permissions. |
 | List records in Desk | [Reader.List](document/list.go). Checks list access, selects visible fields and fetches one page. |
+| Save changes to an existing record | [Reader.Update](document/update.go). Locks the draft, checks write access and rejects stale edits. |
 | Save a new record | [Creator.Create](document/create.go). Checks create access, validates fields and inserts the record. |
 | Load a complete document in trusted server code | [Reader.GetDoc](document/reader.go). Loads the document and its child tables. |
 | See how read access becomes visible fields | [read_permissions.go](document/read_permissions.go). Applies the policy decision to the loaded document. |
@@ -25,7 +26,8 @@ authenticates the actor before handing the request to the API.
 | API | Serve the Desk metadata method | [api/form_metadata.go](api/form_metadata.go) |
 | API | Read one named resource over HTTP | [api/resource_read.go](api/resource_read.go) |
 | API | List resources over HTTP | [api/resource_list.go](api/resource_list.go) |
-| API | Create a resource over HTTP | [api/resource_create.go](api/resource_create.go) |
+| API | Update an existing resource over HTTP | [api/resource_update.go](api/resource_update.go) |
+| Create a resource over HTTP | [api/resource_create.go](api/resource_create.go) |
 | Schema | Import DocType JSON and synchronize its PostgreSQL table | [schema/sync.go](schema/sync.go) |
 | Session | Persist, rotate and expire browser sessions in site PostgreSQL | [session/store.go](session/store.go) |
 | Web | Compose Gin, configured sites and authentication | [web/server.go](web/server.go) |
