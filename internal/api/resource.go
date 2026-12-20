@@ -7,6 +7,7 @@ import (
 
 	"emerald/internal/document"
 	"emerald/internal/metadata"
+	"emerald/internal/permission"
 	"emerald/internal/realtime"
 	"emerald/internal/schema"
 )
@@ -34,6 +35,7 @@ type DocumentRequest struct {
 	DeletePolicy document.DeletePolicy
 	Creator      *document.Creator
 	Forms        *metadata.FormReader
+	Permissions  *permission.Engine
 	DocTypes     *schema.DocTypeAuthor
 }
 
@@ -72,7 +74,7 @@ func writeResourceError(w http.ResponseWriter, err error) {
 		errors.Is(err, document.ErrNotFound), errors.Is(err, document.ErrUnknownDocType):
 		status, kind = http.StatusNotFound, "DoesNotExistError"
 	case errors.Is(err, document.ErrPermissionDenied), errors.Is(err, document.ErrWritePermissionDenied), errors.Is(err, document.ErrCreatePermissionDenied),
-		errors.Is(err, metadata.ErrFormPermissionDenied), errors.Is(err, schema.ErrAuthoringDenied):
+		errors.Is(err, metadata.ErrFormPermissionDenied), errors.Is(err, schema.ErrAuthoringDenied), errors.Is(err, permission.ErrDenied):
 		status, kind = http.StatusForbidden, "PermissionError"
 	case errors.Is(err, schema.ErrDocTypeExists):
 		status, kind = http.StatusConflict, "DuplicateEntryError"
@@ -86,7 +88,7 @@ func writeResourceError(w http.ResponseWriter, err error) {
 		status, kind = http.StatusExpectationFailed, "LinkValidationError"
 	case errors.Is(err, document.ErrInvalidSelect), errors.Is(err, schema.ErrInvalidTableTarget), errors.Is(err, schema.ErrInvalidLinkTarget):
 		status, kind = http.StatusExpectationFailed, "ValidationError"
-	case errors.Is(err, document.ErrInvalidRequest), errors.Is(err, metadata.ErrInvalidFormRequest), errors.Is(err, schema.ErrInvalidDraft):
+	case errors.Is(err, document.ErrInvalidRequest), errors.Is(err, metadata.ErrInvalidFormRequest), errors.Is(err, schema.ErrInvalidDraft), errors.Is(err, permission.ErrInvalid):
 		status, kind = http.StatusBadRequest, "ValidationError"
 	case errors.Is(err, document.ErrUnsupportedDocType), errors.Is(err, errUnsupportedReadOption),
 		errors.Is(err, metadata.ErrUnsupportedForm):

@@ -167,3 +167,10 @@ fields in child rows. It uses the child DocType for lookup and validates
 the parent and its rows before committing the save. See
 [COMPATIBILITY](COMPATIBILITY.md#link-fields-in-child-rows) for the
 pinned oracle, two-site PostgreSQL comparison and browser check.
+
+Child-row Link support was committed as `afbb5bf`. The first authorization
+slice adds a site-bound engine and Desk role administration for Read and
+Select. It supplies named read, list, form and Link lookup decisions on
+sites configured to use it. The pinned oracle comparison and Chrome
+grant/revoke flow passed. Write authorization remains on existing policies.
+See [COMPATIBILITY](COMPATIBILITY.md#stored-read-and-select-permissions).

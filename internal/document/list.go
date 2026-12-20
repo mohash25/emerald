@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 
 	"emerald/internal/database/postgres"
@@ -20,6 +21,10 @@ type ListAccess struct {
 
 	// PermLevels adds readable field levels to the default level 0.
 	PermLevels []int
+
+	// SelectFields restricts custom fields when the actor has Select alone.
+	// A nil slice leaves the normal field permission checks in effect.
+	SelectFields []string
 }
 
 // ListPolicy evaluates query access independently of named-record reads.
@@ -151,7 +156,8 @@ func listColumns(meta metadata.StoredDocType, access ListAccess, fields []string
 	allowed := map[string]bool{"name": true, "owner": true, "creation": true, "modified": true, "modified_by": true, "docstatus": true, "idx": true}
 	for _, field := range meta.Fields {
 		if !field.IsTable() && !field.IsLayout() {
-			allowed[field.Name] = levels[field.PermLevel] && !field.Virtual && !field.Masked
+			allowed[field.Name] = levels[field.PermLevel] && !field.Virtual && !field.Masked &&
+				(access.SelectFields == nil || slices.Contains(access.SelectFields, field.Name))
 		}
 	}
 	if len(fields) == 0 {

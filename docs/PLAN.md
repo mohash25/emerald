@@ -350,3 +350,18 @@ values, failed create and update, and changing a retained row against
 the pinned Frappe oracle. Verify that a cross-site target and a missing
 target both fail validation without saving any part of the parent or its
 rows. Exercise authoring, selection, save, rollback and reopen in Desk.
+
+## M4 stored Read and Select permissions
+
+Approved first authorization slice. Use an engine bound to the site database
+to resolve role membership and the effective DocType permission rows inside
+the operation's transaction. Support a trusted site administrator administering
+role memberships and level-zero Read and Select rules in Desk. Keep the base
+definition intact when custom rules are first saved.
+
+Acceptance compares no access, Select-only access, Read access and revocation
+with pinned Frappe across record reads, list projections and Link lookup.
+Verify unauthorized administration, independent sites and a still-signed-in
+reader seeing changes on the next request. General user management,
+write rules, field-level rule editing, User Permissions, shares and broader
+realtime authorization have separate slices.

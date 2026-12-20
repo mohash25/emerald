@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"emerald/internal/document"
+	"emerald/internal/permission"
 	"emerald/internal/realtime"
 	"emerald/internal/schema"
 	"emerald/internal/session"
@@ -15,8 +16,13 @@ import (
 )
 
 const demoActor = "demo@example.test"
+const demoReader = "purchaser@example.test"
 
 func newDemo(ctx context.Context, db *sql.DB, site, token string, bridge *realtime.Bridge, definitions ...[]byte) (http.Handler, error) {
+	return buildDemo(ctx, db, site, token, "", bridge, definitions...)
+}
+
+func buildDemo(ctx context.Context, db *sql.DB, site, token, readerToken string, bridge *realtime.Bridge, definitions ...[]byte) (http.Handler, error) {
 	if token == "" || len(definitions) == 0 {
 		return nil, errors.New("the demo requires a bearer token and at least one DocType definition")
 	}
@@ -34,11 +40,22 @@ func newDemo(ctx context.Context, db *sql.DB, site, token string, bridge *realti
 	if err != nil {
 		return nil, err
 	}
-	browser := &demoBrowserSessions{site: site, token: token, store: store}
+	var permissions *permission.Engine
+	if readerToken != "" {
+		if readerToken == token {
+			return nil, errors.New("the permission demo requires a separate reader token")
+		}
+		permissions, err = permission.NewEngine(ctx, site, db, demoActor)
+		if err != nil {
+			return nil, err
+		}
+	}
+	browser := &demoBrowserSessions{site: site, token: token, readerToken: readerToken, store: store}
 	router, err := web.NewServer(map[string]web.Site{
 		site: {
-			Database: db,
-			Realtime: bridge,
+			Database:    db,
+			Realtime:    bridge,
+			Permissions: permissions,
 			ReadPolicy: func(_ context.Context, _ *sql.Tx, _, actor string, doc document.Document) (document.ReadAccess, error) {
 				return document.ReadAccess{Allowed: doc["owner"] == actor}, nil
 			},

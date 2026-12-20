@@ -11,6 +11,7 @@ import (
 	"emerald/internal/api"
 	"emerald/internal/document"
 	"emerald/internal/metadata"
+	"emerald/internal/permission"
 	"emerald/internal/realtime"
 	"emerald/internal/schema"
 
@@ -28,6 +29,7 @@ type Site struct {
 	DeletePolicy document.DeletePolicy
 	CreatePolicy document.CreatePolicy
 	FormPolicy   metadata.FormPolicy
+	Permissions  *permission.Engine
 	AuthorPolicy schema.AuthorPolicy
 }
 
@@ -53,6 +55,14 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 		if _, exists := resources[site]; exists {
 			return nil, fmt.Errorf("duplicate site hostname %q", site)
 		}
+		if config.Permissions != nil {
+			if !config.Permissions.BoundTo(site, config.Database) {
+				return nil, fmt.Errorf("permission engine does not match site %q", site)
+			}
+			config.ReadPolicy = config.Permissions.Read
+			config.ListPolicy = config.Permissions.List
+			config.FormPolicy = config.Permissions.Form
+		}
 		reader, err := document.NewReader(site, config.Database, config.ReadPolicy)
 		if err != nil {
 			return nil, err
@@ -61,7 +71,7 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 			return nil, fmt.Errorf("sites %q and %q share a database handle", other, site)
 		}
 		databases[config.Database] = site
-		scope := api.DocumentRequest{Site: site, Reader: reader, ListPolicy: config.ListPolicy, UpdatePolicy: config.UpdatePolicy, Realtime: config.Realtime, DeletePolicy: config.DeletePolicy}
+		scope := api.DocumentRequest{Site: site, Reader: reader, Permissions: config.Permissions, ListPolicy: config.ListPolicy, UpdatePolicy: config.UpdatePolicy, Realtime: config.Realtime, DeletePolicy: config.DeletePolicy}
 		if config.CreatePolicy != nil {
 			scope.Creator, err = document.NewCreator(reader, config.CreatePolicy)
 			if err != nil {
@@ -146,6 +156,7 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 	if listEnabled {
 		router.GET(api.LinkSearchPath, gin.WrapH(api.NewLinkSearchHandler(resolve)))
 	}
+	router.Match([]string{http.MethodGet, http.MethodPut}, api.PermissionsPath, gin.WrapH(api.NewPermissionsHandler(resolve)))
 	if formsEnabled {
 		router.GET(api.FormMetadataPath, gin.WrapH(api.NewFormMetadataHandler(resolve)))
 		router.GET(api.DocTypeListPath, gin.WrapH(api.NewDocTypeListHandler(resolve)))

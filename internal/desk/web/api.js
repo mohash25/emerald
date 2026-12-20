@@ -137,3 +137,30 @@ export function deleteRecord(doctype, name) {
     headers: { [csrfHeader]: csrfToken },
   });
 }
+
+
+const permissionsPath = "/api/method/emerald.desk.role_permissions";
+
+export async function canManagePermissions() {
+  try {
+    const { message } = await request(permissionsPath);
+    return message === true;
+  } catch (error) {
+    if (["PermissionError", "DoesNotExistError"].includes(error.type)) return false;
+    throw error;
+  }
+}
+
+export async function loadRolePermissions(key) {
+  const { message } = await request(permissionsPath + "?" + new URLSearchParams(key));
+  return message;
+}
+
+export async function saveRolePermissions(settings) {
+  const { message } = await request(permissionsPath, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", [csrfHeader]: csrfToken },
+    body: JSON.stringify(settings),
+  });
+  return message;
+}

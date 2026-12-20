@@ -36,6 +36,7 @@
           <h2>DocTypes</h2>
           <a id="new-doctype" class="secondary" href="/desk?view=new-doctype">New DocType</a>
         </div>
+        <a id="manage-permissions" class="secondary" href="/desk?view=permissions" hidden>Role Permissions</a>
         <nav id="doctypes" aria-label="DocTypes"></nav>
       </aside>
       <section id="list-page" class="card" aria-labelledby="list-title" hidden>
@@ -78,6 +79,27 @@
           <button type="submit">Create record</button>
         </form>
         <dl id="document-values" hidden></dl>
+      </section>
+      <section id="permissions-page" class="card" aria-labelledby="permissions-title" hidden>
+        <h1 id="permissions-title">Role Permissions</h1>
+        <form id="permissions-form">
+          <div class="definition-details">
+            <label>User email <input name="user" type="email" maxlength="140" required></label>
+            <label>Role <input name="role" maxlength="140" required></label>
+            <label>DocType <select name="doctype" required></select></label>
+          </div>
+          <div class="form-actions">
+            <button id="load-permissions" type="submit">Load permissions</button>
+          </div>
+          <fieldset id="permission-settings" class="draft-field" hidden>
+            <legend>Access</legend>
+            <label class="check"><input name="assigned" type="checkbox"> Assign role to this user</label>
+            <p>Changes to the DocType rule apply to everyone with this role.</p>
+            <label class="check"><input name="read" type="checkbox"> Read records and lists</label>
+            <label class="check"><input name="select" type="checkbox"> Select records in Link fields and limited lists</label>
+            <button id="save-permissions" type="button">Save permissions</button>
+          </fieldset>
+        </form>
       </section>
       <section id="doctype-page" class="card" aria-labelledby="editor-title" hidden>
         <h1 id="editor-title">New DocType</h1>

@@ -51,6 +51,15 @@ add fields and choose their types, then select **Create DocType**. Desk opens
 the generated form immediately. Create a record there and use its URL to reopen
 it. Custom DocTypes and records stay in the demo database across restarts.
 
+To try stored permissions, also set a separate `EMERALD_DEMO_READER_TOKEN`
+before starting the demo. As `demo@example.test`, create a Demo Task and
+keep its URL. In **Role Permissions**, choose `purchaser@example.test`,
+a role such as `Purchasing User`, and **Demo Task**. Load the settings,
+assign the role, enable **Read records and lists**, and save. In a private
+window, sign in as `purchaser@example.test` with the reader token and open
+the saved URL. Clear Read and Select as the administrator, then reload
+the reader's tab to verify revocation.
+
 Use your own PostgreSQL DSN if you connect over TCP. To try the same workflow
 through the API, create a record in the same shell once the server starts.
 

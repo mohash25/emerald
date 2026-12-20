@@ -567,3 +567,35 @@ Link, and rejecting a bad second row without changing the first.
 
 To replay, set `EMERALD_CHILD_LINK_ORACLE`, `EMERALD_CHILD_LINK_DSN`
 and `EMERALD_CHILD_LINK_SITE_B_DSN` with separate disposable databases.
+
+## Stored Read and Select permissions
+
+The isolated Frappe v16.61.0 oracle compared users before any grant,
+after Select-only and Read grants, and after revocation. Select-only
+allowed the configured Link title in lookup and list projections while
+denying the named record read and omitting an ordinary custom field
+from the list. Read permitted opening the record and expanded the
+projection. Removing both privileges denied all three routes.
+
+Emerald replayed those outcomes against PostgreSQL with the IDs and
+DocType names mapped across runtimes. The test also rejected a permission
+edit by the reader and verified that a grant on another site with the
+same DocType and user did not affect the local site. Chrome verified
+administrator grant and revocation from Desk with a separate, active
+reader session. The local role editor is an Emerald method. It stores
+role assignments in `tabHas Role` and copies the base permission rules
+into `tabCustom DocPerm` on first save without altering the DocType
+source. The two table names follow Frappe. Emerald keeps one JSON
+rule set per DocType in the custom table. Startup renames the earlier
+preview tables in the same transaction and preserves existing data.
+The PostgreSQL test covers the rename.
+
+This slice edits a user's role assignment and the role's unrestricted
+level-zero Read and Select rules. The trusted site configuration selects
+the administrator and supplies authenticated identities. The demo provides
+two fixture users when a reader token is configured. Creating users,
+editing owner and field-level rules, metadata-driven write authorization,
+User Permissions and sharing are outside this slice.
+
+Replay the differential test with `EMERALD_PERMISSION_ORACLE`,
+`EMERALD_PERMISSION_DSN` and `EMERALD_PERMISSION_SITE_B_DSN`.

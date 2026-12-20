@@ -19,9 +19,10 @@ const (
 )
 
 type demoBrowserSessions struct {
-	site  string
-	token string
-	store *session.Store
+	site        string
+	token       string
+	readerToken string
+	store       *session.Store
 }
 
 func (browser *demoBrowserSessions) routes(handler http.Handler) http.Handler {
@@ -50,6 +51,9 @@ func (browser *demoBrowserSessions) requestGrant(r *http.Request, site string) (
 	if supplied := r.Header.Get("Authorization"); supplied != "" {
 		if subtle.ConstantTimeCompare([]byte(supplied), []byte("Bearer "+browser.token)) == 1 {
 			return session.Grant{Actor: demoActor}, nil
+		}
+		if browser.readerToken != "" && subtle.ConstantTimeCompare([]byte(supplied), []byte("Bearer "+browser.readerToken)) == 1 {
+			return session.Grant{Actor: demoReader}, nil
 		}
 		return session.Grant{}, api.ErrUnauthenticated
 	}
@@ -80,12 +84,17 @@ func (browser *demoBrowserSessions) login(w http.ResponseWriter, r *http.Request
 		writeSessionJSON(w, http.StatusBadRequest, map[string]string{"exc_type": "ValidationError"})
 		return
 	}
-	if subtle.ConstantTimeCompare([]byte(password), []byte(browser.token)) != 1 || user != demoActor {
+	token := browser.token
+	if user == demoReader {
+		token = browser.readerToken
+	}
+	if token == "" || (user != demoActor && user != demoReader) ||
+		subtle.ConstantTimeCompare([]byte(password), []byte(token)) != 1 {
 		writeSessionJSON(w, http.StatusUnauthorized, map[string]string{"exc_type": "AuthenticationError"})
 		return
 	}
 
-	id, grant, err := browser.store.Start(r.Context(), browser.site, demoActor, sessionID(r))
+	id, grant, err := browser.store.Start(r.Context(), browser.site, user, sessionID(r))
 	if err != nil {
 		writeSessionStoreError(w)
 		return
