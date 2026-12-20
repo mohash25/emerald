@@ -120,10 +120,12 @@ func (reader *Reader) SearchLinks(ctx context.Context, site, actor, source, fiel
 	// Escape LIKE metacharacters so the typed text remains a literal substring.
 	pattern := "%" + strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(text) + "%"
 	query := `SELECT "name", ` + titleColumn + ` FROM ` + meta.Table +
-		` WHERE ("name" ILIKE $1 ESCAPE '!' OR ` + titleColumn + ` ILIKE $1 ESCAPE '!')`
+
+		" WHERE "
+	conditions := []string{`("name" ILIKE $1 ESCAPE '!' OR ` + titleColumn + ` ILIKE $1 ESCAPE '!')`}
 	args := []any{pattern, text, limit, start}
 	if access.OwnerOnly {
-		query += ` AND "owner" = $5`
+		conditions = append(conditions, `"owner" = $5`)
 		args = append(args, actor)
 	}
 	for _, candidate := range meta.Fields {
@@ -132,11 +134,16 @@ func (reader *Reader) SearchLinks(ctx context.Context, site, actor, source, fiel
 		}
 		switch candidate.Name {
 		case "enabled":
-			query += ` AND "enabled" = 1`
+			conditions = append(conditions, `"enabled" = 1`)
 		case "disabled":
-			query += ` AND COALESCE("disabled", 0) <> 1`
+			conditions = append(conditions, `COALESCE("disabled", 0) <> 1`)
 		}
 	}
+	conditions, args, err = access.Restrictions.appendPredicates(conditions, args)
+	if err != nil {
+		return nil, err
+	}
+	query += strings.Join(conditions, " AND ")
 	query += ` ORDER BY starts_with(lower("name"), lower($2)) DESC, "name" ASC LIMIT $3 OFFSET $4`
 	rows, err := tx.QueryContext(ctx, query, args...)
 	if err != nil {

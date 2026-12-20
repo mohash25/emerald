@@ -31,6 +31,9 @@ type CreateAccess struct {
 
 	// DiscardRestrictedFields uses field defaults for inaccessible input.
 	DiscardRestrictedFields bool
+
+	// Restrictions are checked against the effective new parent values.
+	Restrictions RecordRestrictions
 }
 
 // CreatePolicy evaluates create access for the actor and DocType. It may query
@@ -113,6 +116,9 @@ func (creator *Creator) insert(ctx context.Context, site, actor, doctype string,
 	doc, err := insertDocument(ctx, tx, meta, actor, columns, values, nil)
 	if err != nil {
 		return nil, err
+	}
+	if !access.Restrictions.Allows(doc) {
+		return nil, ErrCreatePermissionDenied
 	}
 	var children map[string]metadata.StoredDocType
 	if slices.ContainsFunc(meta.Fields, metadata.StoredField.IsTable) {

@@ -37,6 +37,7 @@
           <a id="new-doctype" class="secondary" href="/desk?view=new-doctype">New DocType</a>
         </div>
         <a id="manage-permissions" class="secondary" href="/desk?view=permissions" hidden>Role Permissions</a>
+        <a id="manage-user-permissions" class="secondary" href="/desk?view=user-permissions" hidden>User Permissions</a>
         <nav id="doctypes" aria-label="DocTypes"></nav>
       </aside>
       <section id="list-page" class="card" aria-labelledby="list-title" hidden>
@@ -121,6 +122,27 @@
             <button id="save-permissions" type="button">Save permissions</button>
           </fieldset>
         </form>
+      </section>
+      <section id="user-permissions-page" class="card" aria-labelledby="user-permissions-title" hidden>
+        <h1 id="user-permissions-title">User Permissions</h1>
+        <form id="user-permissions-form">
+          <label>User email <input name="user" type="email" maxlength="140" required></label>
+          <button id="load-user-permissions" class="secondary" type="button">Load restrictions</button>
+          <div class="definition-details">
+            <label>Allow <select name="allow" required></select></label>
+            <label>For value
+              <input name="for_value" maxlength="140" list="user-permission-values" required>
+              <datalist id="user-permission-values"></datalist>
+            </label>
+            <label>Applicable for <select name="applicable_for"></select></label>
+          </div>
+          <button type="submit">Add restriction</button>
+        </form>
+        <p id="user-permissions-empty" hidden>No restrictions for this user.</p>
+        <table id="user-permissions-results" hidden>
+          <thead><tr><th>Allow</th><th>For value</th><th>Applicable for</th><th>Actions</th></tr></thead>
+          <tbody></tbody>
+        </table>
       </section>
       <section id="doctype-page" class="card" aria-labelledby="editor-title" hidden>
         <h1 id="editor-title">New DocType</h1>

@@ -586,9 +586,10 @@ reader session. The local role editor is an Emerald method. It stores
 role assignments in `tabHas Role` and copies the base permission rules
 into `tabCustom DocPerm` on first save without altering the DocType
 source. The two table names follow Frappe. Emerald keeps one JSON
-rule set per DocType in the custom table. Startup renames the earlier
-preview tables in the same transaction and preserves existing data.
-The PostgreSQL test covers the rename.
+rule set per DocType in the custom table. Site schema setup renames the
+earlier preview tables in one transaction and preserves existing data.
+The PostgreSQL test covers the rename. Permission evaluation starts
+after schema setup.
 
 This slice edits a user's role assignment and the role's unrestricted
 level-zero Read and Select rules. The trusted site configuration selects
@@ -649,3 +650,30 @@ writable levels. A child row uses the parent's levels.
 
 Replay with `EMERALD_FIELD_PERMISSION_ORACLE`,
 `EMERALD_FIELD_PERMISSION_DSN` and `EMERALD_FIELD_PERMISSION_SITE_B_DSN`.
+
+### User Permissions for linked records
+
+Pinned Frappe v16.61.0 let a role-authorized buyer see Company A, Company
+B and requests with an empty optional Company Link before any restriction.
+A rule for Company A scoped to Purchase Request filtered those requests
+and their Company suggestions. It kept Company B accessible from other
+contexts and kept the empty optional Link visible. A global rule filtered
+Company B in all tested contexts. Removing the last rule restored the
+original results. Creating, moving or deleting a restricted request
+returned HTTP 403, and the failed update preserved the saved record.
+
+Emerald matched those outcomes with two disposable PostgreSQL sites.
+The comparison includes a page filled from allowed results and independent
+rules for matching company IDs on both sites. Chrome exercised assigning
+Company A from Desk, then moving the same signed-in buyer to Company B
+and verifying list, Link lookup and named read behavior.
+
+The slice covers static parent Links with Frappe's default non-strict
+handling of empty Links. Emerald stores the rules in `tabUser Permission`.
+Realtime document delivery reuses the named read decision. Restricted
+live lists skip document-bearing realtime notifications until the list
+delivery path can authorize individual events, including deletes. Regular
+list requests still return the allowed records.
+
+Replay with `EMERALD_USER_PERMISSION_ORACLE`, `EMERALD_USER_PERMISSION_DSN`
+and `EMERALD_USER_PERMISSION_SITE_B_DSN`.

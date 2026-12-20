@@ -46,6 +46,13 @@ func NewRealtimeHandler(resolve ResolveDocumentRequest) http.Handler {
 					writeResourceError(w, err)
 					return
 				}
+				// The list event envelope cannot prove which restricted Links
+				// were on a deleted record. Suppress those room subscriptions
+				// and deliveries until authorization can evaluate the event.
+				if len(access.Restrictions) > 0 {
+					writeResourceError(w, document.ErrPermissionDenied)
+					return
+				}
 				reply["actor"] = scope.Actor
 				reply["owner_only"] = access.OwnerOnly
 			} else if query.Has("doctype") || query.Has("name") {

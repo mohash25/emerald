@@ -30,10 +30,10 @@ authenticates the actor before handing the request to the API.
 | API | Update an existing resource over HTTP | [api/resource_update.go](api/resource_update.go) |
 | API | Create a resource over HTTP | [api/resource_create.go](api/resource_create.go) |
 | Schema | Import DocType JSON and synchronize its PostgreSQL table | [schema/sync.go](schema/sync.go) |
-| Permission | Resolve a site's role membership and effective DocType rules | [permission/resolve.go](permission/resolve.go) |
-| Permission | Apply rules to named reads, lists, form metadata and Link lookup | [permission/read.go](permission/read.go) |
-| Permission | Authorize Create, Write and Delete | [permission/write.go](permission/write.go) |
+| Schema | Initialize permission storage during site setup | [schema/permissions.go](schema/permissions.go) · [permissions.sql](schema/permissions.sql) |
+| Permission | Authorize record operations and resolve the actor's effective role grants | [permission/permissions.go](permission/permissions.go) |
 | Permission | Grant or revoke role membership and DocType access | [permission/permission_manager.go](permission/permission_manager.go) |
+| Permission | Manage and apply User Permissions for records and Links | [permission/user_permission.go](permission/user_permission.go) |
 | Session | Persist, rotate and expire browser sessions in site PostgreSQL | [session/store.go](session/store.go) |
 | Web | Compose Gin, configured sites and authentication | [web/server.go](web/server.go) |
 | Database | Decode PostgreSQL rows and quote identifiers | [database/postgres](database/postgres) |
@@ -55,4 +55,5 @@ Desk serves Emerald's browser modules from [desk/web](desk/web).
 | List and open records from a DocType | [list/records.js](desk/web/list/records.js) |
 | Define a new DocType and open its generated form | [doctype/editor.js](desk/web/doctype/editor.js) |
 | Manage role assignments and DocType grants | [permissions/permission_manager.js](desk/web/permissions/permission_manager.js) |
+| Manage restrictions on the records a user can select | [permissions/user_permission_manager.js](desk/web/permissions/user_permission_manager.js) |
 | Serve the embedded shell and modules | [assets.go](desk/assets.go) |

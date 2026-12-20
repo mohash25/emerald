@@ -162,6 +162,7 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 		router.GET(api.LinkSearchPath, gin.WrapH(api.NewLinkSearchHandler(resolve)))
 	}
 	router.Match([]string{http.MethodGet, http.MethodPut}, api.PermissionsPath, gin.WrapH(api.NewPermissionsHandler(resolve)))
+	router.Match([]string{http.MethodGet, http.MethodPut}, api.UserPermissionsPath, gin.WrapH(api.NewUserPermissionsHandler(resolve)))
 	if formsEnabled {
 		router.GET(api.FormMetadataPath, gin.WrapH(api.NewFormMetadataHandler(resolve)))
 		router.GET(api.DocTypeListPath, gin.WrapH(api.NewDocTypeListHandler(resolve)))

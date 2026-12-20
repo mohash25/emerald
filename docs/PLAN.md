@@ -419,3 +419,31 @@ Repeat the check with matching users and DocTypes on a second site.
 This slice adds level grants and Desk controls. Existing DocType schema
 editing, User Permissions, document sharing and shared permission
 caching have separate scope.
+
+## M4 User Permissions for linked records
+
+Approved authorization slice. A site administrator can limit an
+authenticated user to specific records of a regular DocType. Start
+with a Purchase Request that has a static Link to Company. A User
+Permission for Company A restricts where the user's existing role
+grants apply. Use the framework's User Permission terminology in
+Desk and preserve the site and transaction boundaries.
+
+Compare pinned Frappe's behavior for a permitted company, a second
+company, an empty optional Link, and adding or removing the final
+restriction. Cover `Applicable For` on a named regular DocType.
+Apply named-record checks to reads and mutations. Apply list and
+Link constraints before pagination. Verify that a user cannot move
+a record into a company outside their allowed values and that a
+denied save leaves the persisted state unchanged.
+
+In the Desk acceptance case, an administrator limits a buyer to
+Company A. In the buyer's existing session, verify that Company B
+is absent from Link suggestions and purchase lists, and that
+opening or writing a Company B request through the API is denied.
+Change the restriction to Company B and verify the next request.
+Repeat with identical user and company names on a different site.
+
+Start with static Links on parent records. Tree descendants,
+Dynamic Links, child-row restrictions, default selection and
+document sharing have separate scope.

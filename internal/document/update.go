@@ -28,6 +28,9 @@ type UpdateAccess struct {
 
 	// DiscardRestrictedNewFields drops inaccessible inputs on added rows.
 	DiscardRestrictedNewFields bool
+
+	// Restrictions also apply to the effective values after an edit.
+	Restrictions RecordRestrictions
 }
 
 // UpdatePolicy checks write access against the locked, current record.
@@ -86,6 +89,9 @@ func (reader *Reader) Update(ctx context.Context, site, actor, doctype, name str
 	updated, err := saveDocumentFields(ctx, tx, meta, properties, current, access, actor, name, input)
 	if err != nil {
 		return UpdateResult{}, err
+	}
+	if !access.Restrictions.Allows(updated) {
+		return UpdateResult{}, ErrWritePermissionDenied
 	}
 	var children map[string]metadata.StoredDocType
 	if slices.ContainsFunc(meta.Fields, metadata.StoredField.IsTable) {

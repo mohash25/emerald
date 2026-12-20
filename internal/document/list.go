@@ -25,6 +25,9 @@ type ListAccess struct {
 	// SelectFields restricts custom fields when the actor has Select alone.
 	// A nil slice leaves the normal field permission checks in effect.
 	SelectFields []string
+
+	// Restrictions narrows the records the actor can query.
+	Restrictions RecordRestrictions
 }
 
 // ListPolicy evaluates query access independently of named-record reads.
@@ -71,7 +74,7 @@ func (reader *Reader) List(ctx context.Context, site, actor, doctype string, pol
 	if err != nil {
 		return nil, err
 	}
-	result, err := queryListPage(ctx, tx, meta, columns, order, actor, access.OwnerOnly, options)
+	result, err := queryListPage(ctx, tx, meta, columns, order, actor, access, options)
 	if err != nil {
 		return nil, err
 	}
@@ -122,7 +125,7 @@ func resolveListAccess(ctx context.Context, tx *sql.Tx, site, actor, doctype str
 	return meta, access, nil
 }
 
-func queryListPage(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType, columns []string, order, actor string, ownerOnly bool, options ListOptions) ([]Document, error) {
+func queryListPage(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType, columns []string, order, actor string, access ListAccess, options ListOptions) ([]Document, error) {
 	if len(columns) == 0 {
 		return []Document{}, nil
 	}
@@ -130,12 +133,19 @@ func queryListPage(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType,
 	// The projection, table and order come from metadata and the order allowlist.
 	query := "SELECT " + strings.Join(columns, ", ") + " FROM " + meta.Table
 	args := []any{options.Limit, options.Start}
-	if ownerOnly {
-		query += ` WHERE "owner" = $1 ORDER BY ` + order + " LIMIT $2 OFFSET $3"
-		args = []any{actor, options.Limit, options.Start}
-	} else {
-		query += " ORDER BY " + order + " LIMIT $1 OFFSET $2"
+	var conditions []string
+	if access.OwnerOnly {
+		conditions = append(conditions, `"owner" = $3`)
+		args = append(args, actor)
 	}
+	conditions, args, err := access.Restrictions.appendPredicates(conditions, args)
+	if err != nil {
+		return nil, err
+	}
+	if len(conditions) > 0 {
+		query += " WHERE " + strings.Join(conditions, " AND ")
+	}
+	query += " ORDER BY " + order + " LIMIT $1 OFFSET $2"
 
 	rows, err := postgres.QueryRows(ctx, tx, meta.Name, query, args...)
 	if err != nil {

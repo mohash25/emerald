@@ -164,3 +164,20 @@ export async function saveRolePermissions(settings) {
   });
   return message;
 }
+
+
+const userPermissionsPath = "/api/method/emerald.desk.user_permissions";
+
+export async function loadUserPermissions(user) {
+  const { message } = await request(userPermissionsPath + "?" + new URLSearchParams({ user }));
+  return message;
+}
+
+export async function saveUserPermission(rule, allowed) {
+  const { message } = await request(userPermissionsPath, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", [csrfHeader]: csrfToken },
+    body: JSON.stringify({ ...rule, allowed }),
+  });
+  return message;
+}

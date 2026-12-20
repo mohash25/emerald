@@ -45,7 +45,10 @@ func buildDemo(ctx context.Context, db *sql.DB, site, token, readerToken string,
 		if readerToken == token {
 			return nil, errors.New("the permission demo requires a separate reader token")
 		}
-		permissions, err = permission.NewEngine(ctx, site, db, demoActor)
+		if err := syncer.BootstrapPermissions(ctx, site); err != nil {
+			return nil, err
+		}
+		permissions, err = permission.NewEngine(site, db, demoActor)
 		if err != nil {
 			return nil, err
 		}

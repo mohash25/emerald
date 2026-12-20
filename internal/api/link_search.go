@@ -1,6 +1,8 @@
 package api
 
 import (
+	"context"
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -35,9 +37,15 @@ func NewLinkSearchHandler(resolve ResolveDocumentRequest) http.Handler {
 				return
 			}
 		}
+		reference := query.Get("reference_doctype")
+		policy := scope.ListPolicy
+		if scope.Permissions != nil {
+			policy = func(ctx context.Context, tx *sql.Tx, site, actor, doctype string) (document.ListAccess, error) {
+				return scope.Permissions.LinkList(ctx, tx, site, actor, doctype, reference)
+			}
+		}
 		matches, err := scope.Reader.SearchLinks(r.Context(), scope.Site, scope.Actor,
-			query.Get("reference_doctype"), query.Get("link_fieldname"), query.Get("doctype"),
-			query.Get("txt"), limit, start, scope.ListPolicy)
+			reference, query.Get("link_fieldname"), query.Get("doctype"), query.Get("txt"), limit, start, policy)
 		if err != nil {
 			writeResourceError(w, err)
 			return

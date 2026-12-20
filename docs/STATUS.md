@@ -188,3 +188,10 @@ for parent records and child rows. Desk can author a field's level and
 grant Read or Write for that level. See
 [COMPATIBILITY](COMPATIBILITY.md#field-permission-levels) for oracle,
 PostgreSQL and browser evidence and the new-child input difference.
+
+Field permission levels were committed as `0ad9028`.
+[User Permissions](PLAN.md#m4-user-permissions-for-linked-records)
+now cover static Links on parent records. Desk can add or remove
+company restrictions, including one that applies to a named DocType.
+See [COMPATIBILITY](COMPATIBILITY.md#user-permissions-for-linked-records)
+for the oracle, PostgreSQL and browser evidence.

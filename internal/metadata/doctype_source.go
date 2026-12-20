@@ -64,3 +64,28 @@ func LoadSelectFieldNames(ctx context.Context, tx *sql.Tx, name string) ([]strin
 	}
 	return fields, nil
 }
+
+// UserPermissionExemptFields reads the source metadata flags that exempt
+// Links from User Permissions. These flags belong to stored DocType metadata.
+func UserPermissionExemptFields(ctx context.Context, tx *sql.Tx, doctype string) (map[string]bool, error) {
+	raw, err := loadDocTypeSource(ctx, tx, doctype)
+	if err != nil {
+		return nil, err
+	}
+	var source struct {
+		Fields []struct {
+			Name   string `json:"fieldname"`
+			Ignore int    `json:"ignore_user_permissions"`
+		} `json:"fields"`
+	}
+	if err := json.Unmarshal(raw, &source); err != nil {
+		return nil, fmt.Errorf("decode User Permission metadata for %q: %w", doctype, err)
+	}
+	fields := make(map[string]bool)
+	for _, field := range source.Fields {
+		if field.Ignore != 0 {
+			fields[field.Name] = true
+		}
+	}
+	return fields, nil
+}
