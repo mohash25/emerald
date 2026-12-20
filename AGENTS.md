@@ -34,6 +34,19 @@ behavior or parity evidence changes. Do not create documentation review loops.
 
 ## Reference and implementation
 
+For every framework slice, follow the pinned Frappe source and native oracle
+for naming, domain and DocType definitions, ownership of behavior, business
+rules and observable results. Before implementation, trace the relevant
+source from definitions and install or sync through storage, lifecycle and
+normal entry points. Keep Emerald's implementation within the approved
+stack and boundaries in SPEC.md.
+
+Before presenting a candidate, verify the architecture against the pinned
+source and verify observable behavior in the native oracle. The coordinator
+owns these checks throughout the project. Any architecture or behavior
+difference beyond SPEC.md needs explicit approval and an entry in
+COMPATIBILITY. A runtime match alone cannot close an architecture gap.
+
 Verify the frozen reference once per session before first source inspection;
 reuse that result unless the archive, lock or extracted source changes.
 Use python3 tools/check_reference.py. The approved native oracle may read the

@@ -35,9 +35,12 @@ benefit. Never silently change models or automatically escalate effort.
 ## Commit lifecycle
 
 1. Confirm approved scope and milestone authority.
-2. For changed Frappe behavior or parity contracts, establish or reuse the
-   source-derived contract before implementation. Record source pin, scenarios and permitted
-   normalizations. Otherwise mark behavior verification NOT_APPLICABLE and why.
+2. For each framework slice, establish or reuse the pinned Frappe contract
+   before implementation. Trace the names, domain definitions, installation or
+   model sync, persistence, lifecycle and business rules relevant to the
+   feature. Record source entry points, oracle scenarios and permitted
+   normalizations. For workflow-only changes, mark verification NOT_APPLICABLE
+   and record why.
 3. Implement the smallest useful slice with the expected error handling.
 4. Freeze base plus complete candidate, including untracked paths, deletions,
    exact bytes and Git modes/symlinks. Fingerprint SHA-256 over canonical sorted-key
@@ -50,9 +53,12 @@ benefit. Never silently change models or automatically escalate effort.
    Runtime code changes require affected tests again. Pure prose changes require
    documentation checks, not rerunning unchanged runtime tests. A required
    unavailable oracle is BLOCKED. Source observations never establish parity.
-6. Check changed framework behavior or parity contracts against the recorded
-   scenarios. If the user requests independent review, use the diff, manifest
-   and concise evidence. A revision gets a new manifest and fingerprint, and
+6. Check the implementation's structure and ownership of behavior against
+   the source contract, and compare observable outcomes with the oracle.
+   Record both results before requesting approval. Resolve any discrepancy
+   beyond SPEC.md or get explicit approval and record it in COMPATIBILITY.
+   If the user requests independent review, use the diff, manifest and
+   concise evidence. A revision gets a new manifest and fingerprint, and
    any affected checks run again.
 7. Present the exact candidate, subject, checks and gaps. Obtain explicit user
    approval before each atomic commit. Only the coordinator stages/commits, after
