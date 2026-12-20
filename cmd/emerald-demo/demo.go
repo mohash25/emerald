@@ -30,6 +30,25 @@ func buildDemo(ctx context.Context, db *sql.DB, site, token, readerToken string,
 	if err != nil {
 		return nil, err
 	}
+	var permissions *permission.Engine
+	if readerToken != "" {
+		if readerToken == token {
+			return nil, errors.New("the permission demo requires a separate reader token")
+		}
+		if err := syncer.BootstrapPermissions(ctx, site); err != nil {
+			return nil, err
+		}
+		if _, err := db.ExecContext(ctx, `
+			INSERT INTO "tabUser" (name, email) VALUES ($1, $1), ($2, $2)
+			ON CONFLICT (name) DO NOTHING
+		`, demoActor, demoReader); err != nil {
+			return nil, err
+		}
+		permissions, err = permission.NewEngine(site, db, demoActor)
+		if err != nil {
+			return nil, err
+		}
+	}
 	for _, definition := range definitions {
 		if err := syncer.SyncDocType(ctx, site, definition); err != nil {
 			return nil, err
@@ -39,19 +58,6 @@ func buildDemo(ctx context.Context, db *sql.DB, site, token, readerToken string,
 	store, err := session.NewStore(ctx, site, db, time.Hour)
 	if err != nil {
 		return nil, err
-	}
-	var permissions *permission.Engine
-	if readerToken != "" {
-		if readerToken == token {
-			return nil, errors.New("the permission demo requires a separate reader token")
-		}
-		if err := syncer.BootstrapPermissions(ctx, site); err != nil {
-			return nil, err
-		}
-		permissions, err = permission.NewEngine(site, db, demoActor)
-		if err != nil {
-			return nil, err
-		}
 	}
 	browser := &demoBrowserSessions{site: site, token: token, readerToken: readerToken, store: store}
 	router, err := web.NewServer(map[string]web.Site{

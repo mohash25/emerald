@@ -2,36 +2,107 @@ package schema
 
 import (
 	"context"
-	_ "embed"
+	"database/sql"
+	"errors"
 	"fmt"
 
+	"emerald/internal/core"
 	"emerald/internal/database/postgres"
 )
 
-//go:embed permissions.sql
-var permissionSchema string
-
-// BootstrapPermissions installs the permission tables for the addressed site.
-// Call it during site setup before starting the permission evaluator.
+// BootstrapPermissions installs the built-in permission DocTypes before
+// the site starts serving requests. Model and base rule changes commit together.
 func (syncer *Synchronizer) BootstrapPermissions(ctx context.Context, site string) error {
 	if site != syncer.site {
 		return ErrSiteMismatch
 	}
 	tx, err := syncer.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("begin permission schema setup on %q: %w", site, err)
+		return fmt.Errorf("begin permission model sync on %q: %w", site, err)
 	}
 	defer tx.Rollback()
-
-	// Serialize schema changes with DocType sync and other startup processes.
 	if _, err := tx.ExecContext(ctx, "SELECT pg_catalog.pg_advisory_xact_lock($1)", postgres.ModelSyncLock); err != nil {
 		return fmt.Errorf("lock site catalog on %q: %w", site, err)
 	}
-	if _, err := tx.ExecContext(ctx, permissionSchema); err != nil {
-		return fmt.Errorf("bootstrap permission schema on %q: %w", site, err)
+	if _, err := tx.ExecContext(ctx, createCatalog); err != nil {
+		return fmt.Errorf("initialize DocType catalog: %w", err)
 	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit permission schema on %q: %w", site, err)
+
+	definitions, err := core.PermissionDocTypes()
+	if err != nil {
+		return err
+	}
+	installBaseRules := false
+	for _, source := range definitions {
+		def, err := parseDocTypeDefinition(source, true)
+		if err != nil {
+			return err
+		}
+		var previous string
+		err = tx.QueryRowContext(ctx, `SELECT source_json::text FROM "tabDocType" WHERE name = $1`, def.name).Scan(&previous)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		exists := err == nil
+		if def.name == "DocPerm" {
+			installBaseRules = !exists
+		}
+		// DocType is the catalog itself. Its storage must precede model sync.
+		if def.name != "DocType" {
+			if err := syncTable(ctx, tx, def, exists); err != nil {
+				return fmt.Errorf("synchronize built-in %q: %w", def.name, err)
+			}
+		}
+		if previous != def.source {
+			if err := storeDefinition(ctx, tx, def); err != nil {
+				return fmt.Errorf("register built-in %q: %w", def.name, err)
+			}
+		}
+	}
+	if installBaseRules {
+		if err := syncBasePermissions(ctx, tx, ""); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// syncBasePermissions materializes the DocPerm children from definition JSON.
+// A blank name is used only when installing the permission DocTypes on a site.
+func syncBasePermissions(ctx context.Context, tx *sql.Tx, name string) error {
+	var installed bool
+	if err := tx.QueryRowContext(ctx, `SELECT to_regclass('"tabDocPerm"') IS NOT NULL`).Scan(&installed); err != nil || !installed {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM "tabDocPerm" WHERE parenttype = 'DocType' AND parentfield = 'permissions'
+		  AND ($1 = '' OR parent = $1)
+	`, name); err != nil {
+		return fmt.Errorf("replace base DocPerm rows: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO "tabDocPerm" (name, parent, parenttype, parentfield, idx, `+core.DocPermColumns+`)
+		SELECT gen_random_uuid()::text, dt.name, 'DocType', 'permissions', permission.position, `+permissionValues+`
+		FROM "tabDocType" dt
+		CROSS JOIN LATERAL jsonb_array_elements(COALESCE(NULLIF(dt.source_json::jsonb->'permissions','null'::jsonb),'[]'::jsonb))
+		  WITH ORDINALITY AS permission(value, position)
+		CROSS JOIN LATERAL jsonb_populate_record(NULL::"tabDocPerm", permission.value) AS perm
+		WHERE ($1 = '' OR dt.name = $1) AND COALESCE(perm."role", '') <> ''
+	`, name); err != nil {
+		return fmt.Errorf("install base DocPerm rows: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO "tabRole" (name, role_name)
+		SELECT DISTINCT role, role FROM "tabDocPerm" WHERE ($1 = '' OR parent = $1)
+		ON CONFLICT (name) DO NOTHING
+	`, name); err != nil {
+		return fmt.Errorf("register roles referenced by DocType definitions: %w", err)
 	}
 	return nil
 }
+
+const permissionValues = `perm."role", COALESCE(perm."permlevel", 0), COALESCE(perm."if_owner", 0),
+	COALESCE(perm."read", 0), COALESCE(perm."write", 0), COALESCE(perm."create", 0), COALESCE(perm."delete", 0),
+	COALESCE(perm."submit", 0), COALESCE(perm."cancel", 0), COALESCE(perm."amend", 0), COALESCE(perm."report", 0),
+	COALESCE(perm."export", 0), COALESCE(perm."import", 0), COALESCE(perm."share", 0), COALESCE(perm."print", 0),
+	COALESCE(perm."email", 0), COALESCE(perm."select", 0), COALESCE(perm."mask", 0)`

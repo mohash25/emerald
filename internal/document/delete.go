@@ -3,12 +3,16 @@ package document
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
 	"emerald/internal/metadata"
 )
+
+// ErrLinkedDocument means a stored Link prevents deletion.
+var ErrLinkedDocument = errors.New("document is linked")
 
 // DeletePolicy checks delete access against the locked current record.
 type DeletePolicy func(ctx context.Context, tx *sql.Tx, site, actor string, doc Document) (bool, error)
@@ -51,7 +55,7 @@ func (reader *Reader) Delete(ctx context.Context, site, actor, doctype, name str
 	var hasLinks bool
 	err = tx.QueryRowContext(ctx, `SELECT EXISTS (
 		SELECT 1 FROM "tabDocField" WHERE "parenttype" = 'DocType' AND "parentfield" = 'fields'
-		AND ("fieldtype" = 'Dynamic Link' OR ("fieldtype" = 'Link' AND "options" = $1))
+		AND (("fieldtype" = 'Dynamic Link' AND "parent" <> 'User Permission') OR ("fieldtype" = 'Link' AND "options" = $1))
 	)`, doctype).Scan(&hasLinks)
 	if err != nil {
 		return "", err
@@ -62,6 +66,23 @@ func (reader *Reader) Delete(ctx context.Context, site, actor, doctype, name str
 	}
 	if hasLinks || (properties.Autoname != "" && properties.Autoname != "hash") {
 		return "", ErrUnsupportedDocType
+	}
+
+	// User Permission is a built-in Dynamic Link. Only an actual reference
+	// to this record blocks deletion, as in Frappe's dynamic-link check.
+	var userPermissionsInstalled bool
+	if err := tx.QueryRowContext(ctx, `SELECT to_regclass('"tabUser Permission"') IS NOT NULL`).Scan(&userPermissionsInstalled); err != nil {
+		return "", err
+	}
+	if userPermissionsInstalled {
+		if err := tx.QueryRowContext(ctx, `
+			SELECT EXISTS (SELECT 1 FROM "tabUser Permission" WHERE "allow" = $1 AND for_value = $2)
+		`, doctype, name).Scan(&hasLinks); err != nil {
+			return "", err
+		}
+		if hasLinks {
+			return "", ErrLinkedDocument
+		}
 	}
 
 	if _, err := tx.ExecContext(ctx, `DELETE FROM `+meta.Table+` WHERE "name" = $1`, name); err != nil {

@@ -447,3 +447,13 @@ Repeat with identical user and company names on a different site.
 Start with static Links on parent records. Tree descendants,
 Dynamic Links, child-row restrictions, default selection and
 document sharing have separate scope.
+
+
+## M4 permission DocTypes
+
+Approved correction. Install the Core permission definitions through site
+model sync. Store Has Role under User and DocPerm under DocType. Store
+Custom DocPerm and User Permission as named records. Use a fresh
+development database. Verify the metadata, parent relationships and state
+after repeat bootstrap against the pinned Frappe oracle. Replay the
+existing permissions scenarios and exercise administration through Desk.

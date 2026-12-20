@@ -30,8 +30,8 @@ func (engine *Engine) restrictions(ctx context.Context, tx *sql.Tx, site, actor,
 		reference = doctype
 	}
 	rows, err := tx.QueryContext(ctx, `
-		SELECT "allow", for_value, applicable_for FROM "tabUser Permission"
-		WHERE "user" = $1 AND applicable_for IN ('', $2, $3)
+		SELECT "allow", for_value, COALESCE(applicable_for, '') FROM "tabUser Permission"
+		WHERE "user" = $1 AND (apply_to_all_doctypes = 1 OR applicable_for IN ($2, $3))
 		ORDER BY "allow", applicable_for, for_value
 	`, actor, doctype, reference)
 	if err != nil {
@@ -89,7 +89,7 @@ func (engine *Engine) UserPermissions(ctx context.Context, site, actor, user str
 		return nil, ErrInvalid
 	}
 	rows, err := engine.db.QueryContext(ctx, `
-		SELECT "allow", for_value, applicable_for FROM "tabUser Permission"
+		SELECT "allow", for_value, COALESCE(applicable_for, '') FROM "tabUser Permission"
 		WHERE "user" = $1 ORDER BY "allow", applicable_for, for_value
 	`, user)
 	if err != nil {
@@ -117,39 +117,66 @@ func (engine *Engine) SetUserPermission(ctx context.Context, site, actor string,
 		return ErrInvalid
 	}
 
-	args := []any{rule.User, rule.Allow, rule.ForValue, rule.ApplicableFor}
-	if !allowed {
-		_, err := engine.db.ExecContext(ctx, `
-			DELETE FROM "tabUser Permission" WHERE "user" = $1 AND "allow" = $2 AND for_value = $3 AND applicable_for = $4
-		`, args...)
-		return err
-	}
-
 	tx, err := engine.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	meta, err := regularDocType(ctx, tx, rule.Allow)
-	if err != nil {
-		return err
-	}
-	if rule.ApplicableFor != "" && rule.ApplicableFor != rule.Allow {
-		if _, err := regularDocType(ctx, tx, rule.ApplicableFor); err != nil {
+	if allowed {
+		// Keep the target available until the User Permission is committed.
+		// Acquire this before the User lock, as DocType administration does.
+		meta, err := regularDocType(ctx, tx, rule.Allow)
+		if err != nil {
+			return err
+		}
+		if rule.ApplicableFor != "" && rule.ApplicableFor != rule.Allow {
+			if _, err := regularDocType(ctx, tx, rule.ApplicableFor); err != nil {
+				return err
+			}
+		}
+		var target string
+		err = tx.QueryRowContext(ctx, `SELECT "name" FROM `+meta.Table+` WHERE "name" = $1 FOR KEY SHARE`, rule.ForValue).Scan(&target)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrInvalid
+		}
+		if err != nil {
 			return err
 		}
 	}
-	var exists bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM `+meta.Table+` WHERE "name" = $1)`, rule.ForValue).Scan(&exists); err != nil {
+	// Manage named User Permission records in the same transaction as the
+	// validation. Lock the User so concurrent requests cannot add duplicates.
+	var user string
+	if err := tx.QueryRowContext(ctx, `SELECT name FROM "tabUser" WHERE name = $1 FOR UPDATE`, rule.User).Scan(&user); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrInvalid
+		}
 		return err
 	}
-	if !exists {
-		return ErrInvalid
+	var savedName string
+	err = tx.QueryRowContext(ctx, `
+		SELECT name FROM "tabUser Permission"
+		WHERE "user" = $1 AND "allow" = $2 AND for_value = $3 AND COALESCE(applicable_for, '') = $4
+	`, rule.User, rule.Allow, rule.ForValue, rule.ApplicableFor).Scan(&savedName)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if !allowed {
+		if savedName != "" {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM "tabUser Permission" WHERE name = $1`, savedName); err != nil {
+				return err
+			}
+		}
+		return tx.Commit()
+	}
+	if savedName != "" {
+		return tx.Commit()
 	}
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO "tabUser Permission" ("user", "allow", for_value, applicable_for)
-		VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING
-	`, args...); err != nil {
+		INSERT INTO "tabUser Permission" (name, owner, modified_by, creation, modified, "user", "allow",
+		    for_value, applicable_for, apply_to_all_doctypes)
+		VALUES (gen_random_uuid()::text, $5, $5, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, $1, $2,
+		    $3, NULLIF($4, ''), ($4 = '')::integer)
+	`, rule.User, rule.Allow, rule.ForValue, rule.ApplicableFor, actor); err != nil {
 		return err
 	}
 	return tx.Commit()

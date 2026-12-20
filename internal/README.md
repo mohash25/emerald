@@ -30,7 +30,7 @@ authenticates the actor before handing the request to the API.
 | API | Update an existing resource over HTTP | [api/resource_update.go](api/resource_update.go) |
 | API | Create a resource over HTTP | [api/resource_create.go](api/resource_create.go) |
 | Schema | Import DocType JSON and synchronize its PostgreSQL table | [schema/sync.go](schema/sync.go) |
-| Schema | Initialize permission storage during site setup | [schema/permissions.go](schema/permissions.go) · [permissions.sql](schema/permissions.sql) |
+| Schema | Install permission DocTypes during site setup | [schema/permissions.go](schema/permissions.go) · [Core definitions](core/doctype) |
 | Permission | Authorize record operations and resolve the actor's effective role grants | [permission/permissions.go](permission/permissions.go) |
 | Permission | Grant or revoke role membership and DocType access | [permission/permission_manager.go](permission/permission_manager.go) |
 | Permission | Manage and apply User Permissions for records and Links | [permission/user_permission.go](permission/user_permission.go) |

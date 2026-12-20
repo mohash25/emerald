@@ -1,0 +1,14 @@
+{
+  "doctype": "DocType",
+  "name": "Role",
+  "module": "Core",
+  "fields": [
+    {
+      "fieldname": "role_name",
+      "fieldtype": "Data",
+      "label": "Role Name",
+      "reqd": 1
+    }
+  ],
+  "autoname": "field:role_name"
+}

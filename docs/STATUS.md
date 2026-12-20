@@ -195,3 +195,10 @@ now cover static Links on parent records. Desk can add or remove
 company restrictions, including one that applies to a named DocType.
 See [COMPATIBILITY](COMPATIBILITY.md#user-permissions-for-linked-records)
 for the oracle, PostgreSQL and browser evidence.
+
+
+User Permissions were committed as `67f0342`. The permission model
+correction installs Core metadata on a fresh site and stores permission
+rules as documents and child rows. The development bootstrap contains
+no upgrade path for the earlier prototype tables. See
+[COMPATIBILITY](COMPATIBILITY.md#permission-doctypes) for the model checks.

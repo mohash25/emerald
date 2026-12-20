@@ -1,0 +1,53 @@
+{
+  "doctype": "DocType",
+  "name": "User Permission",
+  "module": "Core",
+  "fields": [
+    {
+      "fieldname": "user",
+      "fieldtype": "Link",
+      "label": "User",
+      "options": "User",
+      "reqd": 1
+    },
+    {
+      "fieldname": "allow",
+      "fieldtype": "Link",
+      "label": "Allow",
+      "options": "DocType",
+      "reqd": 1
+    },
+    {
+      "fieldname": "for_value",
+      "fieldtype": "Dynamic Link",
+      "label": "For Value",
+      "options": "allow",
+      "reqd": 1
+    },
+    {
+      "fieldname": "is_default",
+      "fieldtype": "Check",
+      "label": "Is Default",
+      "default": "0"
+    },
+    {
+      "fieldname": "apply_to_all_doctypes",
+      "fieldtype": "Check",
+      "label": "Apply To All Doctypes",
+      "default": "1"
+    },
+    {
+      "fieldname": "applicable_for",
+      "fieldtype": "Link",
+      "label": "Applicable For",
+      "options": "DocType"
+    },
+    {
+      "fieldname": "hide_descendants",
+      "fieldtype": "Check",
+      "label": "Hide Descendants",
+      "default": "0"
+    }
+  ],
+  "title_field": "user"
+}

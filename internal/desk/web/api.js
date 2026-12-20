@@ -6,6 +6,7 @@ const errors = new Map(Object.entries({
   CSRFTokenError: "Refresh the page before trying again.",
   DoesNotExistError: "The requested DocType or record could not be found.",
   DuplicateEntryError: "A DocType with this name already exists.",
+  LinkExistsError: "This record is linked to another document.",
   LinkValidationError: "Select an existing record for the Link field.",
   MandatoryError: "Fill in all required fields.",
   NotImplementedError: "This form is unavailable in the demo.",

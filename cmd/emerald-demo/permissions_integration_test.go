@@ -44,17 +44,6 @@ func TestRolePermissionsOracle(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { db.Close() })
-		if host == "permissions.test" {
-			// Simulate a database initialized by the preview before the table rename.
-			if _, err := db.ExecContext(ctx, `
-				CREATE TABLE emerald_role_member (actor text NOT NULL, role text NOT NULL, PRIMARY KEY (actor, role));
-				CREATE TABLE emerald_custom_docperm (doctype text PRIMARY KEY, rules jsonb NOT NULL);
-				INSERT INTO emerald_role_member VALUES ('purchaser@example.test', 'Legacy Reader');
-				INSERT INTO emerald_custom_docperm VALUES ('Permission Source', '[{"role":"Legacy Reader","read":1}]')
-			`); err != nil {
-				t.Fatal(err)
-			}
-		}
 		router, err := buildDemo(ctx, db, host, adminToken, readerToken, nil, []byte(target), []byte(source))
 		if err != nil {
 			t.Fatal(err)
@@ -118,12 +107,6 @@ func TestRolePermissionsOracle(t *testing.T) {
 	}
 
 	address := "http://" + primaryHost + api.PermissionsPath
-	legacyKey := url.Values{"user": {demoReader}, "role": {"Legacy Reader"}, "doctype": {"Permission Source"}}
-	legacy, status := requestDemo(t, ctx, router, http.MethodGet, address+"?"+legacyKey.Encode(), adminToken, "")
-	var settings struct{ Assigned, Read bool }
-	if err := json.Unmarshal(legacy.Message, &settings); status != http.StatusOK || err != nil || !settings.Assigned || !settings.Read {
-		t.Fatalf("permission data did not survive the table rename: HTTP %d %s (%v)", status, legacy.Message, err)
-	}
 	const selectGrant = `{"user":"purchaser@example.test","role":"Purchasing User","doctype":"Permission Target","assigned":true,"select":true}`
 	const readGrant = `{"user":"purchaser@example.test","role":"Purchasing User","doctype":"Permission Target","assigned":true,"read":true}`
 	const revoke = `{"user":"purchaser@example.test","role":"Purchasing User","doctype":"Permission Target","assigned":true}`
@@ -136,7 +119,7 @@ func TestRolePermissionsOracle(t *testing.T) {
 	}
 
 	check("before", observe(router, primaryHost, name))
-	_, status = requestDemo(t, ctx, router, http.MethodPut, address, readerToken, readGrant)
+	_, status := requestDemo(t, ctx, router, http.MethodPut, address, readerToken, readGrant)
 	if status != http.StatusForbidden {
 		t.Fatalf("ordinary user could edit permission rules: HTTP %d", status)
 	}

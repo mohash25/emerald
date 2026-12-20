@@ -1,0 +1,16 @@
+{
+  "doctype": "DocType",
+  "name": "Has Role",
+  "module": "Core",
+  "fields": [
+    {
+      "fieldname": "role",
+      "fieldtype": "Link",
+      "label": "Role",
+      "options": "Role",
+      "reqd": 1
+    }
+  ],
+  "istable": 1,
+  "autoname": "hash"
+}

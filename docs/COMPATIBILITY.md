@@ -582,14 +582,9 @@ DocType names mapped across runtimes. The test also rejected a permission
 edit by the reader and verified that a grant on another site with the
 same DocType and user did not affect the local site. Chrome verified
 administrator grant and revocation from Desk with a separate, active
-reader session. The local role editor is an Emerald method. It stores
-role assignments in `tabHas Role` and copies the base permission rules
-into `tabCustom DocPerm` on first save without altering the DocType
-source. The two table names follow Frappe. Emerald keeps one JSON
-rule set per DocType in the custom table. Site schema setup renames the
-earlier preview tables in one transaction and preserves existing data.
-The PostgreSQL test covers the rename. Permission evaluation starts
-after schema setup.
+reader session. The local role editor is an Emerald method. It creates
+custom rules on first save and leaves the DocType source definition intact.
+See [Permission DocTypes](#permission-doctypes) for the current storage.
 
 This slice edits a user's role assignment and the role's unrestricted
 level-zero Read and Select rules. The trusted site configuration selects
@@ -677,3 +672,31 @@ list requests still return the allowed records.
 
 Replay with `EMERALD_USER_PERMISSION_ORACLE`, `EMERALD_USER_PERMISSION_DSN`
 and `EMERALD_USER_PERMISSION_SITE_B_DSN`.
+
+
+### Permission DocTypes
+
+The pinned Frappe oracle verified the Core definitions and saved records.
+`User.roles` contains `Has Role` child records and `DocType.permissions`
+contains `DocPerm` child records. `Custom DocPerm` and `User Permission`
+have their own document names. `Custom DocPerm.parent` identifies the
+DocType, and `User Permission.for_value` is a Dynamic Link controlled by
+`allow`. Deletion of a record referenced by a User Permission returned
+HTTP 417 `LinkExistsError`.
+
+Emerald's fresh-site setup synchronizes its Core definitions through the
+schema layer. The document reader hydrated both child relationships,
+and Desk administration wrote individual permission documents. PostgreSQL
+verified the metadata, row relationships, record identities, first custom
+override, a second bootstrap and the linked-target deletion result.
+The existing role and User Permission differential cases used the new
+storage. Chrome verified adding and changing a restriction from Desk.
+
+The built-in definitions cover the permission-related fields of these
+models. In this slice, the demo supplies User identities and the
+permission managers own mutations to these system records. General
+User administration and Frappe's complete Core metadata and lifecycle
+remain separate. Use a fresh development database for this schema.
+
+Replay with `EMERALD_PERMISSION_MODEL_DSN` and
+`EMERALD_PERMISSION_MODEL_ORACLE`.

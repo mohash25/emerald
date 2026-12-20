@@ -55,6 +55,10 @@ installed interpreter, dependencies and pinned Frappe checkout under
 .cache/reference and leave the original bench's sites, services and data alone.
 The oracle is framework-only; source review is not runtime parity.
 Preserve unknown metadata, raw/effective distinctions, Frappe paths and patches.
+During development, verify model changes on a fresh site. Add compatibility
+migrations for an earlier Emerald schema only when the user identifies
+existing data that must be kept. Preserve Frappe's app migration contracts
+as framework behavior.
 Use explicit site/actor/transaction context, permission-aware reads, parameterized
 SQL and exact decimals where required. Go/Gin/PostgreSQL application code and
 JavaScript/Goja SDK; no Python product compatibility. Python reference tooling

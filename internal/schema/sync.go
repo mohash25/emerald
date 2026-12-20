@@ -121,6 +121,9 @@ func (syncer *Synchronizer) sync(ctx context.Context, def definition, authorizeC
 		if err := storeDefinition(ctx, tx, def); err != nil {
 			return fmt.Errorf("register definition: %w", err)
 		}
+		if err := syncBasePermissions(ctx, tx, def.name); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }

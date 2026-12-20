@@ -1,0 +1,20 @@
+{
+  "doctype": "DocType",
+  "name": "User",
+  "module": "Core",
+  "fields": [
+    {
+      "fieldname": "email",
+      "fieldtype": "Data",
+      "label": "Email",
+      "options": "Email",
+      "reqd": 1
+    },
+    {
+      "fieldname": "roles",
+      "fieldtype": "Table",
+      "label": "Roles",
+      "options": "Has Role"
+    }
+  ]
+}

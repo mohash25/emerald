@@ -84,6 +84,8 @@ func writeResourceError(w http.ResponseWriter, err error) {
 		status, kind = http.StatusExpectationFailed, "TimestampMismatchError"
 	case errors.Is(err, document.ErrMandatoryField):
 		status, kind = http.StatusExpectationFailed, "MandatoryError"
+	case errors.Is(err, document.ErrLinkedDocument):
+		status, kind = http.StatusExpectationFailed, "LinkExistsError"
 	case errors.Is(err, document.ErrInvalidLink):
 		status, kind = http.StatusExpectationFailed, "LinkValidationError"
 	case errors.Is(err, document.ErrInvalidSelect), errors.Is(err, schema.ErrInvalidTableTarget), errors.Is(err, schema.ErrInvalidLinkTarget):

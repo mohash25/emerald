@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"slices"
 
 	"emerald/internal/metadata"
 )
@@ -62,23 +63,17 @@ func (engine *Engine) settings(ctx context.Context, site, actor string, key Sett
 	if err != nil {
 		return Settings{}, err
 	}
-	var raw []byte
 	if save {
-		// Copy base permissions on first edit, as in setup_custom_perms in
-		// pinned Frappe frappe/permissions.py. The row lock keeps edits to
-		// different roles on the same DocType from overwriting each other.
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO "tabCustom DocPerm" (doctype, rules)
-			SELECT "name", COALESCE(NULLIF("source_json"::jsonb->'permissions', 'null'::jsonb), '[]'::jsonb)
-			FROM "tabDocType" WHERE "name" = $1 ON CONFLICT (doctype) DO NOTHING
-		`, key.DocType); err != nil {
+		var name string
+		if err := tx.QueryRowContext(ctx, `SELECT name FROM "tabDocType" WHERE name = $1 FOR UPDATE`, key.DocType).Scan(&name); err != nil {
 			return Settings{}, err
 		}
-		err = tx.QueryRowContext(ctx, `SELECT rules FROM "tabCustom DocPerm" WHERE doctype = $1 FOR UPDATE`, key.DocType).Scan(&raw)
-	} else {
-		err = tx.QueryRowContext(ctx, effectiveRules, key.DocType).Scan(&raw)
+		if err := copyDocPerm(ctx, tx, key.DocType, actor); err != nil {
+			return Settings{}, err
+		}
 	}
-	if err != nil {
+	var raw []byte
+	if err := tx.QueryRowContext(ctx, effectiveRules, key.DocType).Scan(&raw); err != nil {
 		return Settings{}, err
 	}
 	var rules []json.RawMessage
@@ -92,7 +87,7 @@ func (engine *Engine) settings(ctx context.Context, site, actor string, key Sett
 	if !save {
 		key = matching.settings(key)
 		err := tx.QueryRowContext(ctx, `
-			SELECT EXISTS (SELECT 1 FROM "tabHas Role" WHERE actor = $1 AND role = $2)
+			SELECT EXISTS (SELECT 1 FROM "tabHas Role" WHERE parent = $1 AND parenttype = 'User' AND parentfield = 'roles' AND role = $2)
 		`, key.User, key.Role).Scan(&key.Assigned)
 		if err != nil {
 			return Settings{}, err
@@ -110,22 +105,18 @@ func (engine *Engine) settings(ctx context.Context, site, actor string, key Sett
 			return Settings{}, ErrInvalid
 		}
 	}
+	original := slices.Clone(rules)
 	rules, err = matching.update(rules, key)
 	if err != nil {
 		return Settings{}, err
 	}
-	raw, err = json.Marshal(rules)
-	if err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO "tabRole" (name, role_name) VALUES ($1, $1) ON CONFLICT (name) DO NOTHING`, key.Role); err != nil {
 		return Settings{}, err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE "tabCustom DocPerm" SET rules = $1::jsonb WHERE doctype = $2`, string(raw), key.DocType); err != nil {
+	if err := assignRole(ctx, tx, key, actor); err != nil {
 		return Settings{}, err
 	}
-	query := `DELETE FROM "tabHas Role" WHERE actor = $1 AND role = $2`
-	if key.Assigned {
-		query = `INSERT INTO "tabHas Role" (actor, role) VALUES ($1, $2) ON CONFLICT DO NOTHING`
-	}
-	if _, err := tx.ExecContext(ctx, query, key.User, key.Role); err != nil {
+	if err := saveCustomDocPerm(ctx, tx, key.DocType, actor, original, rules); err != nil {
 		return Settings{}, err
 	}
 	matching, err = findRoleRows(rules, key.Role, key.Level)

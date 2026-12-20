@@ -1,0 +1,14 @@
+{
+  "doctype": "DocType",
+  "name": "DocType",
+  "module": "Core",
+  "fields": [
+    {
+      "fieldname": "permissions",
+      "fieldtype": "Table",
+      "label": "Permissions",
+      "options": "DocPerm"
+    }
+  ],
+  "autoname": "Prompt"
+}

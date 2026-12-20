@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 
+	"emerald/internal/core"
 	"emerald/internal/document"
 	"emerald/internal/metadata"
 )
@@ -71,6 +72,9 @@ func (engine *Engine) LinkList(ctx context.Context, tx *sql.Tx, site, actor, doc
 }
 
 func (engine *Engine) list(ctx context.Context, tx *sql.Tx, site, actor, doctype, reference string) (document.ListAccess, error) {
+	if doctype == "DocType" || doctype == "DocField" {
+		return document.ListAccess{}, document.ErrUnsupportedDocType
+	}
 	grant, err := engine.resolve(ctx, tx, site, actor, doctype)
 	if err != nil || !grant.read && !grant.selectRecord {
 		return document.ListAccess{}, err
@@ -94,6 +98,9 @@ func (engine *Engine) Form(ctx context.Context, tx *sql.Tx, site, actor, doctype
 
 // FormFieldAccess returns the actor's write levels in the form snapshot.
 func (engine *Engine) FormFieldAccess(ctx context.Context, tx *sql.Tx, site, actor, doctype string) (bool, []int, error) {
+	if core.IsPermissionDocType(doctype) {
+		return false, nil, nil
+	}
 	grant, err := engine.resolve(ctx, tx, site, actor, doctype)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil, metadata.ErrUnknownDocType
@@ -103,6 +110,9 @@ func (engine *Engine) FormFieldAccess(ctx context.Context, tx *sql.Tx, site, act
 
 // Create evaluates the DocType grant before a record exists.
 func (engine *Engine) Create(ctx context.Context, tx *sql.Tx, site, actor, doctype string) (document.CreateAccess, error) {
+	if core.IsPermissionDocType(doctype) {
+		return document.CreateAccess{}, nil
+	}
 	grant, err := engine.resolve(ctx, tx, site, actor, doctype)
 	if err != nil || !grant.create {
 		return document.CreateAccess{}, err
@@ -114,6 +124,9 @@ func (engine *Engine) Create(ctx context.Context, tx *sql.Tx, site, actor, docty
 // Update evaluates Write using the saved owner in the caller's transaction.
 func (engine *Engine) Update(ctx context.Context, tx *sql.Tx, site, actor string, doc document.Document) (document.UpdateAccess, error) {
 	doctype, _ := doc["doctype"].(string)
+	if core.IsPermissionDocType(doctype) {
+		return document.UpdateAccess{}, nil
+	}
 	grant, err := engine.resolve(ctx, tx, site, actor, doctype)
 	owner, _ := doc["owner"].(string)
 	if err != nil || !grant.write.permits(actor, owner) {
@@ -126,6 +139,9 @@ func (engine *Engine) Update(ctx context.Context, tx *sql.Tx, site, actor string
 // Delete evaluates Delete using the saved owner in the caller's transaction.
 func (engine *Engine) Delete(ctx context.Context, tx *sql.Tx, site, actor string, doc document.Document) (bool, error) {
 	doctype, _ := doc["doctype"].(string)
+	if core.IsPermissionDocType(doctype) {
+		return false, nil
+	}
 	grant, err := engine.resolve(ctx, tx, site, actor, doctype)
 	owner, _ := doc["owner"].(string)
 	if err != nil || !grant.delete.permits(actor, owner) {
@@ -135,10 +151,18 @@ func (engine *Engine) Delete(ctx context.Context, tx *sql.Tx, site, actor string
 	return restrictions.Allows(doc), err
 }
 
+// Frappe uses the complete custom rule set once any Custom DocPerm exists
+// for the DocType. Before the first override, read its DocPerm children.
 const effectiveRules = `
-	SELECT COALESCE(custom.rules, source."source_json"::jsonb->'permissions', '[]'::jsonb)
-	FROM "tabDocType" source LEFT JOIN "tabCustom DocPerm" custom ON custom.doctype = source."name"
-	WHERE source."name" = $1
+	SELECT COALESCE(
+		(SELECT jsonb_agg(to_jsonb(custom) ORDER BY custom.idx, custom.name)
+		 FROM "tabCustom DocPerm" custom WHERE custom.parent = dt.name),
+		(SELECT jsonb_agg(to_jsonb(base) ORDER BY base.idx, base.name)
+		 FROM "tabDocPerm" base WHERE base.parent = dt.name AND base.parenttype = 'DocType'
+		   AND base.parentfield = 'permissions'),
+		'[]'::jsonb
+	)
+	FROM "tabDocType" dt WHERE dt.name = $1
 `
 
 type rights struct {
@@ -175,7 +199,7 @@ func (engine *Engine) resolve(ctx context.Context, tx *sql.Tx, site, actor, doct
 	var raw, roleNames []byte
 	if err := tx.QueryRowContext(ctx, `
 		SELECT effective.rules, COALESCE(
-			(SELECT jsonb_agg(role) FROM "tabHas Role" WHERE actor = $2), '[]'::jsonb)
+			(SELECT jsonb_agg(role) FROM "tabHas Role" WHERE parent = $2 AND parenttype = 'User' AND parentfield = 'roles' ), '[]'::jsonb)
 		FROM (`+effectiveRules+`) AS effective(rules)
 	`, doctype, actor).Scan(&raw, &roleNames); err != nil {
 		return rights{}, fmt.Errorf("load role permissions for %q: %w", doctype, err)
