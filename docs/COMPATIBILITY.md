@@ -624,3 +624,28 @@ limits which records can be deleted.
 
 Replay with `EMERALD_WRITE_PERMISSION_ORACLE`, the two disposable
 permissions DSNs and `EMERALD_PERMISSION_REDIS_URL`.
+
+### Field permission levels
+
+The pinned Frappe v16.61.0 oracle verified that ordinary users can update
+level-zero values while unauthorized changes to existing protected
+parent and child values are restored. Read-only grants made those
+values visible without permitting changes. Write-only grants allowed
+a change while keeping the values out of the response. Frappe also
+requires a role's level-zero rule before adding its higher-level rule.
+
+Emerald replayed those outcomes on disposable PostgreSQL. It also
+verified that list projections and Link title lookup respect the field's
+Read level and that a grant never crosses sites. In two Chrome sessions,
+an administrator authored both DocTypes, assigned and revoked field
+grants, and the reader's parent and child controls reflected the grants.
+
+On create, Frappe reset an unauthorized protected parent value to its
+default but retained the submitted protected child value in the tested
+case. Emerald discards unauthorized protected input on both the parent
+and newly inserted child rows. This difference keeps the approved field
+restriction in effect. Desk uses an Emerald metadata property for
+writable levels. A child row uses the parent's levels.
+
+Replay with `EMERALD_FIELD_PERMISSION_ORACLE`,
+`EMERALD_FIELD_PERMISSION_DSN` and `EMERALD_FIELD_PERMISSION_SITE_B_DSN`.

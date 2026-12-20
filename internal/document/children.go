@@ -21,7 +21,7 @@ const childRowsWhere = ` WHERE "parent" = $1 AND "parenttype" = $2 AND "parentfi
 
 // saveChildren synchronizes supplied Table fields within the parent's transaction.
 // Existing names are accepted only from the current parent and field.
-func saveChildren(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType, parent, actor string, required map[string]bool, levels []int, input map[string]json.RawMessage, insert bool) error {
+func saveChildren(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType, parent, actor string, required map[string]bool, access CreateAccess, input map[string]json.RawMessage, insert bool) error {
 	for _, field := range meta.Fields {
 		if !field.IsTable() {
 			continue
@@ -30,8 +30,8 @@ func saveChildren(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType, 
 			return ErrUnsupportedDocType
 		}
 		raw, supplied := input[field.Name]
-		if supplied && (field.Masked || (field.PermLevel != 0 && !slices.Contains(levels, field.PermLevel))) {
-			if insert {
+		if supplied && (field.Masked || (field.PermLevel != 0 && !slices.Contains(access.PermLevels, field.PermLevel))) {
+			if insert && (field.Masked || !access.DiscardRestrictedFields) {
 				return ErrCreatePermissionDenied
 			}
 			supplied = false
@@ -47,14 +47,14 @@ func saveChildren(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType, 
 			return ErrUnsupportedDocType
 		}
 		link := childLink{parent: parent, parentType: meta.Name, field: field.Name}
-		if err := saveChildTable(ctx, tx, child, link, actor, levels, raw, supplied, required[field.Name]); err != nil {
+		if err := saveChildTable(ctx, tx, child, link, actor, access, raw, supplied, required[field.Name]); err != nil {
 			return fmt.Errorf("save child table %q: %w", field.Name, err)
 		}
 	}
 	return nil
 }
 
-func saveChildTable(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType, link childLink, actor string, levels []int, raw json.RawMessage, supplied, required bool) error {
+func saveChildTable(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType, link childLink, actor string, access CreateAccess, raw json.RawMessage, supplied, required bool) error {
 	relation := []any{link.parent, link.parentType, link.field}
 	current, err := queryDocuments(ctx, tx, meta.Name, "SELECT * FROM "+meta.Table+childRowsWhere, relation...)
 	if err != nil {
@@ -97,7 +97,7 @@ func saveChildTable(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType
 		}
 		link.index = index + 1
 		if name == "" {
-			columns, values, err := buildInsertFields(meta, properties, CreateAccess{PermLevels: levels}, input)
+			columns, values, err := buildInsertFields(meta, properties, access, input)
 			if err != nil {
 				return err
 			}
@@ -111,7 +111,7 @@ func saveChildTable(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType
 			return ErrInvalidRequest
 		}
 		delete(remaining, name)
-		if _, err := saveDocumentFields(ctx, tx, meta, properties, row, UpdateAccess{PermLevels: levels}, actor, name, input); err != nil {
+		if _, err := saveDocumentFields(ctx, tx, meta, properties, row, UpdateAccess{PermLevels: access.PermLevels}, actor, name, input); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, "UPDATE "+meta.Table+` SET "idx" = $4`+childRowsWhere+` AND "name" = $5`,

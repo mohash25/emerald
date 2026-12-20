@@ -25,6 +25,9 @@ var (
 type UpdateAccess struct {
 	Allowed    bool
 	PermLevels []int
+
+	// DiscardRestrictedNewFields drops inaccessible inputs on added rows.
+	DiscardRestrictedNewFields bool
 }
 
 // UpdatePolicy checks write access against the locked, current record.
@@ -86,7 +89,8 @@ func (reader *Reader) Update(ctx context.Context, site, actor, doctype, name str
 	}
 	var children map[string]metadata.StoredDocType
 	if slices.ContainsFunc(meta.Fields, metadata.StoredField.IsTable) {
-		if err := saveChildren(ctx, tx, meta, name, actor, properties.Required, access.PermLevels, input, false); err != nil {
+		childAccess := CreateAccess{PermLevels: access.PermLevels, DiscardRestrictedFields: access.DiscardRestrictedNewFields}
+		if err := saveChildren(ctx, tx, meta, name, actor, properties.Required, childAccess, input, false); err != nil {
 			return UpdateResult{}, err
 		}
 		updated, children, err = loadFromDB(ctx, tx, meta, name)

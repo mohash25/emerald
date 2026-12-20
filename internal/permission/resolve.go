@@ -18,7 +18,7 @@ const effectiveRules = `
 
 type rights struct {
 	read, selectRecord, readAll, selectAll bool
-	readLevels                             []int
+	readLevels, writeLevels                []int
 	create                                 bool
 	write, delete                          recordGrant
 }
@@ -39,7 +39,7 @@ func (grant recordGrant) permits(actor string, owner string) bool {
 	return grant.allowed && (grant.unrestricted || strings.EqualFold(actor, owner))
 }
 
-// resolve applies level-zero role grants using the rules in the pinned
+// resolve applies record and field-level grants using the rules in the pinned
 // Frappe frappe/permissions.py get_role_permissions function.
 func (engine *Engine) resolve(ctx context.Context, tx *sql.Tx, site, actor, doctype string) (rights, error) {
 	if site != engine.site || !validIdentity(actor) {
@@ -68,17 +68,23 @@ func (engine *Engine) resolve(ctx context.Context, tx *sql.Tx, site, actor, doct
 	if admin {
 		result.read, result.selectRecord, result.readAll, result.selectAll, result.create = true, true, true, true, true
 		result.write, result.delete = recordGrant{true, true}, recordGrant{true, true}
+		levels, err := administratorFieldLevels(ctx, tx, doctype)
+		result.readLevels, result.writeLevels = levels, levels
+		return result, err
 	}
 	membership := map[string]bool{"All": true}
 	for _, role := range roles {
 		membership[role] = true
 	}
 	for _, rule := range rules {
-		if !admin && !membership[rule.Role] {
+		if !membership[rule.Role] {
 			continue
 		}
-		if rule.Level > 0 && (rule.Read != 0 || admin) {
+		if rule.Level > 0 && rule.Read != 0 {
 			result.readLevels = append(result.readLevels, rule.Level)
+		}
+		if rule.Level > 0 && rule.Write != 0 {
+			result.writeLevels = append(result.writeLevels, rule.Level)
 		}
 		if rule.Level != 0 {
 			continue
@@ -92,4 +98,30 @@ func (engine *Engine) resolve(ctx context.Context, tx *sql.Tx, site, actor, doct
 		result.delete.add(rule.Delete != 0, rule.OwnerOnly != 0)
 	}
 	return result, nil
+}
+
+// The configured administrator can access levels used by the parent and its
+// child fields even when a newly authored DocType has no rules for those levels.
+func administratorFieldLevels(ctx context.Context, tx *sql.Tx, doctype string) ([]int, error) {
+	rows, err := tx.QueryContext(ctx, `
+		SELECT DISTINCT field.permlevel FROM "tabDocField" field
+		WHERE field.parenttype = 'DocType' AND field.parentfield = 'fields' AND field.permlevel > 0
+		  AND (field.parent = $1 OR field.parent IN (
+			SELECT "options" FROM "tabDocField" WHERE parent = $1 AND parenttype = 'DocType'
+			  AND parentfield = 'fields' AND fieldtype = 'Table'
+		  ))
+	`, doctype)
+	if err != nil {
+		return nil, fmt.Errorf("load administrator field levels: %w", err)
+	}
+	defer rows.Close()
+	var levels []int
+	for rows.Next() {
+		var level int
+		if err := rows.Scan(&level); err != nil {
+			return nil, err
+		}
+		levels = append(levels, level)
+	}
+	return levels, rows.Err()
 }

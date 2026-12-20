@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strconv"
 
 	"emerald/internal/document"
 	"emerald/internal/permission"
@@ -36,8 +37,16 @@ func NewPermissionsHandler(resolve ResolveDocumentRequest) http.Handler {
 				writeJSON(w, http.StatusOK, []byte(`{"message":true}`))
 				return
 			}
+			level := 0
+			if query.Has("permlevel") {
+				level, err = strconv.Atoi(query.Get("permlevel"))
+				if err != nil {
+					writeResourceError(w, permission.ErrInvalid)
+					return
+				}
+			}
 			result, err = engine.Settings(r.Context(), scope.Site, scope.Actor, permission.Settings{
-				User: query.Get("user"), Role: query.Get("role"), DocType: query.Get("doctype"),
+				User: query.Get("user"), Role: query.Get("role"), DocType: query.Get("doctype"), Level: level,
 			})
 		} else {
 			var draft *permission.Settings

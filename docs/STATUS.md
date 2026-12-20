@@ -181,3 +181,10 @@ govern Create, Write and Delete on configured sites. Desk can grant
 owner-only Write or Delete, and revocation applies to the next save.
 See [COMPATIBILITY](COMPATIBILITY.md#stored-write-permissions) for
 oracle, PostgreSQL, Redis and Chrome evidence.
+
+Stored write permissions were committed as `86322ce`.
+[Field permission levels](PLAN.md#m4-field-permission-levels) now work
+for parent records and child rows. Desk can author a field's level and
+grant Read or Write for that level. See
+[COMPATIBILITY](COMPATIBILITY.md#field-permission-levels) for oracle,
+PostgreSQL and browser evidence and the new-child input difference.

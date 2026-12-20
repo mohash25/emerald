@@ -16,22 +16,23 @@ var (
 // DocType form. Source properties such as executable client assets stay in
 // the raw catalog and are outside this response.
 type FormDocType struct {
-	Doctype       string           `json:"doctype"`
-	Name          string           `json:"name"`
-	Module        string           `json:"module,omitempty"`
-	Autoname      string           `json:"autoname,omitempty"`
-	TitleField    string           `json:"title_field,omitempty"`
-	Custom        int              `json:"custom"`
-	IsTable       int              `json:"istable"`
-	IsSingle      int              `json:"issingle"`
-	IsVirtual     int              `json:"is_virtual"`
-	IsSubmittable int              `json:"is_submittable"`
-	Fields        []FormField      `json:"fields"`
-	Permissions   []FormPermission `json:"permissions"`
-	Actions       []struct{}       `json:"actions"`
-	Links         []struct{}       `json:"links"`
-	States        []struct{}       `json:"states"`
-	MaskedFields  []string         `json:"masked_fields"`
+	Doctype         string           `json:"doctype"`
+	Name            string           `json:"name"`
+	Module          string           `json:"module,omitempty"`
+	Autoname        string           `json:"autoname,omitempty"`
+	TitleField      string           `json:"title_field,omitempty"`
+	Custom          int              `json:"custom"`
+	IsTable         int              `json:"istable"`
+	IsSingle        int              `json:"issingle"`
+	IsVirtual       int              `json:"is_virtual"`
+	IsSubmittable   int              `json:"is_submittable"`
+	Fields          []FormField      `json:"fields"`
+	Permissions     []FormPermission `json:"permissions"`
+	Actions         []struct{}       `json:"actions"`
+	Links           []struct{}       `json:"links"`
+	States          []struct{}       `json:"states"`
+	MaskedFields    []string         `json:"masked_fields"`
+	WritePermLevels []int            `json:"emerald_write_permlevels,omitempty"`
 }
 
 // FormChild is the DocType relationship used by the Desk client's model cache.

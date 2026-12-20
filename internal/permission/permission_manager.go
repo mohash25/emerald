@@ -5,17 +5,19 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"math"
 
 	"emerald/internal/metadata"
 )
 
-// Settings controls a user's role assignment and the role's level-zero
+// Settings controls a user's role assignment and the role's
 // permissions on a regular DocType. The rule applies to all users in the role.
 // Omitted write options preserve the stored grants for older clients.
 type Settings struct {
 	User     string     `json:"user"`
 	Role     string     `json:"role"`
 	DocType  string     `json:"doctype"`
+	Level    int        `json:"permlevel,omitempty"`
 	Assigned bool       `json:"assigned"`
 	Read     bool       `json:"read"`
 	Select   bool       `json:"select"`
@@ -38,7 +40,10 @@ func (engine *Engine) settings(ctx context.Context, site, actor string, key Sett
 	if !engine.CanManage(site, actor) {
 		return Settings{}, ErrDenied
 	}
-	if !validIdentity(key.User) || !validIdentity(key.Role) || key.Role == "All" || !validIdentity(key.DocType) {
+	if !validIdentity(key.User) || !validIdentity(key.Role) || key.Role == "All" || !validIdentity(key.DocType) || key.Level < 0 || key.Level > math.MaxInt32 {
+		return Settings{}, ErrInvalid
+	}
+	if save && key.Level > 0 && (key.Select || key.Create != nil || key.Delete != nil || (key.Write != nil && key.Write.OwnerOnly)) {
 		return Settings{}, ErrInvalid
 	}
 	options := sql.TxOptions{ReadOnly: !save, Isolation: sql.LevelRepeatableRead}
@@ -80,7 +85,7 @@ func (engine *Engine) settings(ctx context.Context, site, actor string, key Sett
 	if err := json.Unmarshal(raw, &rules); err != nil {
 		return Settings{}, err
 	}
-	matching, err := findRoleRows(rules, key.Role)
+	matching, err := findRoleRows(rules, key.Role, key.Level)
 	if err != nil {
 		return Settings{}, err
 	}
@@ -93,6 +98,17 @@ func (engine *Engine) settings(ctx context.Context, site, actor string, key Sett
 			return Settings{}, err
 		}
 		return key, tx.Commit()
+	}
+	if key.Level > 0 && (key.Read || (key.Write != nil && key.Write.Allowed)) {
+		base, err := findRoleRows(rules, key.Role, 0)
+		if err != nil {
+			return Settings{}, err
+		}
+		// Frappe validates that a role has a level-zero rule before higher
+		// rules can be granted. The higher rule alone never grants record access.
+		if base.regularIndex < 0 && base.ownedIndex < 0 {
+			return Settings{}, ErrInvalid
+		}
 	}
 	rules, err = matching.update(rules, key)
 	if err != nil {
@@ -112,7 +128,7 @@ func (engine *Engine) settings(ctx context.Context, site, actor string, key Sett
 	if _, err := tx.ExecContext(ctx, query, key.User, key.Role); err != nil {
 		return Settings{}, err
 	}
-	matching, err = findRoleRows(rules, key.Role)
+	matching, err = findRoleRows(rules, key.Role, key.Level)
 	if err != nil {
 		return Settings{}, err
 	}

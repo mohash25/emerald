@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
 	"strings"
 )
@@ -40,11 +41,12 @@ type DocTypeDraft struct {
 
 // DraftField describes a regular input supported by schema sync and the ORM.
 type DraftField struct {
-	Name     string `json:"fieldname"`
-	Type     string `json:"fieldtype"`
-	Label    string `json:"label"`
-	Required int    `json:"reqd,omitempty"`
-	Options  string `json:"options,omitempty"`
+	Name      string `json:"fieldname"`
+	Type      string `json:"fieldtype"`
+	Label     string `json:"label"`
+	Required  int    `json:"reqd,omitempty"`
+	PermLevel int    `json:"permlevel,omitempty"`
+	Options   string `json:"options,omitempty"`
 }
 
 // AuthorPolicy grants permission to create a DocType on the addressed site.
@@ -150,7 +152,7 @@ func validateDraft(draft DocTypeDraft) error {
 		validTitle = validTitle || (field.Name == draft.TitleField && field.Type == "Data")
 		if (!supported && !table) || (table && draft.IsChild != 0) || !draftField.MatchString(field.Name) || strings.TrimSpace(field.Label) == "" ||
 			field.Name == "__proto__" || field.Name == "constructor" || field.Name == "prototype" || field.Name == "autoname" ||
-			(field.Required != 0 && field.Required != 1) ||
+			(field.Required != 0 && field.Required != 1) || field.PermLevel < 0 || field.PermLevel > math.MaxInt32 ||
 			(field.Type == "Select" && (strings.TrimSpace(field.Options) == "" || field.Options == "[Select]" || field.Options == "Loading...")) ||
 			((table || link) && strings.TrimSpace(field.Options) == "") ||
 			(!table && !link && field.Type != "Select" && field.Options != "") {

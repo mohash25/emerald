@@ -4,7 +4,7 @@ import { element, runAction } from "../workspace/shell.js";
 import { watchRecord } from "./realtime.js";
 import { bindLinkSearch, showLink } from "./link.js";
 import { editChildTable, showChildTable } from "./children.js";
-import { changedInput, displayValue, fieldInput, fieldLabel, recordBody } from "./controls.js";
+import { canWriteField, changedInput, displayValue, fieldInput, fieldLabel, recordBody } from "./controls.js";
 
 export async function openForm(doctype, name, editing = false) {
   element("record-page").hidden = false;
@@ -16,6 +16,7 @@ export async function openForm(doctype, name, editing = false) {
 
   const [form, ...children] = await loadForm(doctype);
   const fields = form.fields;
+  const writeLevels = form.emerald_write_permlevels || [];
   const childFields = new Map(children.map(child => [child.name, child.fields]));
   if (name) {
     const record = await loadRecord(doctype, name);
@@ -23,7 +24,7 @@ export async function openForm(doctype, name, editing = false) {
       const cancel = element("cancel-edit");
       cancel.href = recordURL(doctype, name);
       cancel.hidden = false;
-      showEditor(doctype, fields, childFields, record);
+      showEditor(doctype, fields, childFields, writeLevels, record);
       return;
     }
     const edit = element("edit-record");
@@ -34,19 +35,22 @@ export async function openForm(doctype, name, editing = false) {
     if (record.docstatus?.rawJSON === "0" && childFields.size === 0) bindDelete(doctype, record.name);
     return;
   }
-  showEditor(doctype, fields, childFields);
+  showEditor(doctype, fields, childFields, writeLevels);
 }
 
-function showEditor(doctype, fields, childFields, record) {
+function showEditor(doctype, fields, childFields, writeLevels, record) {
   const inputs = [];
   const tables = [];
   const container = element("fields");
   for (const field of fields) {
     if (field.fieldtype === "Table") {
-      if (field.hidden || field.read_only || field.mask || field.permlevel !== 0) continue;
-      tables.push(editChildTable(container, field, childFields.get(field.options), record?.[field.fieldname] || []));
+      if (!canWriteField(field, writeLevels)) continue;
+      // Table writes replace the collection. Editing a hidden collection as
+      // though it were empty could remove rows the actor cannot see.
+      if (record && !Object.hasOwn(record, field.fieldname)) continue;
+      tables.push(editChildTable(container, field, childFields.get(field.options), record?.[field.fieldname] || [], writeLevels));
     } else {
-      const input = fieldInput(field, container, record);
+      const input = fieldInput(field, container, record, writeLevels);
       if (!input) continue;
       inputs.push(input);
       if (field.fieldtype === "Link") bindLinkSearch(doctype, field, input.input);

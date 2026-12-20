@@ -10,7 +10,7 @@ function action(label, handler) {
   return button;
 }
 
-export function editChildTable(container, field, fields, stored) {
+export function editChildTable(container, field, fields, stored, writeLevels) {
   const table = document.createElement("fieldset");
   table.className = "draft-field";
   const heading = document.createElement("legend");
@@ -37,7 +37,7 @@ export function editChildTable(container, field, fields, stored) {
     cells.className = "field-grid";
     const row = { name: record?.name, element, label, inputs: [] };
     for (const child of fields) {
-      const input = fieldInput(child, cells, record);
+      const input = fieldInput(child, cells, record, writeLevels);
       if (!input) continue;
       row.inputs.push(input);
       if (child.fieldtype === "Link") bindLinkSearch(field.options, child, input.input);

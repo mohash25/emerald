@@ -56,15 +56,28 @@ export function renderControl(field, container) {
   return input;
 }
 
-export function fieldInput(field, container, record) {
-  if (field.hidden || field.read_only || field.mask || field.permlevel !== 0) return null;
+export function canWriteField(field, writeLevels) {
+  return !field.hidden && !field.read_only && !field.mask &&
+    (field.permlevel === 0 || writeLevels.includes(field.permlevel));
+}
+
+export function fieldInput(field, container, record, writeLevels) {
+  const editable = canWriteField(field, writeLevels);
+  const stored = record?.[field.fieldname];
+  if (!editable && (field.hidden || field.mask || !field.permlevel || stored == null)) return null;
   const input = renderControl(field, container);
   if (!input) return null;
-  const stored = record?.[field.fieldname];
   if (stored != null) {
     if (input.type === "checkbox") input.checked = displayValue(field, stored) === "Yes";
     else input.value = stored === "" ? "" : displayValue(field, stored);
   }
+  if (!editable) {
+    input.disabled = true;
+    return null;
+  }
+  // An unreadable saved value can stay blank in an edit form. The server
+  // retains it unless the user explicitly enters a replacement.
+  if (record && field.permlevel > 0 && stored == null) input.required = false;
   return { field, input, initial: inputValue(input) };
 }
 

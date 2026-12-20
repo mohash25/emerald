@@ -8,7 +8,9 @@ export function openPermissionEditor(names) {
   element("permissions-page").hidden = false;
   element("manage-permissions").setAttribute("aria-current", "page");
 
-  const { user, role, doctype, assigned, read, select, create, write } = form.elements;
+  const { user, role, doctype, permlevel, assigned, read, select, create, write, field_write: fieldWrite } = form.elements;
+  const recordSettings = element("record-permission-settings");
+  const fieldWriteSetting = element("field-write-setting");
   const remove = form.elements.delete;
   doctype.add(new Option("Select a DocType", ""));
   for (const name of names) doctype.add(new Option(name, name));
@@ -17,15 +19,15 @@ export function openPermissionEditor(names) {
     loaded = null;
     settings.hidden = true;
   };
-  for (const control of [user, role, doctype]) control.addEventListener("input", reset);
+  for (const control of [user, role, doctype, permlevel]) control.addEventListener("input", reset);
 
   form.addEventListener("submit", event => {
     event.preventDefault();
     reset();
     return runAction(element("load-permissions"), async () => {
-      const key = { user: user.value.trim(), role: role.value.trim(), doctype: doctype.value };
+      const key = { user: user.value.trim(), role: role.value.trim(), doctype: doctype.value, permlevel: Number(permlevel.value) };
       const result = await loadRolePermissions(key);
-      if (key.user !== user.value.trim() || key.role !== role.value.trim() || key.doctype !== doctype.value) return;
+      if (key.user !== user.value.trim() || key.role !== role.value.trim() || key.doctype !== doctype.value || key.permlevel !== Number(permlevel.value)) return;
       loaded = key;
       assigned.checked = result.assigned;
       read.checked = result.read;
@@ -33,16 +35,26 @@ export function openPermissionEditor(names) {
       create.checked = result.create;
       write.value = ruleOption(result.write);
       remove.value = ruleOption(result.delete);
+      fieldWrite.checked = Boolean(result.write?.allowed);
+      recordSettings.hidden = key.permlevel > 0;
+      fieldWriteSetting.hidden = key.permlevel === 0;
+      element("permission-read-label").textContent = key.permlevel === 0 ? "Read records and lists" : "Read fields at this level";
       settings.hidden = false;
     });
   });
   element("save-permissions").addEventListener("click", () => {
     if (!loaded) return;
     return runAction(element("save-permissions"), async () => {
-      await saveRolePermissions({
-        ...loaded, assigned: assigned.checked, read: read.checked, select: select.checked,
-        create: create.checked, write: writeRule(write.value), delete: writeRule(remove.value),
-      });
+      const draft = { ...loaded, assigned: assigned.checked, read: read.checked };
+      if (loaded.permlevel === 0) {
+        Object.assign(draft, {
+          select: select.checked, create: create.checked,
+          write: writeRule(write.value), delete: writeRule(remove.value),
+        });
+      } else {
+        draft.write = { allowed: fieldWrite.checked };
+      }
+      await saveRolePermissions(draft);
       showStatus("Permissions saved.");
     });
   });

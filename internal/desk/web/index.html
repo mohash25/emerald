@@ -87,6 +87,7 @@
             <label>User email <input name="user" type="email" maxlength="140" required></label>
             <label>Role <input name="role" maxlength="140" required></label>
             <label>DocType <select name="doctype" required></select></label>
+            <label>Permission level <input name="permlevel" type="number" min="0" max="2147483647" step="1" value="0" required></label>
           </div>
           <div class="form-actions">
             <button id="load-permissions" type="submit">Load permissions</button>
@@ -95,25 +96,28 @@
             <legend>Access</legend>
             <label class="check"><input name="assigned" type="checkbox"> Assign role to this user</label>
             <p>Changes to the DocType rule apply to everyone with this role.</p>
-            <label class="check"><input name="read" type="checkbox"> Read records and lists</label>
-            <label class="check"><input name="select" type="checkbox"> Select records in Link fields and limited lists</label>
-            <label class="check"><input name="create" type="checkbox"> Create records</label>
-            <div class="definition-details">
-              <label>Write
-                <select name="write">
-                  <option value="denied">No grant</option>
-                  <option value="owner">Own records</option>
-                  <option value="all">All records</option>
-                </select>
-              </label>
-              <label>Delete
-                <select name="delete">
-                  <option value="denied">No grant</option>
-                  <option value="owner">Own records</option>
-                  <option value="all">All records</option>
-                </select>
-              </label>
+            <label class="check"><input name="read" type="checkbox"> <span id="permission-read-label">Read records and lists</span></label>
+            <div id="record-permission-settings">
+              <label class="check"><input name="select" type="checkbox"> Select records in Link fields and limited lists</label>
+              <label class="check"><input name="create" type="checkbox"> Create records</label>
+              <div class="definition-details">
+                <label>Write
+                  <select name="write">
+                    <option value="denied">No grant</option>
+                    <option value="owner">Own records</option>
+                    <option value="all">All records</option>
+                  </select>
+                </label>
+                <label>Delete
+                  <select name="delete">
+                    <option value="denied">No grant</option>
+                    <option value="owner">Own records</option>
+                    <option value="all">All records</option>
+                  </select>
+                </label>
+              </div>
             </div>
+            <label id="field-write-setting" class="check" hidden><input name="field_write" type="checkbox"> Write fields at this level</label>
             <button id="save-permissions" type="button">Save permissions</button>
           </fieldset>
         </form>
@@ -147,6 +151,7 @@
               <label>Label <input name="label" required></label>
               <label>Field name <input name="fieldname" required maxlength="63" pattern="[a-z_][a-z0-9_]*"></label>
               <label>Type <select name="fieldtype"></select></label>
+              <label>Permission level <input name="permlevel" type="number" min="0" max="2147483647" step="1" value="0" required></label>
             </div>
             <label class="field-options" hidden>Options
               <textarea name="options" rows="3" placeholder="One option per line" disabled></textarea>

@@ -35,7 +35,11 @@ func buildInsertFields(meta metadata.StoredDocType, properties metadata.InsertPr
 		}
 		raw, supplied := input[field.Name]
 		if supplied && field.PermLevel != 0 && !slices.Contains(access.PermLevels, field.PermLevel) {
-			return nil, nil, fmt.Errorf("%w: field %q", ErrCreatePermissionDenied, field.Name)
+			if !access.DiscardRestrictedFields {
+				return nil, nil, fmt.Errorf("%w: field %q", ErrCreatePermissionDenied, field.Name)
+			}
+			// Frappe resets restricted parent inputs to the field default.
+			supplied = false
 		}
 		if !supplied || string(raw) == "null" {
 			// Frappe's static Select default is the first option. Other

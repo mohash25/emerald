@@ -55,6 +55,7 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 		if _, exists := resources[site]; exists {
 			return nil, fmt.Errorf("duplicate site hostname %q", site)
 		}
+		var formFields metadata.FormFieldPolicy
 		if config.Permissions != nil {
 			if !config.Permissions.BoundTo(site, config.Database) {
 				return nil, fmt.Errorf("permission engine does not match site %q", site)
@@ -62,6 +63,7 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 			config.ReadPolicy = config.Permissions.Read
 			config.ListPolicy = config.Permissions.List
 			config.FormPolicy = config.Permissions.Form
+			formFields = config.Permissions.FormFieldAccess
 			config.CreatePolicy = config.Permissions.Create
 			config.UpdatePolicy = config.Permissions.Update
 			config.DeletePolicy = config.Permissions.Delete
@@ -83,7 +85,7 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 			createEnabled = true
 		}
 		if config.FormPolicy != nil {
-			scope.Forms, err = metadata.NewFormReader(site, config.Database, config.FormPolicy)
+			scope.Forms, err = metadata.NewFormReader(site, config.Database, config.FormPolicy, formFields)
 			if err != nil {
 				return nil, err
 			}

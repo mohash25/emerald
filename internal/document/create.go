@@ -28,6 +28,9 @@ var (
 type CreateAccess struct {
 	Allowed    bool
 	PermLevels []int
+
+	// DiscardRestrictedFields uses field defaults for inaccessible input.
+	DiscardRestrictedFields bool
 }
 
 // CreatePolicy evaluates create access for the actor and DocType. It may query
@@ -114,7 +117,7 @@ func (creator *Creator) insert(ctx context.Context, site, actor, doctype string,
 	var children map[string]metadata.StoredDocType
 	if slices.ContainsFunc(meta.Fields, metadata.StoredField.IsTable) {
 		name := doc["name"].(string)
-		if err := saveChildren(ctx, tx, meta, name, actor, properties.Required, access.PermLevels, input, true); err != nil {
+		if err := saveChildren(ctx, tx, meta, name, actor, properties.Required, access, input, true); err != nil {
 			return nil, err
 		}
 		doc, children, err = loadFromDB(ctx, tx, meta, name)

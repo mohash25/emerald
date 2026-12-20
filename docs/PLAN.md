@@ -391,3 +391,31 @@ two sites with matching user and DocType names.
 
 Editing additional field permission levels, User Permissions and document
 sharing remain separate follow-up slices.
+
+## M4 field permission levels
+
+Approved authorization slice. Support field permission levels on
+regular draft DocTypes and their child tables. Let a DocType author set
+a field's permission level when defining a new DocType. Let a site
+administrator grant Read or Write for that level in Role Permissions.
+Existing level-zero rules continue to govern access to the record.
+
+Resolve level grants from the same effective role rules used for record
+access. Apply them to named reads, list projections, Link suggestions,
+and create and update inputs. A child row uses the parent's grants.
+Compare how pinned Frappe handles a supplied field outside the actor's
+level on create and on update, including whether it is ignored or
+rejected and what value remains after saving. Also compare whether a
+Read-only field stays visible and whether a Write-only field is returned.
+
+Acceptance uses a draft DocType with an ordinary field and a level-one
+field on both the parent and a child row. Two users share the same
+record access. The user with the higher-level grant can see and edit
+the restricted fields. The other user can edit ordinary fields but
+cannot read or change the restricted values through Desk or the API.
+Revoking the higher-level grant takes effect on the next request.
+Repeat the check with matching users and DocTypes on a second site.
+
+This slice adds level grants and Desk controls. Existing DocType schema
+editing, User Permissions, document sharing and shared permission
+caching have separate scope.

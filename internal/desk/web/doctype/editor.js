@@ -96,6 +96,7 @@ export function openDocTypeEditor() {
           fieldname: input("fieldname").value,
           fieldtype: input("fieldtype").value,
           reqd: Number(input("required").checked),
+          permlevel: Number(input("permlevel").value),
           options: input("fieldtype").value === "Table" ? input("child_type").value :
             input("fieldtype").value === "Link" ? input("link_type").value :
             options.disabled ? "" : options.value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).join("\n"),
