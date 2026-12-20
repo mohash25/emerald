@@ -599,3 +599,28 @@ User Permissions and sharing are outside this slice.
 
 Replay the differential test with `EMERALD_PERMISSION_ORACLE`,
 `EMERALD_PERMISSION_DSN` and `EMERALD_PERMISSION_SITE_B_DSN`.
+
+### Stored write permissions
+
+Pinned Frappe v16.61.0 allowed Create without allowing a subsequent
+record read. Owner-only Write and Delete denied mutations of another
+user's record. A second role with unrestricted Write allowed that
+record to be updated, and removing the grant restored the denial.
+
+Emerald's PostgreSQL replay matched the tested mutation statuses and
+persisted results and checked that grants do not cross sites. A denied
+parent update left its child rows intact, and the Redis subscriber saw
+events only for successful mutations. Chrome exercised granting the
+rules, creating, editing and deleting an owned draft, rejecting an edit
+to another user's draft, and revoking Write while an edit form was
+already open.
+
+One response difference remains. Frappe's create response included a
+submitted field even with a Create-only grant. Emerald returns only the
+new identity when the actor lacks record Read, preserving the existing
+response filter and the approved authorization boundary. The admin editor
+covers level-zero grants, and the existing document lifecycle still
+limits which records can be deleted.
+
+Replay with `EMERALD_WRITE_PERMISSION_ORACLE`, the two disposable
+permissions DSNs and `EMERALD_PERMISSION_REDIS_URL`.

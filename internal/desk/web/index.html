@@ -97,6 +97,23 @@
             <p>Changes to the DocType rule apply to everyone with this role.</p>
             <label class="check"><input name="read" type="checkbox"> Read records and lists</label>
             <label class="check"><input name="select" type="checkbox"> Select records in Link fields and limited lists</label>
+            <label class="check"><input name="create" type="checkbox"> Create records</label>
+            <div class="definition-details">
+              <label>Write
+                <select name="write">
+                  <option value="denied">No grant</option>
+                  <option value="owner">Own records</option>
+                  <option value="all">All records</option>
+                </select>
+              </label>
+              <label>Delete
+                <select name="delete">
+                  <option value="denied">No grant</option>
+                  <option value="owner">Own records</option>
+                  <option value="all">All records</option>
+                </select>
+              </label>
+            </div>
             <button id="save-permissions" type="button">Save permissions</button>
           </fieldset>
         </form>

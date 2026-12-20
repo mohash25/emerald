@@ -62,6 +62,9 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 			config.ReadPolicy = config.Permissions.Read
 			config.ListPolicy = config.Permissions.List
 			config.FormPolicy = config.Permissions.Form
+			config.CreatePolicy = config.Permissions.Create
+			config.UpdatePolicy = config.Permissions.Update
+			config.DeletePolicy = config.Permissions.Delete
 		}
 		reader, err := document.NewReader(site, config.Database, config.ReadPolicy)
 		if err != nil {

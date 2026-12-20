@@ -174,3 +174,10 @@ Select. It supplies named read, list, form and Link lookup decisions on
 sites configured to use it. The pinned oracle comparison and Chrome
 grant/revoke flow passed. Write authorization remains on existing policies.
 See [COMPATIBILITY](COMPATIBILITY.md#stored-read-and-select-permissions).
+
+Stored Read and Select permissions were committed as `33fbbe3`.
+[Stored write permissions](PLAN.md#m4-stored-write-permissions) now
+govern Create, Write and Delete on configured sites. Desk can grant
+owner-only Write or Delete, and revocation applies to the next save.
+See [COMPATIBILITY](COMPATIBILITY.md#stored-write-permissions) for
+oracle, PostgreSQL, Redis and Chrome evidence.

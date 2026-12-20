@@ -365,3 +365,29 @@ Verify unauthorized administration, independent sites and a still-signed-in
 reader seeing changes on the next request. General user management,
 write rules, field-level rule editing, User Permissions, shares and broader
 realtime authorization have separate slices.
+
+## M4 stored write permissions
+
+Approved authorization slice. Use the same site-bound permission
+engine for Create, Write and Delete on regular draft documents. Let the
+site administrator manage these level-zero rules alongside Read and Select.
+Use the existing write transaction for the decision. For update and
+delete, evaluate the effective rule against the locked saved record.
+
+Start with unrestricted Create and with owner-only Write and Delete.
+Compare how Frappe applies owner rules when multiple roles grant the same
+action, whether Create implies Read, and how role changes affect the next
+save for an already signed-in user. Verify denial leaves document data,
+child rows and realtime events unchanged. Keep record visibility and
+write authorization independent so a write grant never exposes document
+fields the actor cannot read.
+
+Acceptance in Desk uses two users and the same draft DocType. An
+administrator grants one user Create and owner-only Write and Delete.
+That user can act on a draft they own and cannot edit or delete another
+user's draft. Revoking Write blocks the next save without signing the
+user out. Compare the same scenarios with pinned Frappe and exercise
+two sites with matching user and DocType names.
+
+Editing additional field permission levels, User Permissions and document
+sharing remain separate follow-up slices.

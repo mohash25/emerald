@@ -2,7 +2,7 @@ import { canManagePermissions, listDocTypes, signedInActor } from "./api.js";
 import { renderNavigation } from "./workspace/navigation.js";
 import { bindAccount, element, showDesk, showError, showLogin, showStatus } from "./workspace/shell.js";
 import { openDocTypeEditor } from "./doctype/editor.js";
-import { openPermissionEditor } from "./doctype/permissions.js";
+import { openPermissionEditor } from "./permissions/permission_manager.js";
 import { openList } from "./list/records.js";
 import { openForm } from "./form/record.js";
 

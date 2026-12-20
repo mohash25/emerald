@@ -9,15 +9,19 @@ import (
 	"emerald/internal/metadata"
 )
 
-// Settings controls one user's role assignment and the role's level-zero
+// Settings controls a user's role assignment and the role's level-zero
 // permissions on a regular DocType. The rule applies to all users in the role.
+// Omitted write options preserve the stored grants for older clients.
 type Settings struct {
-	User     string `json:"user"`
-	Role     string `json:"role"`
-	DocType  string `json:"doctype"`
-	Assigned bool   `json:"assigned"`
-	Read     bool   `json:"read"`
-	Select   bool   `json:"select"`
+	User     string     `json:"user"`
+	Role     string     `json:"role"`
+	DocType  string     `json:"doctype"`
+	Assigned bool       `json:"assigned"`
+	Read     bool       `json:"read"`
+	Select   bool       `json:"select"`
+	Create   *bool      `json:"create,omitempty"`
+	Write    *WriteRule `json:"write,omitempty"`
+	Delete   *WriteRule `json:"delete,omitempty"`
 }
 
 // Settings reads the permanent role assignment and effective permission rule.
@@ -55,8 +59,9 @@ func (engine *Engine) settings(ctx context.Context, site, actor string, key Sett
 	}
 	var raw []byte
 	if save {
-		// Copy base permissions once, like Custom DocPerm. Lock the copied set
-		// while updating so concurrent edits cannot silently overwrite a rule.
+		// Copy base permissions on first edit, as in setup_custom_perms in
+		// pinned Frappe frappe/permissions.py. The row lock keeps edits to
+		// different roles on the same DocType from overwriting each other.
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO "tabCustom DocPerm" (doctype, rules)
 			SELECT "name", COALESCE(NULLIF("source_json"::jsonb->'permissions', 'null'::jsonb), '[]'::jsonb)
@@ -75,21 +80,12 @@ func (engine *Engine) settings(ctx context.Context, site, actor string, key Sett
 	if err := json.Unmarshal(raw, &rules); err != nil {
 		return Settings{}, err
 	}
-	var matching rule
-	index := len(rules)
-	for i, existing := range rules {
-		var candidate rule
-		if err := json.Unmarshal(existing, &candidate); err != nil {
-			return Settings{}, err
-		}
-		if candidate.Role == key.Role && candidate.Level == 0 && candidate.OwnerOnly == 0 {
-			matching, index = candidate, i
-			break
-		}
+	matching, err := findRoleRows(rules, key.Role)
+	if err != nil {
+		return Settings{}, err
 	}
 	if !save {
-		key.Read = matching.Read != 0
-		key.Select = matching.Select != 0
+		key = matching.settings(key)
 		err := tx.QueryRowContext(ctx, `
 			SELECT EXISTS (SELECT 1 FROM "tabHas Role" WHERE actor = $1 AND role = $2)
 		`, key.User, key.Role).Scan(&key.Assigned)
@@ -98,22 +94,9 @@ func (engine *Engine) settings(ctx context.Context, site, actor string, key Sett
 		}
 		return key, tx.Commit()
 	}
-	keyRole, _ := json.Marshal(key.Role)
-	editor := map[string]json.RawMessage{"role": keyRole}
-	if index < len(rules) {
-		if err := json.Unmarshal(rules[index], &editor); err != nil {
-			return Settings{}, err
-		}
-	}
-	editor["read"], editor["select"] = permissionBit(key.Read), permissionBit(key.Select)
-	updated, err := json.Marshal(editor)
+	rules, err = matching.update(rules, key)
 	if err != nil {
 		return Settings{}, err
-	}
-	if index == len(rules) {
-		rules = append(rules, updated)
-	} else {
-		rules[index] = updated
 	}
 	raw, err = json.Marshal(rules)
 	if err != nil {
@@ -129,12 +112,9 @@ func (engine *Engine) settings(ctx context.Context, site, actor string, key Sett
 	if _, err := tx.ExecContext(ctx, query, key.User, key.Role); err != nil {
 		return Settings{}, err
 	}
-	return key, tx.Commit()
-}
-
-func permissionBit(flag bool) json.RawMessage {
-	if flag {
-		return json.RawMessage("1")
+	matching, err = findRoleRows(rules, key.Role)
+	if err != nil {
+		return Settings{}, err
 	}
-	return json.RawMessage("0")
+	return matching.settings(key), tx.Commit()
 }

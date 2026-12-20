@@ -11,7 +11,7 @@
 | Save a new record | [Creator.Create](document/create.go). Checks create access, validates fields and inserts the record. |
 | Load a complete document in trusted server code | [Reader.GetDoc](document/reader.go). Loads the document and its child tables. |
 | See how read access becomes visible fields | [read_permissions.go](document/read_permissions.go). Applies the policy decision to the loaded document. |
-| Build a form for a DocType | [FormReader.Read](metadata/form_reader.go). Reads the field definitions that Desk renders. |
+| Build a form for a DocType | [FormReader.ReadBundle](metadata/form_reader.go). Reads the field definitions that Desk renders. |
 | Save a new DocType from Desk | [DocTypeAuthor.Create](schema/author.go). Publishes the definition and creates its table in one transaction. |
 
 The HTTP handlers in [api](api) call these entry points. For any request
@@ -28,8 +28,12 @@ authenticates the actor before handing the request to the API.
 | API | Read one named resource over HTTP | [api/resource_read.go](api/resource_read.go) |
 | API | List resources over HTTP | [api/resource_list.go](api/resource_list.go) |
 | API | Update an existing resource over HTTP | [api/resource_update.go](api/resource_update.go) |
-| Create a resource over HTTP | [api/resource_create.go](api/resource_create.go) |
+| API | Create a resource over HTTP | [api/resource_create.go](api/resource_create.go) |
 | Schema | Import DocType JSON and synchronize its PostgreSQL table | [schema/sync.go](schema/sync.go) |
+| Permission | Resolve a site's role membership and effective DocType rules | [permission/resolve.go](permission/resolve.go) |
+| Permission | Apply rules to named reads, lists, form metadata and Link lookup | [permission/read.go](permission/read.go) |
+| Permission | Authorize Create, Write and Delete | [permission/write.go](permission/write.go) |
+| Permission | Grant or revoke role membership and DocType access | [permission/permission_manager.go](permission/permission_manager.go) |
 | Session | Persist, rotate and expire browser sessions in site PostgreSQL | [session/store.go](session/store.go) |
 | Web | Compose Gin, configured sites and authentication | [web/server.go](web/server.go) |
 | Database | Decode PostgreSQL rows and quote identifiers | [database/postgres](database/postgres) |
@@ -50,4 +54,5 @@ Desk serves Emerald's browser modules from [desk/web](desk/web).
 | Render a DocType form and create or open records | [form](desk/web/form) |
 | List and open records from a DocType | [list/records.js](desk/web/list/records.js) |
 | Define a new DocType and open its generated form | [doctype/editor.js](desk/web/doctype/editor.js) |
+| Manage role assignments and DocType grants | [permissions/permission_manager.js](desk/web/permissions/permission_manager.js) |
 | Serve the embedded shell and modules | [assets.go](desk/assets.go) |
