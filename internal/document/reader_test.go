@@ -10,6 +10,7 @@ import (
 	"emerald/internal/document"
 )
 
+// TestNewReaderRequiresSiteAndDatabase verifies that a reader needs a site binding and database.
 func TestNewReaderRequiresSiteAndDatabase(t *testing.T) {
 	for _, test := range []struct {
 		name string
@@ -28,6 +29,7 @@ func TestNewReaderRequiresSiteAndDatabase(t *testing.T) {
 	}
 }
 
+// TestReadRejectsInvalidContextBeforeDatabaseAccess checks request validation without opening a database transaction.
 func TestReadRejectsInvalidContextBeforeDatabaseAccess(t *testing.T) {
 	db := &sql.DB{}
 	reader, err := document.NewReader("reference-a.test", db, fixturePolicy, nil)
@@ -67,6 +69,7 @@ func TestReadRejectsInvalidContextBeforeDatabaseAccess(t *testing.T) {
 	}
 }
 
+// TestReadErrorPreservesDatabaseCause verifies error context and unwrapping.
 func TestReadErrorPreservesDatabaseCause(t *testing.T) {
 	databaseFailure := errors.New("database unavailable")
 	err := &document.ReadError{
@@ -88,6 +91,7 @@ func TestReadErrorPreservesDatabaseCause(t *testing.T) {
 	}
 }
 
+// TestReaderRequiresReadPolicy verifies that client reads cannot be configured without a policy.
 func TestReaderRequiresReadPolicy(t *testing.T) {
 	if _, err := document.NewReader("reference-a.test", &sql.DB{}, nil, nil); !errors.Is(err, document.ErrReaderUnavailable) {
 		t.Fatalf("want document.ErrReaderUnavailable, got %v", err)

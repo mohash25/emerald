@@ -39,6 +39,7 @@ func TestServerResourceRead(t *testing.T) {
 	if nameA == nameB {
 		t.Fatalf("two-site test requires distinct PostgreSQL databases, both were %q", nameA)
 	}
+	// Apply the assigned-user Read rule for the site isolation fixture.
 	policy := func(_ context.Context, _ *sql.Tx, _, actor string, doc document.Document) (document.ReadAccess, error) {
 		return document.ReadAccess{Allowed: doc["allocated_to"] == actor}, nil
 	}
@@ -113,6 +114,7 @@ func TestServerResourceRead(t *testing.T) {
 	}
 }
 
+// seedSite creates a minimal ToDo fixture whose values distinguish one site's responses from another.
 func seedSite(t *testing.T, ctx context.Context, dsn, site, actor, status string) (*sql.DB, string) {
 	t.Helper()
 	db, err := sql.Open("pgx", dsn)
@@ -159,6 +161,7 @@ type frappeObservation struct {
 	Priority    string `json:"priority"`
 }
 
+// readFrappeObservations loads named-resource outcomes after checking the capture's provenance.
 func readFrappeObservations(t *testing.T) map[string]frappeObservation {
 	t.Helper()
 	path := os.Getenv("EMERALD_M3_FRAPPE_OBSERVATIONS")

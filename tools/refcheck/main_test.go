@@ -14,6 +14,7 @@ import (
 	"testing"
 )
 
+// TestCapturePreservesResponseAndProvenance checks the recorded HTTP data and source and runtime identities.
 func TestCapturePreservesResponseAndProvenance(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.Host != "reference-a.test" {
@@ -64,6 +65,7 @@ func TestCapturePreservesResponseAndProvenance(t *testing.T) {
 	}
 }
 
+// TestCaptureDoesNotFollowRedirect verifies that capture records the original redirect response.
 func TestCaptureDoesNotFollowRedirect(t *testing.T) {
 	destinationHits := 0
 	destination := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
@@ -88,6 +90,7 @@ func TestCaptureDoesNotFollowRedirect(t *testing.T) {
 	}
 }
 
+// TestCapturePreservesCompressedResponseBytes checks that HTTP transport does not decode the captured body.
 func TestCapturePreservesCompressedResponseBytes(t *testing.T) {
 	var compressed bytes.Buffer
 	writer := gzip.NewWriter(&compressed)
@@ -115,6 +118,7 @@ func TestCapturePreservesCompressedResponseBytes(t *testing.T) {
 	}
 }
 
+// TestReadProvenanceHashesInputsAndLoadsVersions checks version extraction and fingerprinting of input files.
 func TestReadProvenanceHashesInputsAndLoadsVersions(t *testing.T) {
 	directory := t.TempDir()
 	sourceBytes := []byte(`{"framework":{"commit":"abc123"}}`)
@@ -145,6 +149,7 @@ func TestReadProvenanceHashesInputsAndLoadsVersions(t *testing.T) {
 	}
 }
 
+// TestCompareCaptures checks equality and reports material HTTP response differences.
 func TestCompareCaptures(t *testing.T) {
 	expected := testCapture()
 	if err := compareCaptures(expected, testCapture()); err != nil {
@@ -170,6 +175,7 @@ func TestCompareCaptures(t *testing.T) {
 	}
 }
 
+// TestCompareRequiresSameRequest rejects response comparisons for mismatched requests.
 func TestCompareRequiresSameRequest(t *testing.T) {
 	expected := testCapture()
 	actual := testCapture()
@@ -179,6 +185,7 @@ func TestCompareRequiresSameRequest(t *testing.T) {
 	}
 }
 
+// TestReadCaptureRejectsIncompleteIdentityAndStatus checks validation of saved capture identity and status.
 func TestReadCaptureRejectsIncompleteIdentityAndStatus(t *testing.T) {
 	for _, test := range []struct {
 		name    string
@@ -206,6 +213,7 @@ func TestReadCaptureRejectsIncompleteIdentityAndStatus(t *testing.T) {
 	}
 }
 
+// TestReadCaptureAcceptsEmptyResponseBody verifies that an empty body remains a valid HTTP capture.
 func TestReadCaptureAcceptsEmptyResponseBody(t *testing.T) {
 	value := testCapture()
 	value.Response.Body = []byte{}
@@ -226,6 +234,7 @@ func TestReadCaptureAcceptsEmptyResponseBody(t *testing.T) {
 	}
 }
 
+// TestWriteCaptureAtomicallyReplacesWithPrivateMode verifies that a completed replacement keeps private permissions.
 func TestWriteCaptureAtomicallyReplacesWithPrivateMode(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "capture.json")
 	if err := os.WriteFile(path, []byte("old capture"), 0o644); err != nil {
@@ -246,6 +255,7 @@ func TestWriteCaptureAtomicallyReplacesWithPrivateMode(t *testing.T) {
 	}
 }
 
+// TestWriteCaptureFailurePreservesExistingOutputAndCleansTemporary checks that a failed write leaves earlier output intact.
 func TestWriteCaptureFailurePreservesExistingOutputAndCleansTemporary(t *testing.T) {
 	parent := t.TempDir()
 	path := filepath.Join(parent, "capture.json")
@@ -272,6 +282,7 @@ func TestWriteCaptureFailurePreservesExistingOutputAndCleansTemporary(t *testing
 	}
 }
 
+// testCapture creates a minimal valid capture shared by comparison and file tests.
 func testCapture() capture {
 	return capture{
 		FormatVersion: captureVersion,

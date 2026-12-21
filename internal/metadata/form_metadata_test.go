@@ -7,6 +7,7 @@ import (
 	"testing"
 )
 
+// TestFormMetadataKeepsScriptsOutOfDeskResponse verifies that the rendered metadata excludes executable source properties.
 func TestFormMetadataKeepsScriptsOutOfDeskResponse(t *testing.T) {
 	form, err := buildFormMetadata("Demo Form", []byte(`{
 		"doctype":"DocType","name":"Demo Form",
@@ -34,6 +35,7 @@ func TestFormMetadataKeepsScriptsOutOfDeskResponse(t *testing.T) {
 	}
 }
 
+// TestFormMetadataRejectsReservedClientKeys checks the key restrictions required by the browser metadata projection.
 func TestFormMetadataRejectsReservedClientKeys(t *testing.T) {
 	_, err := buildFormMetadata("Demo Form", []byte(`{"doctype":"DocType","name":"Demo Form","fields":[
 		{"fieldname":"__proto__","fieldtype":"Data","label":"Reserved"}

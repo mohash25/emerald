@@ -15,6 +15,7 @@ import (
 	"emerald/internal/api"
 )
 
+// TestFieldPermissionsOracle checks protected parent and child fields across read, write, and query paths.
 func TestFieldPermissionsOracle(t *testing.T) {
 	first, second, capture := os.Getenv("EMERALD_FIELD_PERMISSION_DSN"), os.Getenv("EMERALD_FIELD_PERMISSION_SITE_B_DSN"), os.Getenv("EMERALD_FIELD_PERMISSION_ORACLE")
 	if first == "" || second == "" || capture == "" {
@@ -56,6 +57,7 @@ func TestFieldPermissionsOracle(t *testing.T) {
 	const primaryHost, otherHost = "fields.test", "fields-other.test"
 	const target = "/api/resource/Field%20Parent"
 	const role = "Field Reviewer"
+	// Build the parent and child permission fixtures on one isolated site.
 	setup := func(dsn, host string) http.Handler {
 		t.Helper()
 		db, err := sql.Open("pgx", dsn)
@@ -81,6 +83,7 @@ func TestFieldPermissionsOracle(t *testing.T) {
 	}
 	router := setup(first, primaryHost)
 	other := setup(second, otherHost)
+	// Send a request to the given site and assert the expected response status.
 	call := func(router http.Handler, host, method, path, token, payload string, want int) demoReply {
 		t.Helper()
 		reply, status := requestDemo(t, ctx, router, method, "http://"+host+path, token, payload)
@@ -89,10 +92,12 @@ func TestFieldPermissionsOracle(t *testing.T) {
 		}
 		return reply
 	}
+	// Use the primary site's router for the main permission sequence.
 	do := func(method, path, token, payload string, status int) demoReply {
 		t.Helper()
 		return call(router, primaryHost, method, path, token, payload, status)
 	}
+	// Change the selected role's Read and Write grants at one field level.
 	grant := func(router http.Handler, host string, level int, read, write bool, code int) {
 		t.Helper()
 		settings := map[string]any{"user": demoReader, "role": role, "doctype": "Field Parent",
@@ -106,6 +111,7 @@ func TestFieldPermissionsOracle(t *testing.T) {
 		}
 		call(router, host, http.MethodPut, api.PermissionsPath, admin, string(body), code)
 	}
+	// Find the saved child row used for the protected field comparison.
 	line := func(reply demoReply) map[string]any {
 		t.Helper()
 		rows, ok := reply.Data["lines"].([]any)
@@ -114,17 +120,20 @@ func TestFieldPermissionsOracle(t *testing.T) {
 		}
 		return rows[0].(map[string]any)
 	}
+	// Record whether the response includes each protected field.
 	visible := func(reply demoReply) visibility {
 		_, parent := reply.Data["restricted"]
 		_, child := line(reply)["restricted"]
 		return visibility{parent, child}
 	}
+	// Represent the nullable value without confusing an omitted field with an empty string.
 	asString := func(value any) *string {
 		if text, ok := value.(string); ok {
 			return &text
 		}
 		return nil
 	}
+	// Read the record as the administrator to compare the actual parent and child values.
 	stored := func(path string) values {
 		t.Helper()
 		reply := do(http.MethodGet, path, admin, "", 200)
@@ -132,6 +141,7 @@ func TestFieldPermissionsOracle(t *testing.T) {
 		return values{Parent: asString(reply.Data["restricted"]), Child: asString(row["restricted"]),
 			Title: reply.Data["title"].(string), Detail: row["detail"].(string)}
 	}
+	// Assert the persisted field values independently of the recipient's projection.
 	checkStored := func(path string, want values) {
 		t.Helper()
 		if got := stored(path); !reflect.DeepEqual(got, want) {
@@ -160,6 +170,7 @@ func TestFieldPermissionsOracle(t *testing.T) {
 	if err := json.Unmarshal(recorder.Body.Bytes(), &list); recorder.Code != 200 || err != nil || !reflect.DeepEqual(list.Data, oracle.BasicList) {
 		t.Fatalf("basic list differs from oracle: %d %+v (%v)", recorder.Code, list.Data, err)
 	}
+	// Compare the visible Link suggestion after changing field Read access.
 	search := func(want string) {
 		t.Helper()
 		query := url.Values{"doctype": {"Field Parent"}, "reference_doctype": {"Field Source"}, "link_fieldname": {"target"}, "txt": {"Parent secret"}}
@@ -179,6 +190,7 @@ func TestFieldPermissionsOracle(t *testing.T) {
 	// Emerald discards restricted child inputs on new rows as well as parents.
 	wantNew.Child = nil
 	checkStored(target+"/"+created.Data["name"].(string), wantNew)
+	// Submit both regular and protected values in a single update.
 	change := func(title, parentValue, childValue string, code int) demoReply {
 		t.Helper()
 		body, err := json.Marshal(map[string]any{"title": title, "restricted": parentValue,

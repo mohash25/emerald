@@ -85,6 +85,7 @@ WHERE "sid" = $1 OR "expires_at" <= statement_timestamp()`, hashID(previousID));
 
 	id := rand.Text()
 	grant := Grant{Actor: actor, CSRFToken: rand.Text()}
+	// Use the database clock so independent web processes agree on expiry.
 	err = tx.QueryRowContext(ctx, `
 INSERT INTO "tabSessions" ("sid", "user", "sessiondata", "lastupdate", "expires_at")
 VALUES ($1, $2, jsonb_build_object('csrf_token', $3::text), statement_timestamp(),
@@ -126,6 +127,7 @@ func (store *Store) End(ctx context.Context, id string) error {
 	return nil
 }
 
+// hashID derives the database lookup key from a browser session identifier.
 func hashID(id string) string {
 	// PostgreSQL keeps a digest, so stored rows cannot supply reusable cookies.
 	sum := sha256.Sum256([]byte(id))

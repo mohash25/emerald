@@ -52,8 +52,9 @@ func (syncer *Synchronizer) SyncDocType(ctx context.Context, data []byte) error 
 	return nil
 }
 
-// authorizeCreate is supplied by the interactive authoring path. It requires
-// a new catalog entry and authorizes the actor in the same transaction as DDL.
+// sync updates table storage and the registered definition together.
+// Interactive authoring supplies authorizeCreate to require a new entry and
+// check the actor within the same transaction as the schema changes.
 func (syncer *Synchronizer) sync(ctx context.Context, def definition, authorizeCreate func(*sql.Tx) error) error {
 	tx, err := syncer.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
@@ -88,6 +89,8 @@ func (syncer *Synchronizer) sync(ctx context.Context, def definition, authorizeC
 	if exists && previousChild != def.child {
 		return ErrUnsupportedSchema
 	}
+	// Resolve Link and Table targets in this site's catalog before creating
+	// or changing storage for the definition.
 	for _, field := range def.fields {
 		if field.Type == "Link" && !def.child && field.Options == def.name {
 			continue

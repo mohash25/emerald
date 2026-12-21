@@ -1,7 +1,9 @@
 import { clearSession, signIn, signOut } from "../api.js";
 
+// Find a Desk element by its stable markup identifier.
 export const element = (id) => document.getElementById(id);
 
+// Update the Desk status region with a message and its error state.
 export function showStatus(message, error = false) {
   const status = element("status");
   status.textContent = message;
@@ -9,6 +11,7 @@ export function showStatus(message, error = false) {
   status.hidden = !message;
 }
 
+// Show the sign-in form when Desk has no active session.
 export function showLogin() {
   clearSession();
   for (const id of ["fields", "document-values", "draft-fields", "doctypes"]) {
@@ -20,17 +23,20 @@ export function showLogin() {
   element("sign-in").hidden = false;
 }
 
+// Show the workspace and identify the signed-in actor.
 export function showDesk(actor) {
   element("actor").textContent = actor;
   element("account").hidden = false;
   element("desk").hidden = false;
 }
 
+// Display a request failure in the Desk status region.
 export function showError(error) {
   if (error.type === "SessionExpired") showLogin();
   showStatus(error.message, true);
 }
 
+// Disable an action while its request runs and report any failure in Desk.
 export async function runAction(button, action) {
   if (button.disabled) return;
   button.disabled = true;
@@ -44,6 +50,7 @@ export async function runAction(button, action) {
   }
 }
 
+// Wire the login and logout controls to the browser session lifecycle.
 export function bindAccount() {
   const form = element("login");
   form.addEventListener("submit", async (event) => {

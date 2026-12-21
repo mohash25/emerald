@@ -2,6 +2,7 @@ import { showStatus } from "../workspace/shell.js";
 
 import { openRealtime } from "../workspace/realtime.js";
 
+// Subscribe to record updates and preserve unsaved changes when another session saves.
 export async function watchRecord(record, hasChanges = () => false, isSaving = () => false) {
   const socket = await openRealtime();
   if (!socket) return;

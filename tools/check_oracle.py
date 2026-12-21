@@ -33,6 +33,7 @@ class DuplicateKey(ValueError):
     pass
 
 
+# Decode JSON object pairs while rejecting duplicate keys before validation.
 def _pairs(pairs):
     result = {}
     for key, value in pairs:
@@ -42,19 +43,23 @@ def _pairs(pairs):
     return result
 
 
+# Reject nonstandard JSON constants in a lock file.
 def _reject_constant(_value):
     raise ValueError("nonstandard JSON constant")
 
 
+# Load a lock as strict JSON with duplicate-key detection.
 def _read_json(path):
     return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_pairs, parse_constant=_reject_constant)
 
 
+# Raise a validation failure with the message for the violated contract.
 def _need(condition, message):
     if not condition:
         raise ValueError(message)
 
 
+# Check the immutable platform images and their relationship to the pinned Frappe source.
 def validate(lock_path=LOCK, source_path=SOURCE_LOCK):
     lock = _read_json(lock_path)
     source = _read_json(source_path)
@@ -102,9 +107,11 @@ def validate(lock_path=LOCK, source_path=SOURCE_LOCK):
     return lock
 
 
+# Check the local Docker and Compose capabilities using bounded read-only commands.
 def docker_preflight(timeout):
     if not shutil.which("docker"):
         raise ValueError("Docker CLI is unavailable")
+    # Run a read-only Docker probe and stop its process group if it exceeds the timeout.
     def run(args):
         try:
             p = subprocess.Popen(["docker", *args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -134,6 +141,7 @@ def docker_preflight(timeout):
     return {"compose_version": compose, "daemon_platform": arch}
 
 
+# Parse the offline lock and Docker preflight options and report validation results.
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lock-only", action="store_true", help="validate lock files without Docker checks")

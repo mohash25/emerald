@@ -41,6 +41,7 @@ APP_NAMES = ["frappe", "emerald_reference"]
 SYSTEM_ENV = {"HOME", "LANG", "LC_ALL", "LC_CTYPE", "PATH", "USER", "LOGNAME"}
 
 
+# Build a subprocess environment that keeps the native oracle in Emerald's isolated paths.
 def environment():
     env = {key: os.environ[key] for key in SYSTEM_ENV if key in os.environ}
     env.update(
@@ -55,6 +56,7 @@ def environment():
     return env
 
 
+# Execute a reference command with captured or logged output and optional exit checking.
 def run(args, cwd=PROJECT, env=None, log=None, check=True, input_text=None):
     with contextlib.ExitStack() as stack:
         output = stack.enter_context(log.open("ab")) if log else subprocess.PIPE
@@ -74,18 +76,21 @@ def run(args, cwd=PROJECT, env=None, log=None, check=True, input_text=None):
     return result
 
 
+# Publish an updated state or provenance file through an atomic replacement.
 def write_json(path, data):
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
     temporary.replace(path)
 
 
+# Read the persisted runtime state created by oracle startup.
 def load_state():
     if not STATE.is_file():
         raise RuntimeError("No native reference state. Run up first.")
     return json.loads(STATE.read_text())
 
 
+# Require a private, locally owned cache without symlinked root paths.
 def private_root():
     if CACHE.is_symlink() or ROOT.is_symlink():
         raise RuntimeError("Reference cache paths must be real directories.")
@@ -93,6 +98,7 @@ def private_root():
         raise RuntimeError(f"Reference directory must be private and owned by this user. {ROOT}")
 
 
+# Reserve three loopback ports while choosing distinct service endpoints.
 def port_numbers():
     with contextlib.ExitStack() as stack:
         listeners = [stack.enter_context(socket.socket()) for _ in range(3)]
@@ -101,6 +107,7 @@ def port_numbers():
         return [listener.getsockname()[1] for listener in listeners]
 
 
+# Check that the installed Frappe source matches the frozen commit and has no local edits.
 def framework_identity():
     lock = json.loads((PROJECT / "reference/frappe.lock.json").read_text())
     command = [
@@ -115,6 +122,7 @@ def framework_identity():
     return commit
 
 
+# Create the private site layout, service settings, and credentials for a new native oracle.
 def configure():
     ROOT.mkdir(exist_ok=True)
     for path in (SITES, LOGS, ROOT / "apps", ROOT / "socket", ROOT / "redis"):
@@ -152,6 +160,7 @@ def configure():
     return state
 
 
+# Find the PID file for an oracle process, including the services that own their files.
 def process_pidfile(name):
     return {
         "postgres": PGDATA / "postmaster.pid",
@@ -159,6 +168,7 @@ def process_pidfile(name):
     }.get(name, ROOT / f"{name}.pid")
 
 
+# Remove a stale PID file only if it still describes the observed process.
 def discard_pidfile(name, pid):
     pidfile = process_pidfile(name)
     try:
@@ -169,6 +179,7 @@ def discard_pidfile(name, pid):
         pidfile.unlink(missing_ok=True)
 
 
+# Parse a service PID and reject unsafe or malformed values.
 def process_pid(name):
     pidfile = process_pidfile(name)
     try:
@@ -182,6 +193,7 @@ def process_pid(name):
     return pid
 
 
+# Open a process descriptor only after verifying the executable and oracle-specific arguments.
 @contextlib.contextmanager
 def owned_process(name):
     pid = process_pid(name)
@@ -211,6 +223,8 @@ def owned_process(name):
             discard_pidfile(name, pid)
             yield None
             return
+        # Service-specific arguments distinguish this oracle from another
+        # process using the same executable.
         if args[1:1 + len(required)] != [
             os.fsencode(arg) for arg in required
         ]:
@@ -230,6 +244,7 @@ def owned_process(name):
         os.close(descriptor)
 
 
+# Check whether the requested loopback port accepts connections.
 def connected(port):
     try:
         with socket.create_connection((HOST, port), timeout=0.5):
@@ -238,6 +253,7 @@ def connected(port):
         return False
 
 
+# Wait for the expected service port and detect early process exit.
 def wait_for_listener(name, port, process=None):
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
@@ -250,6 +266,7 @@ def wait_for_listener(name, port, process=None):
     raise RuntimeError(f"Reference {name} failed to listen. See {LOGS}.")
 
 
+# Launch an oracle process with output directed to its private log.
 def spawn(name, args, cwd):
     with (LOGS / f"{name}.log").open("ab") as output:
         process = subprocess.Popen(
@@ -261,6 +278,7 @@ def spawn(name, args, cwd):
     return process
 
 
+# Initialize or start Emerald's private PostgreSQL cluster.
 def start_postgres(state):
     with owned_process("postgres") as descriptor:
         if descriptor is not None:
@@ -286,6 +304,7 @@ def start_postgres(state):
     wait_for_listener("postgres", state["postgres"])
 
 
+# Start a named oracle service after checking it owns the requested endpoint.
 def start_process(name, args, cwd, port):
     with owned_process(name) as descriptor:
         if descriptor is not None:
@@ -296,10 +315,12 @@ def start_process(name, args, cwd, port):
     wait_for_listener(name, port, process)
 
 
+# Invoke Frappe's bench helper using the pinned interpreter and isolated sites.
 def bench(*args, **kwargs):
     return run([PYTHON, "-m", "frappe.utils.bench_helper", "frappe", *args], cwd=SITES, **kwargs)
 
 
+# Run SQL against the oracle database using its scoped credentials.
 def psql(state, database, username, password, sql, *, check=True):
     env = environment()
     env["PGPASSWORD"] = password
@@ -309,6 +330,7 @@ def psql(state, database, username, password, sql, *, check=True):
     ], env=env, check=check)
 
 
+# Install the pinned framework and fixture app into the two isolated sites.
 def provision(state):
     for name in SITE_NAMES:
         if (SITES / name).exists():
@@ -347,10 +369,12 @@ def provision(state):
     write_json(STATE, state)
 
 
+# Hash a local file for the runtime provenance record.
 def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+# Record the actual interpreter, packages, service versions, and fixture inputs used by the oracle.
 def record_runtime(commit):
     versions = {}
     for name, binary in (("python", PYTHON), ("postgres", PG / "postgres"), ("redis", REDIS)):
@@ -377,6 +401,7 @@ def record_runtime(commit):
     })
 
 
+# Read the installed apps for the two provisioned oracle sites.
 def installed_apps():
     apps = {}
     for name in SITE_NAMES:
@@ -386,6 +411,7 @@ def installed_apps():
     return apps
 
 
+# Start or resume the native oracle and record its runtime identity.
 def up():
     commit = framework_identity()
     state = load_state() if STATE.exists() else configure()
@@ -403,6 +429,7 @@ def up():
     info()
 
 
+# Signal only the verified process owned by the named oracle service.
 def stop(name):
     pid = process_pid(name)
     with owned_process(name) as descriptor:
@@ -419,6 +446,7 @@ def stop(name):
     discard_pidfile(name, pid)
 
 
+# Stop the native oracle services while retaining their project-owned data.
 def down():
     for name in ("web", "flow", "redis", "postgres"):
         stop(name)
@@ -426,6 +454,7 @@ def down():
         path.unlink(missing_ok=True)
 
 
+# Recreate the isolated oracle using fresh local data and credentials.
 def reset():
     down()
     if ROOT.exists():
@@ -434,10 +463,12 @@ def reset():
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
+    # Disable redirect following so the probe can compare the original responses.
     def redirect_request(self, *args, **kwargs):
         return None
 
 
+# Send a loopback HTTP request with the specified oracle site hostname.
 def request(client, port, host, path, data=None):
     req = urllib.request.Request(
         f"http://{HOST}:{port}{path}",
@@ -452,11 +483,13 @@ def request(client, port, host, path, data=None):
             return error.code, error.read()
 
 
+# Report a failed native acceptance condition.
 def require(condition, error):
     if not condition:
         raise RuntimeError(error)
 
 
+# Exercise the two oracle sites, including authentication, site data, and routing.
 def check():
     state = load_state()
     require(state["provisioned"], "Reference sites have not been provisioned.")
@@ -477,6 +510,7 @@ def check():
             urllib.request.ProxyHandler({}), NoRedirect(),
             urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()),
         )
+        # Decode a response from the current site using its authenticated fixture client.
         def get_json(path, data=None):
             status, body = request(client, state["web"], name, path, data)
             require(status == 200, f"{name} {path} returned HTTP {status}. See {LOGS / 'web.log'}.")
@@ -498,6 +532,7 @@ def check():
     print("PASS unknown Host rejected")
 
 
+# Print the private oracle location, service status, and provenance path.
 def info():
     state = load_state()
     print(f"Reference directory {ROOT}")
@@ -509,6 +544,7 @@ def info():
     print(f"Runtime provenance {ROOT / 'provenance.json'}")
 
 
+# Run the Frappe HTTP application from the isolated sites directory.
 def serve(root, port):
     require(Path(root) == ROOT and Path.cwd() == SITES, "Incorrect reference server location.")
     import frappe.app
@@ -519,6 +555,7 @@ def serve(root, port):
     )
 
 
+# Dispatch native oracle lifecycle and acceptance commands.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("up", "check", "reset", "down", "info"))

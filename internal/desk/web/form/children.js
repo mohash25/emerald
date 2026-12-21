@@ -1,6 +1,7 @@
 import { bindLinkSearch, showLink } from "./link.js";
 import { changedInput, displayValue, fieldInput, fieldLabel, recordBody } from "./controls.js";
 
+// Create an action button that stays outside the parent form's submit path.
 function action(label, handler) {
   const button = document.createElement("button");
   button.type = "button";
@@ -10,6 +11,7 @@ function action(label, handler) {
   return button;
 }
 
+// Edit child rows in their displayed order and track changes for the parent save.
 export function editChildTable(container, field, fields, stored, writeLevels) {
   const table = document.createElement("fieldset");
   table.className = "draft-field";
@@ -20,6 +22,7 @@ export function editChildTable(container, field, fields, stored, writeLevels) {
   const initial = stored.map(row => row.name);
   const rows = [];
 
+  // Render the child row elements in their current order.
   function draw() {
     rows.forEach((row, index) => {
       row.label.textContent = "Row " + (index + 1);
@@ -29,6 +32,7 @@ export function editChildTable(container, field, fields, stored, writeLevels) {
     entries.replaceChildren(...rows.map(row => row.element));
   }
 
+  // Create editable controls and row actions for a stored or new child.
   function addRow(record) {
     const element = document.createElement("fieldset");
     element.className = "draft-field";
@@ -42,6 +46,7 @@ export function editChildTable(container, field, fields, stored, writeLevels) {
       row.inputs.push(input);
       if (child.fieldtype === "Link") bindLinkSearch(field.options, child, input.input);
     }
+    // Move this row within the collection while keeping its values.
     function move(step) {
       const index = rows.indexOf(row);
       const target = index + step;
@@ -76,8 +81,10 @@ export function editChildTable(container, field, fields, stored, writeLevels) {
   table.append(heading, entries, add);
   container.append(table);
   return {
+    // Adding, removing or reordering rows also changes the parent payload.
     changed: () => rows.length !== initial.length ||
       rows.some((row, i) => row.name !== initial[i] || row.inputs.some(changedInput)),
+    // Keep existing names so the server can distinguish edits from inserts.
     entry: () => {
       const payload = rows.map(row => row.name
         ? recordBody(row.inputs, {}, ['"name":' + JSON.stringify(row.name)])
@@ -87,6 +94,7 @@ export function editChildTable(container, field, fields, stored, writeLevels) {
   };
 }
 
+// Render the readable child rows returned with the parent document.
 export function showChildTable(container, fields, rows) {
   if (!rows.length) {
     container.textContent = "—";

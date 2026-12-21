@@ -16,6 +16,7 @@ import (
 	"testing"
 )
 
+// TestRawDocTypeRoundTripPreservesUnknownValues verifies that raw metadata retains unknown keys and exact values.
 func TestRawDocTypeRoundTripPreservesUnknownValues(t *testing.T) {
 	input := []byte(`{
 		"doctype":"DocType",
@@ -63,6 +64,7 @@ func TestRawDocTypeRoundTripPreservesUnknownValues(t *testing.T) {
 	}
 }
 
+// TestRawDocTypeRejectsInvalidObjects checks rejection of malformed or unsupported JSON shapes.
 func TestRawDocTypeRejectsInvalidObjects(t *testing.T) {
 	for _, input := range []string{`null`, `[]`, `"value"`, `42`, `true`, ``, `{} {}`} {
 		t.Run(input, func(t *testing.T) {
@@ -86,7 +88,9 @@ func TestRawDocTypeRejectsInvalidObjects(t *testing.T) {
 	}
 }
 
+// TestDocTypeErrorsPreserveContextAndCause checks JSON path context and wrapped errors.
 func TestDocTypeErrorsPreserveContextAndCause(t *testing.T) {
+	// Assert the operation, JSON path, and wrapped cause on a metadata error.
 	check := func(err error, operation, path string, cause error) {
 		t.Helper()
 		wrapped := fmt.Errorf("load fixture: %w", err)
@@ -136,6 +140,7 @@ func TestDocTypeErrorsPreserveContextAndCause(t *testing.T) {
 	}
 }
 
+// TestFieldOrderRejectsNullAndPreservesRawValue checks validation of the field order without losing its stored representation.
 func TestFieldOrderRejectsNullAndPreservesRawValue(t *testing.T) {
 	input := []byte(`{"doctype":"DocType","fields":[],"field_order":["first",null,"third"]}`)
 	docType, err := ParseDocType(input)
@@ -155,6 +160,7 @@ func TestFieldOrderRejectsNullAndPreservesRawValue(t *testing.T) {
 	}
 }
 
+// TestPinnedTodoDocTypeRoundTrip verifies preservation of the pinned ToDo definition and its distinct field orders.
 func TestPinnedTodoDocTypeRoundTrip(t *testing.T) {
 	_, currentFile, _, ok := runtime.Caller(0)
 	if !ok {
@@ -207,6 +213,7 @@ func TestPinnedTodoDocTypeRoundTrip(t *testing.T) {
 	assertJSONEqual(t, original, encoded)
 }
 
+// fieldName extracts a field's identity from its raw test fixture.
 func fieldName(t *testing.T, field json.RawMessage) string {
 	t.Helper()
 	var properties struct {
@@ -218,6 +225,7 @@ func fieldName(t *testing.T, field json.RawMessage) string {
 	return properties.Fieldname
 }
 
+// indexOf finds a fixture value's position, or returns minus one when absent.
 func indexOf(values []string, target string) int {
 	for index, value := range values {
 		if value == target {
@@ -227,8 +235,10 @@ func indexOf(values []string, target string) int {
 	return -1
 }
 
+// assertJSONEqual compares decoded JSON while retaining exact numeric literals.
 func assertJSONEqual(t *testing.T, expected, actual []byte) {
 	t.Helper()
+	// Decode comparison data without rounding large JSON numbers.
 	decode := func(data []byte) any {
 		t.Helper()
 		decoder := json.NewDecoder(bytes.NewReader(data))

@@ -11,6 +11,7 @@ import (
 	"time"
 )
 
+// TestStaticLinksOracle replays static Link lookup, validation, and cross-site behavior.
 func TestStaticLinksOracle(t *testing.T) {
 	dsn, otherDSN, capture := os.Getenv("EMERALD_M3_DEMO_DSN"), os.Getenv("EMERALD_M3_SITE_B_DSN"), os.Getenv("EMERALD_LINK_ORACLE")
 	if dsn == "" || otherDSN == "" || capture == "" {
@@ -49,6 +50,7 @@ func TestStaticLinksOracle(t *testing.T) {
 	const token = "static-link-oracle"
 	const supplier = "/api/resource/Oracle%20Supplier"
 	const request = "/api/resource/Oracle%20Purchase"
+	// Install the Link target and referring DocType on one site.
 	openSite := func(dsn, host string) (*sql.DB, http.Handler) {
 		t.Helper()
 		db, err := sql.Open("pgx", dsn)
@@ -77,6 +79,7 @@ func TestStaticLinksOracle(t *testing.T) {
 	db, router := openSite(dsn, "127.0.0.1")
 	_, other := openSite(otherDSN, "second.test")
 
+	// Create the fixture records using the ordinary resource path.
 	post := func(handler http.Handler, path, body string) demoReply {
 		t.Helper()
 		result, status := requestDemo(t, ctx, handler, http.MethodPost, path, token, body)
@@ -92,6 +95,7 @@ func TestStaticLinksOracle(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Request a Link suggestion page for the selected target and search text.
 	search := func(text, length, start, target string) ([]struct{ Value, Label, Description string }, int) {
 		t.Helper()
 		params := url.Values{

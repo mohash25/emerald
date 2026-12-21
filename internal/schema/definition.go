@@ -46,10 +46,12 @@ type sourceField struct {
 	Default     json.RawMessage `json:"default"`
 }
 
+// parseDefinition validates an application DocType definition for the supported schema subset.
 func parseDefinition(data []byte) (definition, error) {
 	return parseDocTypeDefinition(data, false)
 }
 
+// parseDocTypeDefinition derives validated table and column definitions from raw metadata.
 func parseDocTypeDefinition(data []byte, builtIn bool) (definition, error) {
 	raw, err := metadata.ParseDocType(data)
 	if err != nil {
@@ -147,6 +149,7 @@ func parseDocTypeDefinition(data []byte, builtIn bool) (definition, error) {
 	return result, nil
 }
 
+// isConfigured distinguishes an explicitly set metadata option from an absent, null, or empty value.
 func isConfigured(value json.RawMessage) bool {
 	switch string(value) {
 	case "", "null", `""`:

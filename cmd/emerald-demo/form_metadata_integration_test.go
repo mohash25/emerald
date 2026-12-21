@@ -25,6 +25,7 @@ type deskMetadataObservation struct {
 	Body   deskMetadataResponse `json:"body"`
 }
 
+// checkFormMetadata requests Desk metadata for allowed, missing, and unauthorized forms.
 func checkFormMetadata(t *testing.T, ctx context.Context, router http.Handler, token string) {
 	t.Helper()
 	native := savedFormMetadata(t)
@@ -85,6 +86,7 @@ func checkFormMetadata(t *testing.T, ctx context.Context, router http.Handler, t
 	}
 }
 
+// normalizeFormMetadata removes generated child names and the fixture-specific custom flag.
 func normalizeFormMetadata(result deskMetadataObservation) deskMetadataObservation {
 	for i := range result.Body.Docs {
 		doc := &result.Body.Docs[i]
@@ -101,6 +103,7 @@ func normalizeFormMetadata(result deskMetadataObservation) deskMetadataObservati
 	return result
 }
 
+// savedFormMetadata loads the pinned fixture responses when a native capture is configured.
 func savedFormMetadata(t *testing.T) map[string]deskMetadataObservation {
 	t.Helper()
 	path := os.Getenv("EMERALD_M5_FORM_META_OBSERVATIONS")

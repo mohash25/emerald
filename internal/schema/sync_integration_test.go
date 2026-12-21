@@ -27,6 +27,7 @@ const (
 	fixture = "testdata/apps/demo/demo/tasks/doctype/demo_task/demo_task.json"
 )
 
+// TestSyncDocType exercises initial import, concurrent and repeat sync, and additive schema changes.
 func TestSyncDocType(t *testing.T) {
 	dsn := os.Getenv("EMERALD_M3_SCHEMA_DSN")
 	if dsn == "" {
@@ -103,6 +104,7 @@ VALUES ($1, $2, $3, $4, $5)`, "demo-1", "Keep this record", "reader@example.test
 	checkGeneratedResource(t, ctx, db)
 }
 
+// withField returns a fixture definition with one extra raw field.
 func withField(t *testing.T, data []byte, field json.RawMessage) []byte {
 	t.Helper()
 	var definition map[string]json.RawMessage
@@ -121,6 +123,7 @@ func withField(t *testing.T, data []byte, field json.RawMessage) []byte {
 	return out
 }
 
+// checkStoredDefinition compares the registered metadata with the imported source and field order.
 func checkStoredDefinition(t *testing.T, ctx context.Context, db *sql.DB, data []byte) {
 	t.Helper()
 	raw, err := metadata.ParseDocType(data)
@@ -140,6 +143,7 @@ func checkStoredDefinition(t *testing.T, ctx context.Context, db *sql.DB, data [
 	}
 }
 
+// describeColumns captures the generated PostgreSQL column signature for comparison.
 func describeColumns(t *testing.T, ctx context.Context, db *sql.DB) [][]any {
 	t.Helper()
 	rows, err := db.QueryContext(ctx, `
@@ -165,6 +169,7 @@ WHERE attrelid = to_regclass($1) AND attnum > 0 AND NOT attisdropped ORDER BY at
 	return result
 }
 
+// compareSchemaObservation compares the before-and-after column signatures with the oracle.
 func compareSchemaObservation(t *testing.T, before, after [][]any) {
 	t.Helper()
 	path := os.Getenv("EMERALD_M3_SCHEMA_OBSERVATIONS")
@@ -193,6 +198,7 @@ func compareSchemaObservation(t *testing.T, before, after [][]any) {
 	}
 }
 
+// checkGeneratedResource reads a generated table through the generic resource API.
 func checkGeneratedResource(t *testing.T, ctx context.Context, db *sql.DB) {
 	t.Helper()
 	const actor = "reader@example.test"

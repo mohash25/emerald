@@ -1,6 +1,7 @@
 import { loadRolePermissions, saveRolePermissions } from "../api.js";
 import { element, runAction, showStatus } from "../workspace/shell.js";
 
+// Bind the role permission form to the selected user's assignment and DocType rules.
 export function openPermissionEditor(names) {
   const form = element("permissions-form");
   const settings = element("permission-settings");
@@ -15,6 +16,7 @@ export function openPermissionEditor(names) {
   doctype.add(new Option("Select a DocType", ""));
   for (const name of names) doctype.add(new Option(name, name));
 
+  // Hide the loaded rule as soon as any part of its lookup key changes.
   const reset = () => {
     loaded = null;
     settings.hidden = true;
@@ -27,6 +29,7 @@ export function openPermissionEditor(names) {
     return runAction(element("load-permissions"), async () => {
       const key = { user: user.value.trim(), role: role.value.trim(), doctype: doctype.value, permlevel: Number(permlevel.value) };
       const result = await loadRolePermissions(key);
+      // An outstanding lookup must not overwrite a newer selection.
       if (key.user !== user.value.trim() || key.role !== role.value.trim() || key.doctype !== doctype.value || key.permlevel !== Number(permlevel.value)) return;
       loaded = key;
       assigned.checked = result.assigned;
@@ -62,11 +65,13 @@ export function openPermissionEditor(names) {
 }
 
 
+// Convert a stored permission rule to the corresponding editor option.
 function ruleOption(rule) {
   if (!rule?.allowed) return "denied";
   return rule.if_owner ? "owner" : "all";
 }
 
+// Convert the editor's option into the Write or Delete rule payload.
 function writeRule(option) {
   return { allowed: option !== "denied", if_owner: option === "owner" };
 }

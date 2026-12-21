@@ -20,6 +20,7 @@ func GetDocInTransaction(ctx context.Context, tx *sql.Tx, doctype, name string, 
 	return doc, err
 }
 
+// loadNamedDocument resolves stored metadata and hydrates the named record through the same transaction.
 func loadNamedDocument(ctx context.Context, tx *sql.Tx, doctype, name string) (Document, metadata.StoredDocType, map[string]metadata.StoredDocType, error) {
 	meta, err := metadata.LoadDocType(ctx, tx, doctype)
 	if err != nil {

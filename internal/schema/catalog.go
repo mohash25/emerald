@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS "tabDocField" (
 	PRIMARY KEY ("parent", "parenttype", "parentfield", "fieldname")
 )`
 
+// storeDefinition saves the DocType source and its materialized field rows in the schema transaction.
 func storeDefinition(ctx context.Context, tx *sql.Tx, def definition) error {
 	childFlag := 0
 	if def.child {

@@ -487,3 +487,26 @@ denial when the grantor lacks Share or Write, field-level protection,
 record and site isolation, and revocation on the recipient's next save.
 In Desk, grant editing to one recipient, save from the recipient's open
 record, then revoke editing while preserving Read.
+
+### Everyone shares
+
+Approved authorization slice. Extend the regular draft workflow with
+Frappe's Everyone Read and Write permissions. Reuse the Core DocShare
+record and the existing share methods. One Everyone share per record
+has `everyone=1` and a null `user`. Individual shares keep their own
+records. In Desk, manage Everyone access alongside individual access.
+
+The pinned source paths are `frappe/share.py`, the Core DocShare
+controller, and Desk's share dialog. The native probe confirmed that
+two signed-in users without role grants could open, list and find the
+shared draft, that Guest and unrelated drafts remained inaccessible,
+and that Everyone Write let a recipient save an ordinary field while
+preserving a protected field. Revoking Write retained Read. Revoking
+Everyone Read removed the Everyone share and preserved an individual
+Write share for the same record.
+
+Replay those cases at the API and Desk boundaries. Verify that sharing
+checks the grantor's Share and Read or Write permissions, includes
+visible rows before pagination, and leaves the same named record on a
+second site unaffected. Test realtime delivery for an active recipient
+and its revocation in the same browser session.

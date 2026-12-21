@@ -11,6 +11,7 @@ import (
 	"time"
 )
 
+// TestChildLinksOracle replays child-row Link lookup, write validation, and site isolation against Frappe observations.
 func TestChildLinksOracle(t *testing.T) {
 	dsn, otherDSN, capture := os.Getenv("EMERALD_CHILD_LINK_DSN"), os.Getenv("EMERALD_CHILD_LINK_SITE_B_DSN"), os.Getenv("EMERALD_CHILD_LINK_ORACLE")
 	if dsn == "" || otherDSN == "" || capture == "" {
@@ -49,6 +50,7 @@ func TestChildLinksOracle(t *testing.T) {
 	const base = "/api/resource/"
 	const site = "http://127.0.0.1"
 	const otherSite = "http://child-links.test"
+	// Install the same parent and child fixtures in an independent site database.
 	openSite := func(dsn, host string) (*sql.DB, http.Handler) {
 		t.Helper()
 		db, err := sql.Open("pgx", dsn)
@@ -62,6 +64,7 @@ func TestChildLinksOracle(t *testing.T) {
 		}
 		return db, router
 	}
+	// Create a fixture through the document API and require a successful response.
 	post := func(router http.Handler, address, data string) demoReply {
 		t.Helper()
 		reply, status := requestDemo(t, ctx, router, http.MethodPost, address, token, data)
@@ -115,6 +118,7 @@ func TestChildLinksOracle(t *testing.T) {
 		}
 	}
 
+	// Extract the saved child collection for Link value comparisons.
 	rows := func(reply demoReply) []map[string]any {
 		t.Helper()
 		items, ok := reply.Data["lines"].([]any)

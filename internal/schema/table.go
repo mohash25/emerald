@@ -53,10 +53,12 @@ var (
 	}
 )
 
+// sql renders the quoted column identifier, PostgreSQL type, and allowed constraints.
 func (col column) sql() string {
 	return col.identifier + " " + col.sqlType + col.constraints
 }
 
+// syncTable creates a new table or applies supported additive changes to an existing one.
 func syncTable(ctx context.Context, tx *sql.Tx, def definition, exists bool) error {
 	if !exists {
 		parts := make([]string, 0, len(def.columns))
@@ -94,6 +96,7 @@ func syncTable(ctx context.Context, tx *sql.Tx, def definition, exists bool) err
 	return syncFieldIndexes(ctx, tx, def)
 }
 
+// syncFieldIndexes ensures the indexes declared by validated DocField metadata exist.
 func syncFieldIndexes(ctx context.Context, tx *sql.Tx, def definition) error {
 	for _, index := range def.indexes {
 		if _, err := tx.ExecContext(ctx, "CREATE INDEX IF NOT EXISTS "+index.name+" ON "+def.table+" ("+index.column+")"); err != nil {
@@ -103,6 +106,7 @@ func syncFieldIndexes(ctx context.Context, tx *sql.Tx, def definition) error {
 	return nil
 }
 
+// tableColumns reads the existing PostgreSQL column types to check an additive sync.
 func tableColumns(ctx context.Context, tx *sql.Tx, table string) (map[string]string, error) {
 	rows, err := tx.QueryContext(ctx, `
 SELECT attname, pg_catalog.format_type(atttypid, atttypmod)

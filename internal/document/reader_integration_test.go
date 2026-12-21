@@ -136,6 +136,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'restricted'), ($9, $2, $3, $4, $5, $6, 
 	checkResourceRead(t, ctx, reader, os.Getenv("EMERALD_M3_FRAPPE_OBSERVATIONS"))
 }
 
+// checkResourceRead compares the named resource handler's responses with the saved Frappe cases.
 func checkResourceRead(t *testing.T, ctx context.Context, reader *document.Reader, observationsPath string) {
 	t.Helper()
 	byCase := make(map[string]frappeObservation)
@@ -217,6 +218,7 @@ func checkResourceRead(t *testing.T, ctx context.Context, reader *document.Reade
 	}
 }
 
+// compareFrappeSuccess compares the document fields covered by a successful oracle response.
 func compareFrappeSuccess(t *testing.T, observation frappeObservation, doc document.Document) {
 	t.Helper()
 	if observation.Case != "assigned user" || observation.Status != 200 {
@@ -240,6 +242,7 @@ func compareFrappeSuccess(t *testing.T, observation frappeObservation, doc docum
 	}
 }
 
+// assertDocumentString checks a specific document property and reports the complete mismatch.
 func assertDocumentString(t *testing.T, doc document.Document, key, want string) {
 	t.Helper()
 	if got, ok := doc[key].(string); !ok || got != want {
@@ -247,6 +250,7 @@ func assertDocumentString(t *testing.T, doc document.Document, key, want string)
 	}
 }
 
+// fixturePolicy supplies the fixture's ownership and field-level decisions for the record reader.
 func fixturePolicy(_ context.Context, _ *sql.Tx, _ string, actor string, doc document.Document) (document.ReadAccess, error) {
 	switch actor {
 	case "manager@example.test":
@@ -260,6 +264,7 @@ func fixturePolicy(_ context.Context, _ *sql.Tx, _ string, actor string, doc doc
 	}
 }
 
+// checkSecondDocType exercises full loading, child order, and field filtering with a different definition.
 func checkSecondDocType(t *testing.T, ctx context.Context, db *sql.DB, reader *document.Reader) {
 	t.Helper()
 	// This DocType becomes available after NewReader, with no registration.
@@ -365,6 +370,7 @@ INSERT INTO "tabRead Fixture" VALUES
 	}
 }
 
+// assertChildRows confirms that the parent contains the expected ordered child documents.
 func assertChildRows(t *testing.T, doc document.Document, field string, names ...string) []document.Document {
 	t.Helper()
 	rows, ok := doc[field].([]document.Document)

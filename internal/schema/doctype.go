@@ -113,6 +113,7 @@ func (author *DocTypeAuthor) Create(ctx context.Context, actor string, draft Doc
 	return draft, nil
 }
 
+// checkPermission evaluates DocType authoring access in the schema transaction.
 func (author *DocTypeAuthor) checkPermission(ctx context.Context, tx *sql.Tx, actor string) error {
 	if strings.TrimSpace(actor) == "" || actor == "Guest" {
 		return ErrAuthoringDenied
@@ -127,6 +128,7 @@ func (author *DocTypeAuthor) checkPermission(ctx context.Context, tx *sql.Tx, ac
 	return nil
 }
 
+// validateDraft validates the custom DocType and field options before model sync.
 func validateDraft(draft DocTypeDraft) error {
 	if (draft.DocType != "" && draft.DocType != "DocType") ||
 		(draft.Custom != 0 && draft.Custom != 1) ||

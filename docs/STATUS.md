@@ -228,3 +228,9 @@ The upstream-to-Emerald package and file mapping is in
 [SOURCE_MAP](SOURCE_MAP.md#implemented-emerald-entry-points). See
 [COMPATIBILITY](COMPATIBILITY.md#cross-domain-parity-audit) for the
 verified contracts and open scope.
+
+Individual Write sharing and the cross-domain corrections were committed
+as `c6069e3`. The [Everyone shares plan](PLAN.md#everyone-shares) records
+the native Frappe probe and approved acceptance cases. Desk now exposes
+Everyone Read and Write on regular drafts. [Compatibility evidence](COMPATIBILITY.md#everyone-shares)
+covers two-site PostgreSQL, realtime delivery and revocation in Chrome.

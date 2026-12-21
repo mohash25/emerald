@@ -16,6 +16,7 @@ import (
 	"emerald/internal/api"
 )
 
+// TestDeskOrderAndFormBundleOracle compares configured list order and repeated child metadata with Frappe.
 func TestDeskOrderAndFormBundleOracle(t *testing.T) {
 	dsn, capture := os.Getenv("EMERALD_M3_DEMO_DSN"), os.Getenv("EMERALD_DESK_ORDER_ORACLE")
 	if dsn == "" || capture == "" {
@@ -68,6 +69,7 @@ func TestDeskOrderAndFormBundleOracle(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Read the list or form response as the authenticated fixture actor.
 	get := func(path string, dest any) {
 		t.Helper()
 		r := httptest.NewRequestWithContext(ctx, http.MethodGet, path, nil)

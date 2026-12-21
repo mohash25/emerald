@@ -44,10 +44,12 @@ func NewRealtimeHandler(resolve ResolveDocumentRequest) http.Handler {
 					writeResourceError(w, err)
 					return
 				}
-				// The list event envelope cannot prove which restricted Links
-				// were on a deleted record. Suppress those room subscriptions
-				// and deliveries until authorization can evaluate the event.
+				// A room subscription authorizes the DocType. For shared access,
+				// each delivery also rechecks the named record against current grants.
 				checkRecord := access.SharedOnly || len(access.SharedNames) > 0
+				// The list event envelope cannot prove which restricted Links
+				// were on a deleted record. Suppress these restricted subscriptions
+				// and deliveries when there is no per-record check.
 				if len(access.Restrictions) > 0 && !checkRecord {
 					writeResourceError(w, document.ErrPermissionDenied)
 					return

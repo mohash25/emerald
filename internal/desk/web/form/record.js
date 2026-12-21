@@ -7,6 +7,7 @@ import { bindLinkSearch, showLink } from "./link.js";
 import { editChildTable, showChildTable } from "./children.js";
 import { canWriteField, changedInput, displayValue, fieldInput, fieldLabel, recordBody } from "./controls.js";
 
+// Open a new draft, a saved document, or the editor for a writable draft.
 export async function openForm(doctype, name, actor, editing = false) {
   element("record-page").hidden = false;
   element("doctype-title").textContent = doctype;
@@ -23,8 +24,10 @@ export async function openForm(doctype, name, actor, editing = false) {
     const record = await loadRecord(doctype, name);
     const draft = record.docstatus?.rawJSON === "0";
     const info = draft ? await loadRecordInfo(doctype, record.name) : null;
+    // A personal or Everyone share can enable the Edit action. The saved
+    // document and field permissions are checked again on submission.
     const canEdit = draft && (!info || Boolean(info.permissions.write) ||
-      info.shared.some(share => share.user === actor && share.write));
+      info.shared.some(share => (share.everyone || share.user === actor) && share.write));
     if (editing && canEdit) {
       const cancel = element("cancel-edit");
       cancel.href = recordURL(doctype, name);
@@ -44,6 +47,7 @@ export async function openForm(doctype, name, actor, editing = false) {
   showEditor(doctype, fields, childFields, writeLevels);
 }
 
+// Render the writable fields and submit through the create or update API.
 function showEditor(doctype, fields, childFields, writeLevels, record) {
   const inputs = [];
   const tables = [];
@@ -66,6 +70,7 @@ function showEditor(doctype, fields, childFields, writeLevels, record) {
   const button = form.querySelector("button[type=submit]");
   if (record) {
     button.textContent = "Save changes";
+    // Check parent controls and child tables before a live reload can replace them.
     const hasChanges = () => inputs.some(changedInput) || tables.some(table => table.changed());
     watchRecord(record, hasChanges, () => button.disabled);
   }
@@ -86,6 +91,7 @@ function showEditor(doctype, fields, childFields, writeLevels, record) {
   form.hidden = false;
 }
 
+// Render the values returned by the permission-filtered record read.
 function showRecord(fields, childFields, record) {
   const list = element("document-values");
   for (const field of fields) {
@@ -106,6 +112,7 @@ function showRecord(fields, childFields, record) {
 }
 
 
+// Confirm a draft deletion and return to the DocType list after success.
 function bindDelete(doctype, name) {
   const button = element("delete-record");
   button.hidden = false;

@@ -18,6 +18,7 @@ import (
 // the literal before insertion so PostgreSQL never silently rounds it.
 var currencyLiteral = regexp.MustCompile(`^-?(0|[1-9][0-9]{0,11})(\.[0-9]{1,9})?$`)
 
+// buildInsertFields builds the writable field bindings and applies defaults and required-field rules.
 func buildInsertFields(meta metadata.StoredDocType, properties metadata.InsertProperties, access CreateAccess, input map[string]json.RawMessage) ([]string, []any, error) {
 	columns := make([]string, 0, len(input))
 	values := make([]any, 0, len(input))
@@ -77,6 +78,7 @@ func buildInsertFields(meta metadata.StoredDocType, properties metadata.InsertPr
 	return columns, values, nil
 }
 
+// selectDefault returns the first option of a Select field when it has a usable option list.
 func selectDefault(field metadata.StoredField) (string, bool) {
 	if field.Type != "Select" || field.Options == "" || field.Options == "[Select]" || field.Options == "Loading..." {
 		return "", false
@@ -85,6 +87,7 @@ func selectDefault(field metadata.StoredField) (string, bool) {
 	return first, true
 }
 
+// parseFieldValue decodes one supplied value according to its DocField type.
 func parseFieldValue(field metadata.StoredField, raw json.RawMessage) (any, error) {
 	switch field.Type {
 	case "Data", "Link", "Select", "Text", "Small Text", "Long Text", "Date":

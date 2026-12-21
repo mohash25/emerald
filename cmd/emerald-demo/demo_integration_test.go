@@ -16,6 +16,7 @@ import (
 	"emerald/internal/web"
 )
 
+// TestDemoCreateAndRead checks the demo's generated record schema, resource operations, and Desk entry points.
 func TestDemoCreateAndRead(t *testing.T) {
 	dsn := os.Getenv("EMERALD_M3_DEMO_DSN")
 	if dsn == "" {
@@ -94,6 +95,7 @@ type demoReply struct {
 	ErrorType string          `json:"exc_type"`
 }
 
+// requestDemo sends an authenticated request to the demo router and decodes its public response.
 func requestDemo(t *testing.T, ctx context.Context, router http.Handler, method, url, token, payload string) (demoReply, int) {
 	t.Helper()
 	recorder := httptest.NewRecorder()
@@ -110,6 +112,7 @@ func requestDemo(t *testing.T, ctx context.Context, router http.Handler, method,
 	return reply, recorder.Code
 }
 
+// checkSecondDocType exercises the same resource paths with a different DocType and field types.
 func checkSecondDocType(t *testing.T, ctx context.Context, db *sql.DB, router http.Handler, token string) {
 	t.Helper()
 	const url = "http://127.0.0.1/api/resource/Demo%20Note"
@@ -183,6 +186,7 @@ func checkSecondDocType(t *testing.T, ctx context.Context, db *sql.DB, router ht
 	}
 }
 
+// compareDemoObservation compares the resource response and required-field error with the saved oracle.
 func compareDemoObservation(t *testing.T, env, missingField string, created demoReply, createdStatus int, read demoReply, readStatus int) {
 	t.Helper()
 	path := os.Getenv(env)

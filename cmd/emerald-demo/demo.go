@@ -18,10 +18,12 @@ import (
 const demoActor = "demo@example.test"
 const demoReader = "purchaser@example.test"
 
+// newDemo builds the single-account demo used by the basic document and Desk fixtures.
 func newDemo(ctx context.Context, db *sql.DB, site, token string, bridge *realtime.Bridge, definitions ...[]byte) (http.Handler, error) {
 	return buildDemo(ctx, db, site, token, "", bridge, definitions...)
 }
 
+// buildDemo synchronizes one site's definitions and wires authentication, permissions, and Desk to its database.
 func buildDemo(ctx context.Context, db *sql.DB, site, token, readerToken string, bridge *realtime.Bridge, definitions ...[]byte) (http.Handler, error) {
 	if token == "" || len(definitions) == 0 {
 		return nil, errors.New("the demo requires a bearer token and at least one DocType definition")

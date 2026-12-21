@@ -101,6 +101,7 @@ func (reader *FormReader) ReadBundle(ctx context.Context, actor, doctype string)
 	return bundle, nil
 }
 
+// beginRead opens the site-bound metadata snapshot after validating the actor.
 func (reader *FormReader) beginRead(ctx context.Context, actor string) (*sql.Tx, error) {
 	if reader == nil || reader.db == nil || reader.policy == nil || ctx == nil {
 		return nil, ErrInvalidFormRequest

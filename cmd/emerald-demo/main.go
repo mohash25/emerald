@@ -22,6 +22,7 @@ import (
 
 const definitionRoot = "internal/schema/testdata/apps/demo/demo/tasks/doctype"
 
+// main parses the demo's loopback address and reports startup failures.
 func main() {
 	listen := flag.String("listen", "127.0.0.1:8080", "loopback address for the local demo")
 	flag.Parse()
@@ -30,6 +31,7 @@ func main() {
 	}
 }
 
+// run builds the demo site from its configured database and shuts down the HTTP server on a signal.
 func run(address string) error {
 	host, _, err := net.SplitHostPort(address)
 	if err != nil {

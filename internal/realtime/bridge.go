@@ -137,6 +137,7 @@ type envelope struct {
 	Message   any    `json:"message"`
 }
 
+// publish serializes the envelope and bounds Redis delivery independently of request cancellation.
 func (bridge *Bridge) publish(ctx context.Context, event envelope) error {
 	payload, err := json.Marshal(event)
 	if err != nil {

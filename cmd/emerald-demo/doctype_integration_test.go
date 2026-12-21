@@ -23,6 +23,7 @@ type authoringOutcome struct {
 	Data   map[string]any `json:"data"`
 }
 
+// checkDocTypeAuthoring exercises custom DocType creation, its metadata, and writes to the generated table.
 func checkDocTypeAuthoring(t *testing.T, ctx context.Context, db *sql.DB, router http.Handler, token string) {
 	t.Helper()
 	const site = "127.0.0.1"
@@ -35,6 +36,7 @@ func checkDocTypeAuthoring(t *testing.T, ctx context.Context, db *sql.DB, router
 			{Name: "priority", Type: "Select", Label: "Priority", Options: "Normal\nHigh"},
 		},
 	}
+	// Send the custom definition through the same resource endpoint used by Desk.
 	create := func(handler http.Handler, host, credential string, input schema.DocTypeDraft) (demoReply, int) {
 		t.Helper()
 		payload, err := json.Marshal(input)
@@ -61,6 +63,7 @@ func checkDocTypeAuthoring(t *testing.T, ctx context.Context, db *sql.DB, router
 		t.Fatal(err)
 	}
 	observed := make(map[string]authoringOutcome)
+	// Keep the selected public response fields for the authoring comparison.
 	wantData := func(reply demoReply, status int, keys ...string) authoringOutcome {
 		data := make(map[string]any, len(keys))
 		for _, key := range keys {
@@ -72,6 +75,7 @@ func checkDocTypeAuthoring(t *testing.T, ctx context.Context, db *sql.DB, router
 		}
 		return authoringOutcome{Status: status, Error: reply.ErrorType, Data: data}
 	}
+	// Verify that a failed creation left neither metadata nor a generated table.
 	neverPublished := func(name string) {
 		t.Helper()
 		var catalog, relation bool

@@ -9,6 +9,7 @@ import (
 	"strings"
 )
 
+// loadDocTypeSource fetches the registered raw definition from the caller's transaction.
 func loadDocTypeSource(ctx context.Context, tx *sql.Tx, name string) ([]byte, error) {
 	var raw []byte
 	err := tx.QueryRowContext(ctx, `SELECT "source_json" FROM "tabDocType" WHERE "name" = $1`, name).Scan(&raw)

@@ -137,19 +137,23 @@ func (docType *DocType) FieldOrder() ([]string, error) {
 	return order, nil
 }
 
+// docTypeError attaches the operation and JSON path to a metadata failure.
 func docTypeError(operation, path string, cause error) error {
 	return &DocTypeError{Operation: operation, Path: path, Cause: cause}
 }
 
+// invalidShape identifies a metadata value with the wrong JSON shape.
 func invalidShape(operation, path, expected string) error {
 	return docTypeError(operation, path, fmt.Errorf("%w: expected %s", ErrInvalidShape, expected))
 }
 
+// isJSONArray checks whether a raw value starts with an array after leading whitespace.
 func isJSONArray(data json.RawMessage) bool {
 	trimmed := bytes.TrimSpace(data)
 	return len(trimmed) > 0 && trimmed[0] == '['
 }
 
+// isJSONObject checks whether a raw value starts with an object after leading whitespace.
 func isJSONObject(data json.RawMessage) bool {
 	trimmed := bytes.TrimSpace(data)
 	return len(trimmed) > 0 && trimmed[0] == '{'

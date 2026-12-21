@@ -7,6 +7,7 @@ import (
 	"emerald/internal/realtime"
 )
 
+// configuredRealtime builds the optional Redis and Socket.IO bridge from the demo environment.
 func configuredRealtime() (*realtime.Bridge, error) {
 	port, key := os.Getenv("EMERALD_REALTIME_PORT"), os.Getenv("EMERALD_REALTIME_KEY")
 	redisURL := os.Getenv("EMERALD_REALTIME_REDIS_URL")

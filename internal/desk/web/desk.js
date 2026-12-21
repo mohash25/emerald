@@ -7,6 +7,7 @@ import { openPermissionEditor } from "./permissions/permission_manager.js";
 import { openList } from "./list/records.js";
 import { openForm } from "./form/record.js";
 
+// Resolve the browser session and open the Desk view selected by the URL.
 async function start() {
   let actor;
   try {

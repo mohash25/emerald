@@ -8,6 +8,7 @@ import (
 	"testing"
 )
 
+// TestDeskAssets verifies the embedded Desk entry page and the assets it references.
 func TestDeskAssets(t *testing.T) {
 	browser := &demoBrowserSessions{site: "127.0.0.1"}
 	router := browser.routes(http.NotFoundHandler())

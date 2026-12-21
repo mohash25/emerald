@@ -54,6 +54,7 @@ func QueryRows(ctx context.Context, tx *sql.Tx, doctype, query string, args ...a
 	return result, nil
 }
 
+// decodeValue converts PostgreSQL values while preserving exact JSON and numeric values.
 func decodeValue(columnType string, value any) (any, error) {
 	switch columnType {
 	case "JSON", "JSONB":

@@ -22,10 +22,12 @@ function metadataText(value) {
   return value.replace(/&(?:amp|lt|gt|#34|#39);/g, (entity) => entities[entity]);
 }
 
+// Return the display label with the field name as a fallback.
 export function fieldLabel(field) {
   return metadataText(field.label || field.fieldname);
 }
 
+// Create the input control that matches the field metadata.
 export function renderControl(field, container) {
   const control = controls.get(field.fieldtype);
   if (!control) return null;
@@ -56,11 +58,13 @@ export function renderControl(field, container) {
   return input;
 }
 
+// Check the field's metadata and the actor's writable permission levels.
 export function canWriteField(field, writeLevels) {
   return !field.hidden && !field.read_only && !field.mask &&
     (field.permlevel === 0 || writeLevels.includes(field.permlevel));
 }
 
+// Render an editable field and record its starting value for change tracking.
 export function fieldInput(field, container, record, writeLevels) {
   const editable = canWriteField(field, writeLevels);
   const stored = record?.[field.fieldname];
@@ -81,14 +85,17 @@ export function fieldInput(field, container, record, writeLevels) {
   return { field, input, initial: inputValue(input) };
 }
 
+// Convert a browser input value to the representation expected by the document API.
 function inputValue(input) {
   return input.type === "checkbox" ? input.checked : input.value;
 }
 
+// Check whether the input differs from the value shown when the editor opened.
 export function changedInput({ input, initial }) {
   return inputValue(input) !== initial;
 }
 
+// Build the create or update payload from the editable controls and child data.
 export function recordBody(inputs, record, extra = []) {
   const parts = [...extra];
   if (record?.modified) parts.push('"modified":' + JSON.stringify(record.modified));
@@ -115,6 +122,7 @@ export function recordBody(inputs, record, extra = []) {
   return "{" + parts.join(",") + "}";
 }
 
+// Format a stored value for the read-only form.
 export function displayValue(field, value) {
   if (value == null || value === "") return "—";
   if (field.fieldtype === "Check") return value.rawJSON === "1" || value === true ? "Yes" : "No";

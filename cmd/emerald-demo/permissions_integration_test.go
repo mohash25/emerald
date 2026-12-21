@@ -15,6 +15,7 @@ import (
 	"emerald/internal/api"
 )
 
+// TestRolePermissionsOracle replays Read and Select grants, revocation, and isolation between two sites.
 func TestRolePermissionsOracle(t *testing.T) {
 	first, second, capture := os.Getenv("EMERALD_PERMISSION_DSN"), os.Getenv("EMERALD_PERMISSION_SITE_B_DSN"), os.Getenv("EMERALD_PERMISSION_ORACLE")
 	if first == "" || second == "" || capture == "" {
@@ -37,6 +38,7 @@ func TestRolePermissionsOracle(t *testing.T) {
 	const adminToken, readerToken = "permission-admin-fixture", "permission-reader-fixture"
 	const target = `{"doctype":"DocType","name":"Permission Target","title_field":"title","show_title_field_in_link":1,"fields":[{"fieldname":"title","fieldtype":"Data"},{"fieldname":"private_note","fieldtype":"Data"}]}`
 	const source = `{"doctype":"DocType","name":"Permission Source","fields":[{"fieldname":"target","fieldtype":"Link","options":"Permission Target"}]}`
+	// Create the same protected fixture on each site's independent router.
 	setup := func(dsn, host string) (http.Handler, string) {
 		t.Helper()
 		db, err := sql.Open("pgx", dsn)
@@ -59,6 +61,7 @@ func TestRolePermissionsOracle(t *testing.T) {
 	router, name := setup(first, primaryHost)
 	other, otherName := setup(second, otherHost)
 
+	// Collect the recipient's list, named read, and Link lookup decisions.
 	observe := func(router http.Handler, host, name string) map[string]response {
 		t.Helper()
 		root := "http://" + host
@@ -99,6 +102,7 @@ func TestRolePermissionsOracle(t *testing.T) {
 		}
 		return map[string]response{"read": named, "list": list, "link": link}
 	}
+	// Compare a grant or revocation phase with the matching native observations.
 	check := func(phase string, actual map[string]response) {
 		t.Helper()
 		if !reflect.DeepEqual(actual, oracle[phase]) {
@@ -110,6 +114,7 @@ func TestRolePermissionsOracle(t *testing.T) {
 	const selectGrant = `{"user":"purchaser@example.test","role":"Purchasing User","doctype":"Permission Target","assigned":true,"select":true}`
 	const readGrant = `{"user":"purchaser@example.test","role":"Purchasing User","doctype":"Permission Target","assigned":true,"read":true}`
 	const revoke = `{"user":"purchaser@example.test","role":"Purchasing User","doctype":"Permission Target","assigned":true}`
+	// Submit a role grant through the primary site's administration endpoint.
 	apply := func(payload string) {
 		t.Helper()
 		reply, status := requestDemo(t, ctx, router, http.MethodPut, address, adminToken, payload)

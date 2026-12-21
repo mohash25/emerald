@@ -3,6 +3,7 @@ import { recordURL } from "../workspace/navigation.js";
 import { element, runAction, showError, showStatus } from "../workspace/shell.js";
 import { fieldTypes } from "../form/controls.js";
 
+// Render the DocType draft editor and publish its definition through the resource API.
 export function openDocTypeEditor() {
   element("doctype-page").hidden = false;
   element("new-doctype").setAttribute("aria-current", "page");
@@ -10,12 +11,14 @@ export function openDocTypeEditor() {
   const rows = element("draft-fields");
   const isChild = form.elements.istable;
 
+  // Keep displayed field positions aligned with the current editor row order.
   const renumber = () => {
     for (const [index, row] of [...rows.children].entries()) {
       row.querySelector("legend").textContent = "Field " + (index + 1);
       row.querySelector(".remove-field").disabled = rows.children.length === 1;
     }
   };
+  // Append controls for one draft field definition.
   const addField = () => {
     const row = element("draft-field").content.firstElementChild.cloneNode(true);
     const label = row.querySelector("[name=label]");
@@ -89,6 +92,7 @@ export function openDocTypeEditor() {
     event.preventDefault();
     return runAction(form.querySelector("button[type=submit]"), async () => {
       const fields = [...rows.children].map((row) => {
+        // Find the named control within the field row being serialized.
         const input = (name) => row.querySelector("[name=" + name + "]");
         const options = input("options");
         return {

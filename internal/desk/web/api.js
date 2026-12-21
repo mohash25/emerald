@@ -17,6 +17,7 @@ const errors = new Map(Object.entries({
   ValidationError: "Check the values you entered.",
 }));
 
+// Send a same-origin Desk request and maintain the browser session and error state.
 async function request(path, options = {}, reviver) {
   const response = await fetch(path, { credentials: "same-origin", ...options });
   const body = JSON.parse(await response.text(), reviver);
@@ -29,10 +30,12 @@ async function request(path, options = {}, reviver) {
   return body;
 }
 
+// Build the Frappe resource URL for an encoded DocType name.
 function resource(doctype) {
   return "/api/resource/" + encodeURIComponent(doctype);
 }
 
+// Post a creation payload with the active CSRF token.
 function create(doctype, body) {
   return request(resource(doctype), {
     method: "POST",
@@ -41,15 +44,18 @@ function create(doctype, body) {
   });
 }
 
+// Discard the browser's in-memory CSRF token.
 export function clearSession() {
   csrfToken = "";
 }
 
+// Resolve the current actor through the session endpoint.
 export async function signedInActor() {
   const { message } = await request("/api/method/frappe.auth.get_logged_user");
   return message;
 }
 
+// Submit the Desk login form using Frappe's credential argument names.
 export function signIn(form) {
   return request("/api/method/login", {
     method: "POST",
@@ -57,6 +63,7 @@ export function signIn(form) {
   });
 }
 
+// Revoke the active browser session through the logout endpoint.
 export function signOut() {
   return request("/api/method/logout", {
     method: "POST",
@@ -64,16 +71,19 @@ export function signOut() {
   });
 }
 
+// Load the regular DocTypes available to the signed-in actor.
 export async function listDocTypes() {
   const { message } = await request("/api/method/emerald.desk.list_doctypes");
   return message;
 }
 
+// Load child DocTypes selectable as Table targets during authoring.
 export async function listChildDocTypes() {
   const { message } = await request("/api/method/emerald.desk.list_child_doctypes");
   return message;
 }
 
+// Request permission-filtered suggestions for one configured Link field.
 export async function searchLink(source, field, text, signal) {
   const query = new URLSearchParams({
     reference_doctype: source,
@@ -85,12 +95,14 @@ export async function searchLink(source, field, text, signal) {
   return message;
 }
 
+// Load the parent form definition and its child metadata bundle.
 export async function loadForm(doctype) {
   const query = new URLSearchParams({ doctype, with_parent: "1" });
   const { docs } = await request("/api/method/frappe.desk.form.load.getdoctype?" + query);
   return docs;
 }
 
+// Read one document and preserve numeric literals for later edits.
 export async function loadRecord(doctype, name) {
   if (name === "." || name === "..") throw new Error(errors.get("DoesNotExistError"));
   const { data } = await request(resource(doctype) + "/" + encodeURIComponent(name), {}, (_key, value, context) => {
@@ -100,15 +112,18 @@ export async function loadRecord(doctype, name) {
   return data;
 }
 
+// Insert a document and unwrap the returned resource.
 export async function createRecord(doctype, body) {
   const { data } = await create(doctype, body);
   return data;
 }
 
+// Publish a custom DocType through the DocType resource endpoint.
 export function createDocType(draft) {
   return createRecord("DocType", JSON.stringify(draft));
 }
 
+// Load one permitted page with the selected fields, offset, and sort order.
 export async function listRecords(doctype, fields, start, limit, order) {
   const query = new URLSearchParams({
     fields: JSON.stringify(fields),
@@ -120,6 +135,7 @@ export async function listRecords(doctype, fields, start, limit, order) {
   return data;
 }
 
+// Submit an edit for one named record with the active CSRF token.
 export function updateRecord(doctype, name, body) {
   return request(resource(doctype) + "/" + encodeURIComponent(name), {
     method: "PUT",
@@ -128,6 +144,7 @@ export function updateRecord(doctype, name, body) {
   });
 }
 
+// Request deletion of one named draft.
 export function deleteRecord(doctype, name) {
   return request(resource(doctype) + "/" + encodeURIComponent(name), {
     method: "DELETE",
@@ -138,6 +155,7 @@ export function deleteRecord(doctype, name) {
 
 const permissionsPath = "/api/method/emerald.desk.role_permissions";
 
+// Check whether the active actor may use Desk permission administration.
 export async function canManagePermissions() {
   try {
     const { message } = await request(permissionsPath);
@@ -148,11 +166,13 @@ export async function canManagePermissions() {
   }
 }
 
+// Read the effective rule and assignment for the selected user, role, and DocType.
 export async function loadRolePermissions(key) {
   const { message } = await request(permissionsPath + "?" + new URLSearchParams(key));
   return message;
 }
 
+// Persist a role rule and assignment through the permission administration endpoint.
 export async function saveRolePermissions(settings) {
   const { message } = await request(permissionsPath, {
     method: "PUT",
@@ -165,11 +185,13 @@ export async function saveRolePermissions(settings) {
 
 const userPermissionsPath = "/api/method/emerald.desk.user_permissions";
 
+// Read the linked-record restrictions for the selected user.
 export async function loadUserPermissions(user) {
   const { message } = await request(userPermissionsPath + "?" + new URLSearchParams({ user }));
   return message;
 }
 
+// Grant or remove one linked-record restriction.
 export async function saveUserPermission(rule, allowed) {
   const { message } = await request(userPermissionsPath, {
     method: "PUT",
@@ -179,25 +201,30 @@ export async function saveUserPermission(rule, allowed) {
   return message;
 }
 
+// Load form permissions and share rows for the current actor.
 export async function loadDocInfo(doctype, name) {
   const query = new URLSearchParams({ doctype, name });
   const { docinfo } = await request("/api/method/frappe.desk.form.load.get_docinfo?" + query);
   return docinfo;
 }
 
+// Refresh the visible share rows after a grant or revocation.
 export async function loadShares(doctype, name) {
   const { message } = await request("/api/method/frappe.share.get_users?" + new URLSearchParams({ doctype, name }));
   return message;
 }
 
+// Grant an individual user Read and, when requested, Write.
 export function addShare(doctype, name, user, write) {
   return saveShare("add", { doctype, name, user, write: Number(write) });
 }
 
-export function revokeSharePermission(doctype, name, user, permission) {
-  return saveShare("set_permission", { doctype, name, user, permission_to: permission, value: 0 });
+// Change one right for a named user or the Everyone row.
+export function setSharePermission(doctype, name, target, permission, enabled) {
+  return saveShare("set_permission", { doctype, name, ...target, permission_to: permission, value: Number(enabled) });
 }
 
+// Send a share mutation with the CSRF token for the active browser session.
 function saveShare(method, body) {
   return request("/api/method/frappe.share." + method, {
     method: "POST",

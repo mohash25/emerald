@@ -14,6 +14,7 @@ import (
 	"time"
 )
 
+// TestChildTablesOracle checks child row creation, replacement, ordering, and rollback against the native observations.
 func TestChildTablesOracle(t *testing.T) {
 	dsn, capture := os.Getenv("EMERALD_M3_DEMO_DSN"), os.Getenv("EMERALD_CHILD_ORACLE")
 	if dsn == "" || capture == "" {
@@ -118,9 +119,11 @@ func TestChildTablesOracle(t *testing.T) {
 		}
 	}
 
+	// Address the Demo Order resource for both collection and named-record requests.
 	order := func(method, name, payload string) (demoReply, int) {
 		return requestDemo(t, ctx, router, method, base+"Demo%20Order"+name, token, payload)
 	}
+	// Decode the child collection while preserving its response order.
 	rows := func(reply demoReply) []map[string]any {
 		t.Helper()
 		raw, ok := reply.Data["lines"].([]any)
@@ -133,6 +136,7 @@ func TestChildTablesOracle(t *testing.T) {
 		}
 		return actual
 	}
+	// Compare the fixture fields and verify that every row belongs to the expected parent.
 	assertRows := func(reply demoReply, expected []map[string]any) {
 		t.Helper()
 		actual := rows(reply)

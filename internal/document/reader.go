@@ -47,6 +47,7 @@ func (reader *Reader) Read(ctx context.Context, actor, doctype, name string) (Do
 	return reader.getDoc(ctx, doctype, name, actor)
 }
 
+// getDoc attaches site and record context to a snapshot read failure.
 func (reader *Reader) getDoc(ctx context.Context, doctype, name, actor string) (Document, error) {
 	if reader == nil {
 		return nil, &ReadError{Doctype: doctype, Name: name, Cause: ErrReaderUnavailable}
@@ -58,6 +59,7 @@ func (reader *Reader) getDoc(ctx context.Context, doctype, name, actor string) (
 	return doc, nil
 }
 
+// readSnapshot reads metadata, parent and child rows, and optional client permissions from one snapshot.
 func (reader *Reader) readSnapshot(ctx context.Context, doctype, name, actor string) (Document, error) {
 	if reader.db == nil || reader.site == "" || reader.policy == nil {
 		return nil, ErrReaderUnavailable

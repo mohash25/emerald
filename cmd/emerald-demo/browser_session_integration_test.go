@@ -20,6 +20,7 @@ type browserObservation struct {
 	Path      string `json:"sid_path,omitempty"`
 }
 
+// checkBrowserSession exercises login, authenticated requests, CSRF, and logout through the demo router.
 func checkBrowserSession(t *testing.T, ctx context.Context, router http.Handler, token string) {
 	t.Helper()
 	const loginPath = "/api/method/login"
@@ -27,6 +28,7 @@ func checkBrowserSession(t *testing.T, ctx context.Context, router http.Handler,
 	const logoutPath = "/api/method/logout"
 	const resource = "/api/resource/Demo%20Note"
 
+	// Build a browser-like request with the selected origin, session cookie, and CSRF token.
 	request := func(method, path, form, origin, csrf string, cookie *http.Cookie) *httptest.ResponseRecorder {
 		t.Helper()
 		r := httptest.NewRequestWithContext(ctx, method, "http://127.0.0.1"+path, strings.NewReader(form))
@@ -124,6 +126,7 @@ func checkBrowserSession(t *testing.T, ctx context.Context, router http.Handler,
 	compareBrowserObservations(t, observed)
 }
 
+// browserResponse extracts the stable response fields used by the browser session comparison.
 func browserResponse(t *testing.T, response *httptest.ResponseRecorder) browserObservation {
 	t.Helper()
 	var observed browserObservation
@@ -137,6 +140,7 @@ func browserResponse(t *testing.T, response *httptest.ResponseRecorder) browserO
 	return observed
 }
 
+// compareBrowserObservations compares supported session outcomes with the saved native capture.
 func compareBrowserObservations(t *testing.T, observed map[string]browserObservation) {
 	t.Helper()
 	path := os.Getenv("EMERALD_M5_SESSION_OBSERVATIONS")

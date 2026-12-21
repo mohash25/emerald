@@ -19,6 +19,7 @@ type UserPermission struct {
 	ApplicableFor string `json:"applicable_for"`
 }
 
+// restrictions resolves the applicable User Permission rules for a DocType and its query context.
 func (engine *Engine) restrictions(ctx context.Context, tx *sql.Tx, actor, doctype, reference string) (document.RecordRestrictions, error) {
 	if actor == engine.administrator {
 		return nil, nil
@@ -182,6 +183,7 @@ func (engine *Engine) SetUserPermission(ctx context.Context, actor string, rule 
 	return tx.Commit()
 }
 
+// regularDocType resolves a stored parent DocType that can be targeted by a User Permission.
 func regularDocType(ctx context.Context, tx *sql.Tx, name string) (metadata.StoredDocType, error) {
 	meta, err := metadata.LoadDocType(ctx, tx, name)
 	if errors.Is(err, metadata.ErrUnknownDocType) || meta.IsChild || meta.Single || meta.Virtual {

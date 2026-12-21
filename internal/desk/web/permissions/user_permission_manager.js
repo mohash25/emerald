@@ -1,6 +1,7 @@
 import { listRecords, loadForm, loadUserPermissions, saveUserPermission } from "../api.js";
 import { element, runAction, showError, showStatus } from "../workspace/shell.js";
 
+// Bind the User Permission editor to the chosen user and allowed linked records.
 export function openUserPermissionManager(names) {
   const form = element("user-permissions-form");
   const results = element("user-permissions-results");
@@ -17,6 +18,7 @@ export function openUserPermissionManager(names) {
     applicable.add(new Option(name, name));
   }
 
+  // Render the chosen user's restrictions and bind their removal controls.
   function draw(rules, owner) {
     if (owner !== user.value.trim()) return;
     const body = results.tBodies[0];

@@ -25,6 +25,7 @@ type demoBrowserSessions struct {
 	store       *session.Store
 }
 
+// routes installs the demo login, logout, session identity, and Desk routes before delegating framework requests.
 func (browser *demoBrowserSessions) routes(handler http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	origins := http.NewCrossOriginProtection()
@@ -39,6 +40,7 @@ func (browser *demoBrowserSessions) routes(handler http.Handler) http.Handler {
 	return mux
 }
 
+// authenticate checks the router's site binding before resolving a bearer token or browser session.
 func (browser *demoBrowserSessions) authenticate(r *http.Request, site string) (string, error) {
 	if site != browser.site {
 		return "", api.ErrUnknownSite
@@ -47,6 +49,7 @@ func (browser *demoBrowserSessions) authenticate(r *http.Request, site string) (
 	return grant.Actor, err
 }
 
+// requestGrant resolves a trusted actor and validates CSRF for cookie-authenticated mutations.
 func (browser *demoBrowserSessions) requestGrant(r *http.Request) (session.Grant, error) {
 	if supplied := r.Header.Get("Authorization"); supplied != "" {
 		if subtle.ConstantTimeCompare([]byte(supplied), []byte("Bearer "+browser.token)) == 1 {
@@ -74,6 +77,7 @@ func (browser *demoBrowserSessions) requestGrant(r *http.Request) (session.Grant
 	return grant, nil
 }
 
+// login validates the demo credentials, rotates the session, and issues the browser cookie and CSRF token.
 func (browser *demoBrowserSessions) login(w http.ResponseWriter, r *http.Request) {
 	if !browser.checkHost(w, r) {
 		return
@@ -109,6 +113,7 @@ func (browser *demoBrowserSessions) login(w http.ResponseWriter, r *http.Request
 	})
 }
 
+// loggedUser returns the signed-in actor and refreshes the browser's copy of the CSRF token.
 func (browser *demoBrowserSessions) loggedUser(w http.ResponseWriter, r *http.Request) {
 	if !browser.checkHost(w, r) {
 		return
@@ -132,6 +137,7 @@ func (browser *demoBrowserSessions) loggedUser(w http.ResponseWriter, r *http.Re
 	writeSessionJSON(w, http.StatusOK, map[string]string{"message": grant.Actor})
 }
 
+// logout validates the active session when present, revokes it, and expires the browser cookie.
 func (browser *demoBrowserSessions) logout(w http.ResponseWriter, r *http.Request) {
 	if !browser.checkHost(w, r) {
 		return
@@ -163,6 +169,7 @@ func (browser *demoBrowserSessions) logout(w http.ResponseWriter, r *http.Reques
 	})
 }
 
+// checkHost rejects a hostname outside the loopback site's demo configuration.
 func (browser *demoBrowserSessions) checkHost(w http.ResponseWriter, r *http.Request) bool {
 	host := r.Host
 	if name, _, err := net.SplitHostPort(host); err == nil {
@@ -175,6 +182,7 @@ func (browser *demoBrowserSessions) checkHost(w http.ResponseWriter, r *http.Req
 	return true
 }
 
+// loginCredentials decodes the Frappe user and password arguments from JSON or form data.
 func loginCredentials(r *http.Request) (user, password string, err error) {
 	contentType, _, _ := strings.Cut(r.Header.Get("Content-Type"), ";")
 	if contentType == "application/json" {
@@ -198,6 +206,7 @@ func loginCredentials(r *http.Request) (user, password string, err error) {
 	return r.PostForm.Get("usr"), r.PostForm.Get("pwd"), nil
 }
 
+// sessionID returns the browser session cookie value when present.
 func sessionID(r *http.Request) string {
 	cookie, err := r.Cookie(demoSessionCookie)
 	if err != nil {
@@ -206,6 +215,7 @@ func sessionID(r *http.Request) string {
 	return cookie.Value
 }
 
+// checkSessionCSRF checks the session's token on requests that can change state.
 func checkSessionCSRF(r *http.Request, grant session.Grant) error {
 	switch r.Method {
 	case http.MethodGet, http.MethodHead, http.MethodOptions:
@@ -217,10 +227,12 @@ func checkSessionCSRF(r *http.Request, grant session.Grant) error {
 	return nil
 }
 
+// writeSessionStoreError reports an internal failure without exposing session storage details.
 func writeSessionStoreError(w http.ResponseWriter) {
 	writeSessionJSON(w, http.StatusInternalServerError, map[string]string{"exc_type": "InternalServerError"})
 }
 
+// writeSessionJSON writes the public browser-session response with caching disabled.
 func writeSessionJSON(w http.ResponseWriter, status int, body map[string]string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")

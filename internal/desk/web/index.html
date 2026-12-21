@@ -84,6 +84,11 @@
         <dl id="document-values" hidden></dl>
         <details id="document-sharing" hidden>
           <summary>Share</summary>
+          <fieldset id="everyone-access">
+            <legend>Everyone</legend>
+            <label class="check"><input type="checkbox" name="read"> Read</label>
+            <label class="check"><input type="checkbox" name="write"> Write</label>
+          </fieldset>
           <form id="share-form" method="post">
             <label>User email <input name="user" type="email" maxlength="140" required></label>
             <label class="check" hidden><input type="checkbox" name="write"> Allow editing</label>

@@ -21,7 +21,8 @@ const (
 	ShareUsersPath = "/api/method/frappe.share.get_users"
 )
 
-// NewShareHandler serves the single-user subset of Frappe sharing.
+// NewShareHandler serves Frappe's share list, add and set_permission methods.
+// The site permission engine owns authorization, storage and revocation.
 func NewShareHandler(resolve ResolveDocumentRequest) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		scope, err := resolve(r)
@@ -49,26 +50,33 @@ func NewShareHandler(resolve ResolveDocumentRequest) http.Handler {
 			return
 		}
 		add := r.URL.Path == ShareAddPath
-		if draft.Write < 0 || draft.Write > 1 || draft.Share != 0 || draft.Submit != 0 || draft.Everyone != 0 || draft.Notify != 0 ||
+		// This slice supports Read and Write for individual and Everyone
+		// shares. Other grant types and notification requests are rejected.
+		if draft.Write < 0 || draft.Write > 1 || draft.Share != 0 || draft.Submit != 0 || (draft.Everyone != 0 && draft.Everyone != 1) || draft.Notify != 0 ||
 			(!add && ((draft.Permission != "read" && draft.Permission != "write") || (draft.Value != 0 && draft.Value != 1))) {
 			writeResourceError(w, document.ErrUnsupportedDocType)
 			return
 		}
-		if (add || draft.Value == 1) && draft.User == "" {
-			draft.User = scope.Actor
+		target := permission.ShareTarget{User: draft.User, Everyone: draft.Everyone == 1}
+		// A grant without an individual recipient defaults to the actor.
+		// An Everyone grant needs no default recipient.
+		if !target.Everyone && (add || draft.Value == 1) && target.User == "" {
+			target.User = scope.Actor
 		}
 		var share *permission.DocShare
 		if add {
-			share, err = engine.AddShare(r.Context(), scope.Actor, draft.Doctype, draft.Name, draft.User, draft.Write == 1)
+			share, err = engine.AddShare(r.Context(), scope.Actor, draft.Doctype, draft.Name, target, draft.Write == 1)
 		} else {
-			share, err = engine.SetSharePermission(r.Context(), scope.Actor, draft.Doctype, draft.Name, draft.User, draft.Permission, draft.Value == 1)
+			share, err = engine.SetSharePermission(r.Context(), scope.Actor, draft.Doctype, draft.Name, target, draft.Permission, draft.Value == 1)
 		}
+		// Frappe omits message when revoking Read removes the share row.
 		writeMethodResponse(w, struct {
 			Message *permission.DocShare `json:"message,omitempty"`
 		}{share}, err)
 	})
 }
 
+// shareDraft holds the incoming Frappe method arguments before validation.
 type shareDraft struct {
 	Doctype    string    `json:"doctype"`
 	Name       string    `json:"name"`
@@ -86,6 +94,7 @@ type shareDraft struct {
 // Frappe accepts boolean, numeric, and string flags on the share methods.
 type shareFlag int
 
+// UnmarshalJSON accepts quoted flags and JSON boolean or number tokens.
 func (flag *shareFlag) UnmarshalJSON(raw []byte) error {
 	value := string(raw)
 	if len(raw) > 0 && raw[0] == '"' {
@@ -97,6 +106,7 @@ func (flag *shareFlag) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
+// parseShareFlag applies the same flag conversion to JSON and form values.
 func parseShareFlag(value string) shareFlag {
 	switch strings.TrimSpace(value) {
 	case "true":
@@ -112,6 +122,8 @@ func parseShareFlag(value string) shareFlag {
 	}
 }
 
+// decodeShare reads one bounded request body and defaults an omitted
+// set_permission value to enabled.
 func decodeShare(w http.ResponseWriter, r *http.Request) (*shareDraft, error) {
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
 	contentType, _, _ := strings.Cut(r.Header.Get("Content-Type"), ";")
@@ -120,6 +132,7 @@ func decodeShare(w http.ResponseWriter, r *http.Request) (*shareDraft, error) {
 		var extra json.RawMessage
 		decoder := json.NewDecoder(r.Body)
 		decoder.DisallowUnknownFields()
+		// A second decode rejects a trailing JSON value or invalid data.
 		if err := decoder.Decode(&draft); err != nil || draft == nil || decoder.Decode(&extra) != io.EOF {
 			return nil, permission.ErrInvalid
 		}
@@ -143,6 +156,7 @@ func decodeShare(w http.ResponseWriter, r *http.Request) (*shareDraft, error) {
 	return &draft, nil
 }
 
+// writeMethodResponse encodes the method response before sending HTTP headers.
 func writeMethodResponse(w http.ResponseWriter, value any, err error) {
 	if err != nil {
 		writeResourceError(w, err)

@@ -17,6 +17,7 @@ import (
 	"emerald/internal/realtime"
 )
 
+// TestUserPermissionsOracle compares scoped and global linked-record restrictions with the pinned runtime.
 func TestUserPermissionsOracle(t *testing.T) {
 	first, second, capture := os.Getenv("EMERALD_USER_PERMISSION_DSN"), os.Getenv("EMERALD_USER_PERMISSION_SITE_B_DSN"), os.Getenv("EMERALD_USER_PERMISSION_ORACLE")
 	if first == "" || second == "" || capture == "" {
@@ -66,6 +67,7 @@ func TestUserPermissionsOracle(t *testing.T) {
 		router                            http.Handler
 		host, a, b, orderA, orderB, blank string
 	}
+	// Send an authenticated API request to the selected test site and check its status.
 	call := func(site testSite, method, path, token, body string, want int) demoReply {
 		t.Helper()
 		reply, status := requestDemo(t, ctx, site.router, method, "http://"+site.host+path, token, body)
@@ -74,6 +76,7 @@ func TestUserPermissionsOracle(t *testing.T) {
 		}
 		return reply
 	}
+	// Seed the linked fixtures and permission engine for a single site.
 	setup := func(dsn, host string) testSite {
 		t.Helper()
 		db, err := sql.Open("pgx", dsn)
@@ -109,6 +112,7 @@ func TestUserPermissionsOracle(t *testing.T) {
 	site := setup(first, "user-permissions.test")
 	siteB := setup(second, "user-permissions-other.test")
 
+	// Collect the permitted names for the requested list page.
 	list := func(site testSite, path string, pageSize string) []string {
 		t.Helper()
 		query := url.Values{"fields": {`["title"]`}, "limit_page_length": {pageSize}}
@@ -127,6 +131,7 @@ func TestUserPermissionsOracle(t *testing.T) {
 		sort.Strings(names)
 		return names
 	}
+	// Collect the Company Link suggestions in the specified referring DocType.
 	lookup := func(site testSite, source string) []string {
 		t.Helper()
 		query := url.Values{"doctype": {"Scope Company"}, "reference_doctype": {source}, "link_fieldname": {"company"}, "txt": {"Company "}}
@@ -142,7 +147,9 @@ func TestUserPermissionsOracle(t *testing.T) {
 		sort.Strings(names)
 		return names
 	}
+	// Capture named, list, and Link outcomes under the current User Permission rules.
 	observe := func(site testSite) state {
+		// Record whether the buyer can open one named resource.
 		read := func(path string) int {
 			_, status := requestDemo(t, ctx, site.router, http.MethodGet, "http://"+site.host+path, buyer, "")
 			return status
@@ -153,12 +160,14 @@ func TestUserPermissionsOracle(t *testing.T) {
 			ReadB: read(purchase + "/" + site.orderB), ReadEmpty: read(purchase + "/" + site.blank), ReadCompanyB: read(company + "/" + site.b),
 		}
 	}
+	// Compare a restriction phase with the pinned Frappe capture.
 	check := func(label string, site testSite, expected state) {
 		t.Helper()
 		if got := observe(site); !reflect.DeepEqual(got, expected) {
 			t.Fatalf("%s differs from oracle: got %+v, want %+v", label, got, expected)
 		}
 	}
+	// Build the User Permission administration payload for the selected Company.
 	rule := func(value, applicable string, allowed bool) string {
 		t.Helper()
 		payload, err := json.Marshal(map[string]any{"user": demoReader, "allow": "Scope Company", "for_value": value, "applicable_for": applicable, "allowed": allowed})
@@ -168,6 +177,7 @@ func TestUserPermissionsOracle(t *testing.T) {
 		return string(payload)
 	}
 
+	// Check the sidecar authorization response under the current restriction.
 	checkRealtime := func(path string, want int) {
 		t.Helper()
 		if bridge == nil {

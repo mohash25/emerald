@@ -6,10 +6,12 @@ import { element, showError } from "../workspace/shell.js";
 
 const pageSize = 20;
 
+// Build the Desk route for a DocType and list offset.
 function pageURL(doctype, start) {
   return "/desk?" + new URLSearchParams({ doctype, start });
 }
 
+// Open the selected DocType's list using its form metadata and configured sort.
 export async function openList(doctype, offset) {
   element("list-page").hidden = false;
   element("list-title").textContent = doctype;
@@ -22,11 +24,13 @@ export async function openList(doctype, offset) {
   const columns = title ? ["name", title.fieldname] : ["name"];
   const sortField = form.sort_field || "creation";
   const order = sortField.includes(",") ? sortField : sortField + " " + (form.sort_order || "desc");
+  // Refetch the current page with the same columns, offset, and order.
   const refresh = () => refreshPage(doctype, title, columns, start, order);
   await refresh();
   watchList(doctype, refresh);
 }
 
+// Subscribe to list updates and coalesce refreshes while a request is in flight.
 async function watchList(doctype, refresh) {
   const socket = await openRealtime();
   if (!socket) return;
@@ -52,6 +56,7 @@ async function watchList(doctype, refresh) {
   socket.connect();
 }
 
+// Replace the visible list rows and update pagination from the returned page.
 async function refreshPage(doctype, title, columns, start, order) {
   const rows = await listRecords(doctype, columns, start, pageSize + 1, order);
   const entries = document.createDocumentFragment();

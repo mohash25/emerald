@@ -15,6 +15,7 @@ import (
 	"emerald/internal/web"
 )
 
+// TestResourceUpdateOracle replays draft edits, stale timestamps, and permission failures against the oracle.
 func TestResourceUpdateOracle(t *testing.T) {
 	dsn, capture := os.Getenv("EMERALD_M3_TEST_DSN"), os.Getenv("EMERALD_UPDATE_ORACLE")
 	if dsn == "" || capture == "" {

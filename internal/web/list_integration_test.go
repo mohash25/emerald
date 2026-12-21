@@ -15,6 +15,7 @@ import (
 	"emerald/internal/web"
 )
 
+// TestResourceListOracle compares list pagination and field visibility with Frappe.
 func TestResourceListOracle(t *testing.T) {
 	dsn, capture := os.Getenv("EMERALD_M3_TEST_DSN"), os.Getenv("EMERALD_LIST_ORACLE")
 	if dsn == "" || capture == "" {

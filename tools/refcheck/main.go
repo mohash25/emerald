@@ -62,6 +62,7 @@ type runtimeInfo struct {
 	Versions        map[string]string `json:"versions"`
 }
 
+// main runs the capture or comparison command and maps failures to the exit status.
 func main() {
 	if err := run(os.Args[1:], os.Stdout, os.Stderr); err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -69,6 +70,7 @@ func main() {
 	}
 }
 
+// run dispatches the reference capture and compare subcommands.
 func run(args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
 		return errors.New("usage: refcheck <capture|compare> [flags]")
@@ -83,6 +85,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	}
 }
 
+// runCapture validates request arguments, records provenance, and stores the reference HTTP response.
 func runCapture(args []string, stdout, stderr io.Writer) error {
 	flags := flag.NewFlagSet("capture", flag.ContinueOnError)
 	flags.SetOutput(stderr)
@@ -124,6 +127,7 @@ func runCapture(args []string, stdout, stderr io.Writer) error {
 	return nil
 }
 
+// readProvenance reads the lock and native runtime and hashes the provenance inputs.
 func readProvenance(sourcePath, runtimePath string) (provenanceRecord, error) {
 	sourceBytes, err := os.ReadFile(sourcePath)
 	if err != nil {
@@ -158,6 +162,7 @@ func readProvenance(sourcePath, runtimePath string) (provenanceRecord, error) {
 	}, nil
 }
 
+// fetch sends the scoped reference request and preserves the returned status, headers, and body bytes.
 func fetch(target *url.URL, host, scenario string, provenance provenanceRecord) (capture, error) {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.Proxy = nil
@@ -202,6 +207,7 @@ func fetch(target *url.URL, host, scenario string, provenance provenanceRecord) 
 	}, nil
 }
 
+// writeCapture publishes a complete capture atomically with private file permissions.
 func writeCapture(path string, value capture) error {
 	contents, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
@@ -242,6 +248,7 @@ func writeCapture(path string, value capture) error {
 	return nil
 }
 
+// runCompare loads both captures and reports differences for the same request.
 func runCompare(args []string, stdout, stderr io.Writer) error {
 	flags := flag.NewFlagSet("compare", flag.ContinueOnError)
 	flags.SetOutput(stderr)
@@ -268,6 +275,7 @@ func runCompare(args []string, stdout, stderr io.Writer) error {
 	return nil
 }
 
+// readCapture validates a saved capture's identity and reconstructs its response.
 func readCapture(path string) (capture, error) {
 	contents, err := os.ReadFile(path)
 	if err != nil {
@@ -299,6 +307,7 @@ func readCapture(path string) (capture, error) {
 	return value, nil
 }
 
+// compareCaptures checks request identity, status, content type, and raw response bytes.
 func compareCaptures(expected, actual capture) error {
 	if expected.Scenario != actual.Scenario || expected.Request != actual.Request {
 		return fmt.Errorf("capture request mismatch: expected scenario %q %s %s, got %q %s %s",
@@ -321,6 +330,7 @@ func compareCaptures(expected, actual capture) error {
 	return nil
 }
 
+// hashHex produces a stable hexadecimal digest for a provenance input or response.
 func hashHex(contents []byte) string {
 	hash := sha256.Sum256(contents)
 	return hex.EncodeToString(hash[:])

@@ -15,6 +15,7 @@ type Change struct {
 // NotifyUpdate sends a committed document change to the configured transport.
 type NotifyUpdate func(context.Context, Change)
 
+// notifyUpdate packages a committed record change for the site's configured transport.
 func (reader *Reader) notifyUpdate(ctx context.Context, actor string, doc Document, readOnly bool) {
 	if reader.notify == nil {
 		return

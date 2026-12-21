@@ -11,6 +11,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
+// TestStorePersistenceIsolationAndExpiry checks worker persistence, rotation, expiry, and separation between site databases.
 func TestStorePersistenceIsolationAndExpiry(t *testing.T) {
 	dsn, otherDSN := os.Getenv("EMERALD_M5_SESSION_DSN"), os.Getenv("EMERALD_M5_OTHER_SESSION_DSN")
 	if dsn == "" || otherDSN == "" {
@@ -91,6 +92,7 @@ SET "expires_at" = statement_timestamp() WHERE "sid" = $1`, hashID(second)); err
 	}
 }
 
+// openSessionDB opens a disposable session database connection and registers test cleanup.
 func openSessionDB(t *testing.T, dsn string) *sql.DB {
 	t.Helper()
 	db, err := sql.Open("pgx", dsn)
@@ -101,6 +103,7 @@ func openSessionDB(t *testing.T, dsn string) *sql.DB {
 	return db
 }
 
+// databaseName identifies the database backing a fixture's session store.
 func databaseName(t *testing.T, ctx context.Context, db *sql.DB) string {
 	t.Helper()
 	var name string

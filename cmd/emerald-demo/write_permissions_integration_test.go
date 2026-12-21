@@ -16,6 +16,7 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+// TestWritePermissionsOracle checks stored write rights, ownership, rollback, and committed Redis events.
 func TestWritePermissionsOracle(t *testing.T) {
 	first, second := os.Getenv("EMERALD_PERMISSION_DSN"), os.Getenv("EMERALD_PERMISSION_SITE_B_DSN")
 	capture, redisURL := os.Getenv("EMERALD_WRITE_PERMISSION_ORACLE"), os.Getenv("EMERALD_PERMISSION_REDIS_URL")
@@ -77,6 +78,7 @@ func TestWritePermissionsOracle(t *testing.T) {
 		t.Fatal(err)
 	}
 	events := subscription.Channel()
+	// Read committed Redis events in the order observed by the native oracle.
 	expectEvents := func(name string, expected []string) {
 		t.Helper()
 		for _, want := range expected {
@@ -104,6 +106,7 @@ func TestWritePermissionsOracle(t *testing.T) {
 	const definition = `{"doctype":"DocType","name":"Write Permission Target","fields":[{"fieldname":"title","fieldtype":"Data"}]}`
 	const line = `{"doctype":"DocType","name":"Write Permission Line","istable":1,"fields":[{"fieldname":"detail","fieldtype":"Data"}]}`
 	const parent = `{"doctype":"DocType","name":"Write Permission Parent","fields":[{"fieldname":"lines","fieldtype":"Table","options":"Write Permission Line"}]}`
+	// Build a fresh site's permission fixtures with the supplied optional Redis bridge.
 	setup := func(dsn, host string, bridge *realtime.Bridge) http.Handler {
 		t.Helper()
 		db, err := sql.Open("pgx", dsn)
@@ -119,6 +122,7 @@ func TestWritePermissionsOracle(t *testing.T) {
 	}
 	router := setup(first, primaryHost, bridge)
 	other := setup(second, secondHost, nil)
+	// Send a mutation or read through the primary site's router and check its status.
 	call := func(method, path, actor, body string, want int) demoReply {
 		t.Helper()
 		result, status := requestDemo(t, ctx, router, method, "http://"+primaryHost+path, actor, body)
@@ -132,6 +136,7 @@ func TestWritePermissionsOracle(t *testing.T) {
 	expectEvents(foreignName, lifecycle.Created)
 	call(http.MethodPost, resource, reader, `{"title":"Denied"}`, oracle.CreateDenied)
 
+	// Apply the selected role change as the site administrator.
 	grant := func(settings string) {
 		t.Helper()
 		call(http.MethodPut, api.PermissionsPath, admin, settings, 200)

@@ -38,6 +38,7 @@ func (engine *Engine) SaveSettings(ctx context.Context, actor string, key Settin
 	return engine.settings(ctx, actor, key, true)
 }
 
+// settings reads or changes the selected assignment and effective permission rule in one transaction.
 func (engine *Engine) settings(ctx context.Context, actor string, key Settings, save bool) (Settings, error) {
 	if !engine.CanManage(actor) {
 		return Settings{}, ErrDenied
@@ -152,6 +153,7 @@ type roleRows struct {
 	regularIndex, ownedIndex int
 }
 
+// findRoleRows locates regular and owner-only permission rows for the chosen role and level.
 func findRoleRows(rows []json.RawMessage, role string, level int) (roleRows, error) {
 	result := roleRows{regularIndex: -1, ownedIndex: -1}
 	for i, row := range rows {
@@ -172,6 +174,7 @@ func findRoleRows(rows []json.RawMessage, role string, level int) (roleRows, err
 	return result, nil
 }
 
+// settings translates regular and owner-only rows into the form's editable rule.
 func (rows roleRows) settings(key Settings) Settings {
 	if key.Level > 0 {
 		key.Read = rows.regular.Read != 0
@@ -187,6 +190,7 @@ func (rows roleRows) settings(key Settings) Settings {
 	return key
 }
 
+// update applies the editor's supported changes to the existing regular and owner-only rows.
 func (rows roleRows) update(rules []json.RawMessage, key Settings) ([]json.RawMessage, error) {
 	regular := map[string]bool{"read": key.Read}
 	if key.Level > 0 {
@@ -221,6 +225,7 @@ func (rows roleRows) update(rules []json.RawMessage, key Settings) ([]json.RawMe
 	return rules, nil
 }
 
+// updateRoleRow updates supported flags while preserving unrelated data on an existing role row.
 func updateRoleRow(rules []json.RawMessage, index int, role string, level int, ownerOnly bool, flags map[string]bool) ([]json.RawMessage, error) {
 	key, _ := json.Marshal(role)
 	row := map[string]json.RawMessage{"role": key, "if_owner": permissionBit(ownerOnly)}
@@ -246,6 +251,7 @@ func updateRoleRow(rules []json.RawMessage, index int, role string, level int, o
 	return rules, nil
 }
 
+// permissionBit encodes a permission flag in the numeric form used by DocPerm.
 func permissionBit(flag bool) json.RawMessage {
 	if flag {
 		return json.RawMessage("1")

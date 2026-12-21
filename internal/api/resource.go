@@ -44,6 +44,7 @@ type DocumentRequest struct {
 // or ErrUnauthenticated before handing a rejected request to the handler.
 type ResolveDocumentRequest func(*http.Request) (DocumentRequest, error)
 
+// writeResourceDocument encodes a resource in the Frappe v1 data envelope before sending headers.
 func writeResourceDocument(w http.ResponseWriter, doc document.Document) {
 	// Encode before emitting headers so failures cannot leave partial data.
 	body, err := json.Marshal(resourceResponse{Data: doc})
@@ -62,6 +63,7 @@ type resourceError struct {
 	Type string `json:"exc_type"`
 }
 
+// writeResourceError maps internal failures to HTTP status and the public Frappe exception type.
 func writeResourceError(w http.ResponseWriter, err error) {
 	status, kind := http.StatusInternalServerError, "InternalServerError"
 	switch {
@@ -102,6 +104,7 @@ func writeResourceError(w http.ResponseWriter, err error) {
 	writeJSON(w, status, body)
 }
 
+// writeJSON sends an encoded response and disables caching for site API data.
 func writeJSON(w http.ResponseWriter, status int, body []byte) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")

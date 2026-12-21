@@ -72,6 +72,7 @@ func (creator *Creator) Create(ctx context.Context, actor, doctype string, input
 	return doc, nil
 }
 
+// insert validates and saves the parent and child rows in one site transaction.
 func (creator *Creator) insert(ctx context.Context, actor, doctype string, input map[string]json.RawMessage) (Document, error) {
 	tx, err := creator.reader.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
@@ -144,6 +145,7 @@ func (creator *Creator) insert(ctx context.Context, actor, doctype string, input
 	return visible, nil
 }
 
+// insertDocument inserts a parent or child row, allocating a fresh hash name on collision.
 func insertDocument(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType, actor string, columns []string, values []any, link *childLink) (Document, error) {
 	columnNames := []string{`"name"`, `"owner"`, `"modified_by"`, `"creation"`, `"modified"`}
 	const utcNow = "CURRENT_TIMESTAMP AT TIME ZONE 'UTC'"

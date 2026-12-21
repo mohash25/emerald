@@ -17,6 +17,7 @@ import (
 	"emerald/internal/schema"
 )
 
+// TestPermissionDocTypesOracle compares Core permission records, parent links, and repeat bootstrap with Frappe.
 func TestPermissionDocTypesOracle(t *testing.T) {
 	dsn, capture := os.Getenv("EMERALD_PERMISSION_MODEL_DSN"), os.Getenv("EMERALD_PERMISSION_MODEL_ORACLE")
 	if dsn == "" || capture == "" {
@@ -59,6 +60,7 @@ func TestPermissionDocTypesOracle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Exercise the permission APIs and assert their public HTTP status.
 	invoke := func(method, path, token, body string, want int) demoReply {
 		t.Helper()
 		reply, status := requestDemo(t, ctx, router, method, "http://"+site+path, token, body)
@@ -73,6 +75,7 @@ func TestPermissionDocTypesOracle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Read a stored Core document through the trusted reader to inspect its child relationships.
 	get := func(doctype, name string) document.Document {
 		t.Helper()
 		doc, err := reader.GetDoc(ctx, doctype, name)

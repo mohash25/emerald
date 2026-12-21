@@ -1,6 +1,7 @@
 import { searchLink } from "../api.js";
 import { recordURL } from "../workspace/navigation.js";
 
+// Render the stored Link as a route to its target record.
 export function showLink(container, field, value) {
   const link = document.createElement("a");
   link.href = recordURL(field.options, value);
@@ -8,6 +9,7 @@ export function showLink(container, field, value) {
   container.append(link);
 }
 
+// Bind cancellable, permission-aware Link suggestions to a form input.
 export function bindLinkSearch(doctype, field, input) {
   const choices = document.createElement("div");
   choices.className = "link-choices";
@@ -21,12 +23,14 @@ export function bindLinkSearch(doctype, field, input) {
   let pending;
   let delay;
 
+  // Cancel the current Link search and hide the suggestion panel.
   const close = () => {
     clearTimeout(delay);
     pending?.abort();
     choices.hidden = true;
   };
 
+  // Debounce the next Link lookup and replace any older request.
   const queue = () => {
     close();
     delay = setTimeout(async () => {
@@ -43,6 +47,7 @@ export function bindLinkSearch(doctype, field, input) {
           button.className = "secondary";
           button.textContent = description ? label + " · " + description : label;
           button.addEventListener("click", () => {
+            // The label is for display. Save the target's document name.
             input.focus();
             input.value = value;
             input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -68,6 +73,7 @@ export function bindLinkSearch(doctype, field, input) {
       list.firstElementChild.focus();
     }
   });
+  // Dismiss suggestions when focus leaves both the control and its results.
   const closeWhenLeaving = ({ relatedTarget }) => {
     if (relatedTarget !== input && !choices.contains(relatedTarget)) close();
   };

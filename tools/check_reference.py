@@ -11,11 +11,13 @@ import tarfile
 ROOT = Path(__file__).resolve().parents[1]
 
 
+# Compute the SHA-256 digest of a reference file in bounded chunks.
 def digest(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+# Verify the frozen source archive and extracted files against the source lock.
 def verify(extract=False):
     lock = json.loads((ROOT / "reference/frappe.lock.json").read_text())
     archive = ROOT / lock["snapshot"]["archive"]

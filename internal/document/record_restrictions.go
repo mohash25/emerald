@@ -53,6 +53,8 @@ func (restrictions RecordRestrictions) appendPredicates(conditions []string, arg
 // explicit shares. Callers still AND the result with their search conditions.
 func (access ListAccess) appendPredicates(args []any, actor string) ([]string, []any, error) {
 	if access.SharedOnly {
+		// With no ordinary query grant, only documents named by a share
+		// enter the result set.
 		args = append(args, access.SharedNames)
 		return []string{fmt.Sprintf(`"name" = ANY($%d::text[])`, len(args))}, args, nil
 	}
@@ -62,6 +64,7 @@ func (access ListAccess) appendPredicates(args []any, actor string) ([]string, [
 		conditions = append(conditions, fmt.Sprintf(`"owner" = $%d`, len(args)))
 	}
 	conditions, args, err := access.Restrictions.appendPredicates(conditions, args)
+	// An unrestricted role already covers the share rows.
 	if err != nil || len(access.SharedNames) == 0 || len(conditions) == 0 {
 		return conditions, args, err
 	}

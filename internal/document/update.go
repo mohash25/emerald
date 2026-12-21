@@ -111,6 +111,7 @@ func (reader *Reader) Update(ctx context.Context, actor, doctype, name string, p
 	return visible, nil
 }
 
+// checkModified compares a client's saved timestamp with the locked row to detect a stale edit.
 func checkModified(current any, raw json.RawMessage) error {
 	if len(raw) == 0 {
 		return nil
@@ -133,6 +134,7 @@ func checkModified(current any, raw json.RawMessage) error {
 	return nil
 }
 
+// saveDocumentFields writes authorized scalar changes and validates the effective required values.
 func saveDocumentFields(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType, properties metadata.InsertProperties, current Document, access UpdateAccess, actor, name string, input map[string]json.RawMessage) (Document, error) {
 	assignments := []string{
 		`"modified_by" = $1`,
@@ -184,6 +186,7 @@ func saveDocumentFields(ctx context.Context, tx *sql.Tx, meta metadata.StoredDoc
 	return rows[0], nil
 }
 
+// updateFieldValue validates and decodes a supplied scalar value for an existing document.
 func updateFieldValue(field metadata.StoredField, raw json.RawMessage) (any, error) {
 	if string(raw) == "null" {
 		switch field.Type {

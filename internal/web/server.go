@@ -109,6 +109,7 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 		resources[site] = scope
 	}
 
+	// Bind the configured site services and authenticate the actor before API dispatch.
 	resolve := func(r *http.Request) (api.DocumentRequest, error) {
 		// The HTTP host selects the site. Forwarding headers and the actor
 		// supplied by authentication cannot override that selection.
@@ -179,6 +180,7 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 	return router, nil
 }
 
+// requestHostname normalizes the configured or requested hostname for site lookup.
 func requestHostname(host string) string {
 	if name, _, err := net.SplitHostPort(host); err == nil {
 		host = name

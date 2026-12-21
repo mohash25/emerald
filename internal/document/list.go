@@ -98,6 +98,7 @@ func (reader *Reader) CheckListAccess(ctx context.Context, actor, doctype string
 	return access, tx.Commit()
 }
 
+// resolveListAccess loads a queryable DocType and checks the actor's list or Link policy in the same transaction.
 func resolveListAccess(ctx context.Context, tx *sql.Tx, site, actor, doctype string, policy ListPolicy) (metadata.StoredDocType, ListAccess, error) {
 	meta, err := metadata.LoadDocType(ctx, tx, doctype)
 	if errors.Is(err, metadata.ErrUnknownDocType) {
@@ -119,6 +120,7 @@ func resolveListAccess(ctx context.Context, tx *sql.Tx, site, actor, doctype str
 	return meta, access, nil
 }
 
+// listOrder checks sort directions and field visibility, then adds a stable tie-breaker.
 func listOrder(meta metadata.StoredDocType, access ListAccess, requested string) (string, error) {
 	const defaultOrder = `"creation" DESC, "name" ASC`
 	if strings.TrimSpace(requested) == "" {
@@ -158,6 +160,7 @@ func listOrder(meta metadata.StoredDocType, access ListAccess, requested string)
 	return strings.Join(order, ", "), nil
 }
 
+// queryListPage applies permitted row predicates before fetching the requested offset and limit.
 func queryListPage(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType, columns []string, order, actor string, access ListAccess, options ListOptions) ([]Document, error) {
 	if len(columns) == 0 {
 		return []Document{}, nil
@@ -186,6 +189,7 @@ func queryListPage(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType,
 	return result, nil
 }
 
+// listColumns quotes requested stored fields and omits fields the actor cannot read.
 func listColumns(meta metadata.StoredDocType, access ListAccess, fields []string) ([]string, error) {
 	levels := map[int]bool{0: true}
 	for _, level := range access.PermLevels {

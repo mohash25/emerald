@@ -19,6 +19,7 @@ import (
 	"emerald/internal/realtime"
 )
 
+// TestDocShareOracle checks individual shares, protected fields and site isolation.
 func TestDocShareOracle(t *testing.T) {
 	first, second, capture := os.Getenv("EMERALD_DOCSHARE_DSN"), os.Getenv("EMERALD_DOCSHARE_SITE_B_DSN"), os.Getenv("EMERALD_DOCSHARE_ORACLE")
 	if first == "" || second == "" || capture == "" {
@@ -64,6 +65,7 @@ func TestDocShareOracle(t *testing.T) {
 		db                   *sql.DB
 		host, a, b, companyB string
 	}
+	// Call the HTTP method as the selected actor and assert its status.
 	call := func(site site, method, path, token, payload string, want int) demoReply {
 		t.Helper()
 		reply, code := requestDemo(t, ctx, site.router, method, "http://"+site.host+path, token, payload)
@@ -72,6 +74,7 @@ func TestDocShareOracle(t *testing.T) {
 		}
 		return reply
 	}
+	// Seed the site's document, Link targets and permission-enabled router.
 	setup := func(dsn, host string) site {
 		t.Helper()
 		db, err := sql.Open("pgx", dsn)
@@ -98,6 +101,7 @@ func TestDocShareOracle(t *testing.T) {
 	}
 	a := setup(first, "docshare.test")
 	b := setup(second, "docshare-b.test")
+	// Normalize the recipient's read, list and Link responses for the oracle comparison.
 	observe := func(site site) map[string]response {
 		t.Helper()
 		root := "http://" + site.host
@@ -156,12 +160,14 @@ func TestDocShareOracle(t *testing.T) {
 		}
 		return map[string]response{"read": read, "other": other, "list": list, "link": link}
 	}
+	// Compare every public read route for the current grant.
 	check := func(label string, site site, expected map[string]response) {
 		t.Helper()
 		if got := observe(site); !reflect.DeepEqual(got, expected) {
 			t.Fatalf("%s differs from oracle: got %+v, want %+v", label, got, expected)
 		}
 	}
+	// Replay the authorization request made by the realtime sidecar.
 	checkEvent := func(query string, want int, deliver *bool) {
 		t.Helper()
 		if bridge == nil {
@@ -197,11 +203,11 @@ func TestDocShareOracle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	share, err := engine.AddShare(ctx, grantor, targetType, a.a, demoReader, false)
+	share, err := engine.AddShare(ctx, grantor, targetType, a.a, permission.ShareTarget{User: demoReader}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if shape := map[string]any{"doctype": share.Doctype, "named": share.Name != "", "user": share.User == demoReader,
+	if shape := map[string]any{"doctype": share.Doctype, "named": share.Name != "", "user": share.User != nil && *share.User == demoReader,
 		"target": share.ShareName == a.a, "read": share.Read == 1, "write": share.Write == 1}; !reflect.DeepEqual(shape, native.Shape) {
 		t.Fatalf("stored share differs from oracle: %+v", shape)
 	}
@@ -258,16 +264,18 @@ func TestDocShareOracle(t *testing.T) {
 		if err := json.Unmarshal(raw, &writeNative); err != nil {
 			t.Fatal(err)
 		}
+		// Translate the native record access decision to a resource status.
 		status := func(allowed bool) int {
 			if allowed {
 				return 200
 			}
 			return 403
 		}
-		if _, err := engine.AddShare(ctx, grantor, targetType, a.a, demoReader, true); (err == nil) != writeNative.GrantWithoutWrite.Allowed {
+		if _, err := engine.AddShare(ctx, grantor, targetType, a.a, permission.ShareTarget{User: demoReader}, true); (err == nil) != writeNative.GrantWithoutWrite.Allowed {
 			t.Fatalf("grant without Write differs from oracle: %v", err)
 		}
 		query := "?" + url.Values{"doctype": {targetType}, "name": {a.a}}.Encode()
+		// Compare the role decisions and share rows that Desk uses separately.
 		checkInfo := func(site site, token string, want docInfo) {
 			t.Helper()
 			req := httptest.NewRequestWithContext(ctx, http.MethodGet, "http://"+site.host+api.FormDocInfoPath+query, nil)
@@ -287,6 +295,7 @@ func TestDocShareOracle(t *testing.T) {
 				}
 			}
 		}
+		// Compare the row shape with the documented custom-permission exclusion.
 		checkKeys := func(raw json.RawMessage, expected []string) {
 			t.Helper()
 			var row map[string]any
@@ -309,6 +318,7 @@ func TestDocShareOracle(t *testing.T) {
 				t.Fatalf("DocShare response keys: %v, want %v", keys, supported)
 			}
 		}
+		// Check that unreadable records deny form info and return an empty share list.
 		checkNoRead := func(site site) {
 			t.Helper()
 			call(site, http.MethodGet, api.FormDocInfoPath+query, reader, "", status(writeNative.UnreadableDocInfo.Allowed))
@@ -319,6 +329,7 @@ func TestDocShareOracle(t *testing.T) {
 			}
 		}
 		checkNoRead(a)
+		// Check the stored rights and return the row name for reuse checks.
 		assertShare := func(message json.RawMessage, want *permission.DocShare) string {
 			t.Helper()
 			if want == nil && len(message) == 0 {

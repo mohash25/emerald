@@ -1,3 +1,4 @@
+// Load the site's Socket.IO client once for the Desk page.
 async function socketClient() {
   if (globalThis.io) return globalThis.io;
   await new Promise((resolve, reject) => {
@@ -10,6 +11,7 @@ async function socketClient() {
   return globalThis.io;
 }
 
+// Create an unconnected Socket.IO client for the authenticated site's namespace.
 export async function openRealtime() {
   try {
     const response = await fetch("/api/method/emerald.desk.realtime_site");

@@ -75,10 +75,12 @@ type FormPermission struct {
 	IfOwner   int    `json:"if_owner"`
 }
 
+// buildFormMetadata builds the passive Desk metadata for a regular parent form.
 func buildFormMetadata(name string, data []byte) (FormDocType, error) {
 	return decodeFormMetadata(name, data, false)
 }
 
+// decodeFormMetadata projects only supported Desk metadata and verifies the parent or child shape.
 func decodeFormMetadata(name string, data []byte, child bool) (FormDocType, error) {
 	var source struct {
 		FormDocType
@@ -132,6 +134,7 @@ func decodeFormMetadata(name string, data []byte, child bool) (FormDocType, erro
 	return form, nil
 }
 
+// orderFormFields applies the declared form order while checking field references.
 func orderFormFields(fields []FormField, order []string) ([]FormField, error) {
 	index := make(map[string]int, len(fields))
 	for i, field := range fields {
@@ -165,6 +168,7 @@ func orderFormFields(fields []FormField, order []string) ([]FormField, error) {
 	return result, nil
 }
 
+// formChild sets the parent and position properties of a form metadata child row.
 func formChild(parent, parentField, doctype string, index int) FormChild {
 	return FormChild{
 		Doctype: doctype, Name: fmt.Sprintf("%s:%s:%d", parent, parentField, index+1),
@@ -172,6 +176,7 @@ func formChild(parent, parentField, doctype string, index int) FormChild {
 	}
 }
 
+// safeFormName checks the supported DocType name shape and excludes reserved client keys.
 func safeFormName(name string) bool {
 	return formDocTypeName.MatchString(name) && !reservedFormName(name)
 }

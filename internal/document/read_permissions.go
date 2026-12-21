@@ -20,6 +20,8 @@ type ReadAccess struct {
 	PermLevels []int
 }
 
+// applyReadPermissions checks the loaded record before building the
+// client-visible document from its authorized field levels.
 func (reader *Reader) applyReadPermissions(ctx context.Context, tx *sql.Tx, actor string, doc Document, meta metadata.StoredDocType, children map[string]metadata.StoredDocType) (Document, error) {
 	// A child record inherits access through its parent. A direct client
 	// read has no verified parent grant.
@@ -33,6 +35,8 @@ func (reader *Reader) applyReadPermissions(ctx context.Context, tx *sql.Tx, acto
 	if !access.Allowed {
 		return nil, ErrPermissionDenied
 	}
+	// A record grant, including a share, starts with level-zero fields.
+	// The policy supplies any additional readable levels.
 	levels := map[int]bool{0: true}
 	for _, level := range access.PermLevels {
 		levels[level] = true

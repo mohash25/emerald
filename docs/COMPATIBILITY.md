@@ -767,6 +767,28 @@ DocShare field ordering, defaults and search-index metadata.
 For the differential replay, add `EMERALD_WRITE_SHARE_ORACLE` to the
 read-only share replay environment.
 
+### Everyone shares
+
+The native Frappe probe exercised `frappe.share.add`,
+`frappe.share.set_permission` and the Core DocShare model. A regular
+draft has one Everyone row with a null `user`. Two authenticated users
+without role grants could read the record and find it in list and Link
+results. Guest and the unshared record remained inaccessible. Everyone
+Write allowed an ordinary field update while preserving the protected
+field. Removing Write kept Read, and removing Everyone Read preserved
+the other user's individual Write share.
+
+Emerald uses the same site-bound DocShare transaction and permission
+fallback for named reads and writes, lists, Link lookup and realtime
+authorization. The two-site PostgreSQL replay verified grantor denial,
+reuse of the stored Everyone row, visibility before pagination, field
+filtering, independent individual access and revocation. Chrome exercised
+the Everyone controls, a live Socket.IO list refresh, a recipient save,
+and denial on the next save after Write was revoked.
+
+Replay with `EMERALD_EVERYONE_SHARE_ORACLE`, the two disposable DocShare
+DSNs, and `EMERALD_PERMISSION_REDIS_URL` for realtime authorization.
+
 ### Cross-domain parity audit
 
 The audit traced the implemented metadata, schema, document, API, Desk,

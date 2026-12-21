@@ -54,6 +54,7 @@ func saveChildren(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType, 
 	return nil
 }
 
+// saveChildTable reconciles one submitted child collection with its stored rows in the parent's transaction.
 func saveChildTable(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType, link childLink, actor string, access CreateAccess, raw json.RawMessage, supplied, required bool) error {
 	relation := []any{link.parent, link.parentType, link.field}
 	current, err := queryDocuments(ctx, tx, meta.Name, "SELECT * FROM "+meta.Table+childRowsWhere, relation...)
@@ -61,6 +62,8 @@ func saveChildTable(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType
 		return err
 	}
 	if !supplied {
+		// An omitted Table field retains its saved rows. A supplied empty
+		// collection requests removal of every row.
 		if required && len(current) == 0 {
 			return ErrMandatoryField
 		}
@@ -80,6 +83,8 @@ func saveChildTable(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType
 	if properties.Autoname != "" && properties.Autoname != "hash" {
 		return ErrUnsupportedDocType
 	}
+	// A submitted name must belong to this parent and field, and may appear
+	// only once. Names left over after processing are the rows to remove.
 	remaining := make(map[string]Document, len(current))
 	for _, row := range current {
 		remaining[row["name"].(string)] = row

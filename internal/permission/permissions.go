@@ -44,6 +44,7 @@ func (engine *Engine) CanManage(actor string) bool {
 	return actor == engine.administrator
 }
 
+// validIdentity rejects Guest and identity strings outside the site's supported shape.
 func validIdentity(value string) bool {
 	return value != "" && value != "Guest" && strings.TrimSpace(value) == value &&
 		len(value) <= 140 && !strings.ContainsAny(value, "\x00\r\n\t")
@@ -70,6 +71,7 @@ func (engine *Engine) LinkList(ctx context.Context, tx *sql.Tx, site, actor, doc
 	return engine.list(ctx, tx, site, actor, doctype, reference)
 }
 
+// list combines role access, linked-record restrictions, and named shares for list and Link queries.
 func (engine *Engine) list(ctx context.Context, tx *sql.Tx, site, actor, doctype, reference string) (document.ListAccess, error) {
 	if doctype == "DocType" || doctype == "DocField" {
 		return document.ListAccess{}, document.ErrUnsupportedDocType
@@ -79,6 +81,8 @@ func (engine *Engine) list(ctx context.Context, tx *sql.Tx, site, actor, doctype
 		return document.ListAccess{}, err
 	}
 	if !grant.read && !grant.selectRecord {
+		// Share-only readers can query the named grants. The list and Link
+		// paths apply that scope before selecting a page.
 		names, err := sharedNames(ctx, tx, actor, doctype)
 		return document.ListAccess{Allowed: len(names) > 0, SharedOnly: true, SharedNames: names}, err
 	}
@@ -148,6 +152,8 @@ func (engine *Engine) Update(ctx context.Context, tx *sql.Tx, site, actor string
 	return engine.recordWriteAccess(ctx, tx, actor, doc, grant)
 }
 
+// recordWriteAccess checks role-based Write first and falls back to a share
+// for the named record. Writable field levels always come from the roles.
 func (engine *Engine) recordWriteAccess(ctx context.Context, tx *sql.Tx, actor string, doc document.Document, grant rights) (document.UpdateAccess, error) {
 	doctype, _ := doc["doctype"].(string)
 	owner, _ := doc["owner"].(string)
@@ -210,11 +216,13 @@ type recordGrant struct {
 	unrestricted bool
 }
 
+// add combines another role's record grant with the existing ownership rule.
 func (grant *recordGrant) add(allowed, ownerOnly bool) {
 	grant.allowed = grant.allowed || allowed
 	grant.unrestricted = grant.unrestricted || (allowed && !ownerOnly)
 }
 
+// permits checks whether a record grant applies to the actor given the stored owner.
 func (grant recordGrant) permits(actor string, owner string) bool {
 	return grant.allowed && (grant.unrestricted || strings.EqualFold(actor, owner))
 }

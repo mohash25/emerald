@@ -14,6 +14,7 @@ import (
 	"emerald/internal/web"
 )
 
+// TestResourceDeleteOracle compares allowed and denied draft deletes with Frappe observations.
 func TestResourceDeleteOracle(t *testing.T) {
 	dsn, capture := os.Getenv("EMERALD_M3_TEST_DSN"), os.Getenv("EMERALD_DELETE_ORACLE")
 	if dsn == "" || capture == "" {
@@ -53,6 +54,7 @@ INSERT INTO "tabProject" VALUES ('Alpha','owner',0),('Bravo','other',0),('Submit
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Send a DELETE request for the named fixture through the Gin server.
 	remove := func(name string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(http.MethodDelete, "http://"+siteA+"/api/resource/Project/"+name, nil)
 		w := httptest.NewRecorder()
