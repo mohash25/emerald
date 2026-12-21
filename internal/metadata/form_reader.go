@@ -42,11 +42,11 @@ func NewFormReader(site string, db *sql.DB, policy FormPolicy, fieldPolicy FormF
 }
 
 // ReadBundle returns the parent form and the child forms authorized by it.
-func (reader *FormReader) ReadBundle(ctx context.Context, site, actor, doctype string) ([]FormDocType, error) {
+func (reader *FormReader) ReadBundle(ctx context.Context, actor, doctype string) ([]FormDocType, error) {
 	if !safeFormName(doctype) {
 		return nil, ErrInvalidFormRequest
 	}
-	tx, err := reader.beginRead(ctx, site, actor)
+	tx, err := reader.beginRead(ctx, actor)
 	if err != nil {
 		return nil, err
 	}
@@ -55,9 +55,9 @@ func (reader *FormReader) ReadBundle(ctx context.Context, site, actor, doctype s
 	var allowed bool
 	var writeLevels []int
 	if reader.fieldPolicy != nil {
-		allowed, writeLevels, err = reader.fieldPolicy(ctx, tx, site, actor, doctype)
+		allowed, writeLevels, err = reader.fieldPolicy(ctx, tx, reader.site, actor, doctype)
 	} else {
-		allowed, err = reader.policy(ctx, tx, site, actor, doctype)
+		allowed, err = reader.policy(ctx, tx, reader.site, actor, doctype)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("check form metadata permission: %w", err)
@@ -75,20 +75,24 @@ func (reader *FormReader) ReadBundle(ctx context.Context, site, actor, doctype s
 	}
 	form.WritePermLevels = writeLevels
 	bundle := []FormDocType{form}
-	seen := map[string]bool{}
+	children := map[string]FormDocType{}
 	for _, field := range form.Fields {
-		if field.FieldType != "Table" || seen[field.Options] {
+		if field.FieldType != "Table" {
 			continue
 		}
-		childSource, err := loadDocTypeSource(ctx, tx, field.Options)
-		if err != nil {
-			return nil, err
+		child, found := children[field.Options]
+		if !found {
+			childSource, err := loadDocTypeSource(ctx, tx, field.Options)
+			if err != nil {
+				return nil, err
+			}
+			child, err = decodeFormMetadata(field.Options, childSource, true)
+			if err != nil {
+				return nil, err
+			}
+			children[field.Options] = child
 		}
-		child, err := decodeFormMetadata(field.Options, childSource, true)
-		if err != nil {
-			return nil, err
-		}
-		seen[field.Options] = true
+		// Frappe includes a bundle entry per Table field even if it reuses a child.
 		bundle = append(bundle, child)
 	}
 	if err := tx.Commit(); err != nil {
@@ -97,12 +101,9 @@ func (reader *FormReader) ReadBundle(ctx context.Context, site, actor, doctype s
 	return bundle, nil
 }
 
-func (reader *FormReader) beginRead(ctx context.Context, site, actor string) (*sql.Tx, error) {
-	if reader == nil || reader.db == nil || reader.policy == nil || ctx == nil || strings.TrimSpace(site) == "" {
+func (reader *FormReader) beginRead(ctx context.Context, actor string) (*sql.Tx, error) {
+	if reader == nil || reader.db == nil || reader.policy == nil || ctx == nil {
 		return nil, ErrInvalidFormRequest
-	}
-	if site != reader.site {
-		return nil, ErrUnknownDocType
 	}
 	if strings.TrimSpace(actor) == "" || actor == "Guest" {
 		return nil, ErrFormPermissionDenied

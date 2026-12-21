@@ -1,15 +1,12 @@
 package api
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
-	"log"
 	"net/http"
 	"strings"
 
 	"emerald/internal/document"
-	"emerald/internal/realtime"
 )
 
 const (
@@ -42,7 +39,7 @@ func NewRealtimeHandler(resolve ResolveDocumentRequest) http.Handler {
 			}
 			query := r.URL.Query()
 			if query.Get("list") == "1" {
-				access, err := scope.Reader.CheckListAccess(r.Context(), scope.Site, scope.Actor, query.Get("doctype"), scope.ListPolicy)
+				access, err := scope.Reader.CheckListAccess(r.Context(), scope.Actor, query.Get("doctype"), scope.ListPolicy)
 				if err != nil {
 					writeResourceError(w, err)
 					return
@@ -56,7 +53,7 @@ func NewRealtimeHandler(resolve ResolveDocumentRequest) http.Handler {
 					return
 				}
 				if name := query.Get("name"); checkRecord && name != "" {
-					_, err := scope.Reader.Read(r.Context(), scope.Site, scope.Actor, query.Get("doctype"), name)
+					_, err := scope.Reader.Read(r.Context(), scope.Actor, query.Get("doctype"), name)
 					if err != nil && !errors.Is(err, document.ErrPermissionDenied) && !errors.Is(err, document.ErrNotFound) {
 						writeResourceError(w, err)
 						return
@@ -66,7 +63,7 @@ func NewRealtimeHandler(resolve ResolveDocumentRequest) http.Handler {
 				reply["actor"] = scope.Actor
 				reply["owner_only"] = access.OwnerOnly && !checkRecord
 			} else if query.Has("doctype") || query.Has("name") {
-				doc, err := scope.Reader.Read(r.Context(), scope.Site, scope.Actor, query.Get("doctype"), query.Get("name"))
+				doc, err := scope.Reader.Read(r.Context(), scope.Actor, query.Get("doctype"), query.Get("name"))
 				if err != nil {
 					writeResourceError(w, err)
 					return
@@ -81,14 +78,4 @@ func NewRealtimeHandler(resolve ResolveDocumentRequest) http.Handler {
 		}
 		writeJSON(w, http.StatusOK, body)
 	})
-}
-
-func publishListUpdate(ctx context.Context, scope DocumentRequest, doctype, name, owner string) {
-	if scope.Realtime == nil || scope.ListPolicy == nil {
-		return
-	}
-	update := realtime.ListUpdate{DocType: doctype, Name: name, User: scope.Actor}
-	if err := scope.Realtime.PublishList(ctx, scope.Site, owner, update); err != nil {
-		log.Printf("publish realtime list update: %v", err)
-	}
 }

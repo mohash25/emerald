@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"emerald/internal/document"
 )
@@ -30,7 +29,7 @@ func NewResourceListHandler(resolve ResolveDocumentRequest) http.Handler {
 			case "fields":
 				err = json.Unmarshal([]byte(value), &options.Fields)
 			case "order_by":
-				options.Order = strings.ToLower(strings.Join(strings.Fields(value), " "))
+				options.Order = value
 			case "limit_start":
 				options.Start, err = strconv.Atoi(value)
 			case "limit_page_length":
@@ -53,7 +52,7 @@ func NewResourceListHandler(resolve ResolveDocumentRequest) http.Handler {
 				return
 			}
 		}
-		rows, err := scope.Reader.List(r.Context(), scope.Site, scope.Actor, r.PathValue("doctype"), scope.ListPolicy, options)
+		rows, err := scope.Reader.List(r.Context(), scope.Actor, r.PathValue("doctype"), scope.ListPolicy, options)
 		if err != nil {
 			writeResourceError(w, err)
 			return

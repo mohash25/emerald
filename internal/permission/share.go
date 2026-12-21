@@ -5,40 +5,55 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	"emerald/internal/core"
+	"emerald/internal/database/postgres"
 	"emerald/internal/document"
 )
 
-// DocShare represents a stored read-only share for a named document.
+// DocShare represents a stored share for a named document.
 type DocShare struct {
-	Doctype      string `json:"doctype"`
-	Name         string `json:"name"`
-	User         string `json:"user"`
-	ShareDoctype string `json:"share_doctype"`
-	ShareName    string `json:"share_name"`
-	Read         int    `json:"read"`
-	Write        int    `json:"write"`
-	Share        int    `json:"share"`
-	Submit       int    `json:"submit"`
-	Everyone     int    `json:"everyone"`
+	Doctype       string `json:"doctype"`
+	Name          string `json:"name"`
+	User          string `json:"user"`
+	ShareDoctype  string `json:"share_doctype"`
+	ShareName     string `json:"share_name"`
+	Read          int    `json:"read"`
+	Write         int    `json:"write"`
+	Share         int    `json:"share"`
+	Submit        int    `json:"submit"`
+	Everyone      int    `json:"everyone"`
+	NotifyByEmail int    `json:"notify_by_email"`
+	Owner         string `json:"owner"`
+	ModifiedBy    string `json:"modified_by"`
+	Creation      string `json:"creation"`
+	Modified      string `json:"modified"`
+	Docstatus     int    `json:"docstatus"`
+	Idx           int    `json:"idx"`
 }
 
-func (engine *Engine) hasRecordRead(ctx context.Context, tx *sql.Tx, site, actor string, doc document.Document, grant rights) (bool, error) {
+func (engine *Engine) hasRecordRead(ctx context.Context, tx *sql.Tx, actor string, doc document.Document, grant rights) (bool, error) {
 	doctype, _ := doc["doctype"].(string)
 	owner, _ := doc["owner"].(string)
 	if (recordGrant{grant.read, grant.readAll}).permits(actor, owner) {
-		restrictions, err := engine.restrictions(ctx, tx, site, actor, doctype, "")
+		restrictions, err := engine.restrictions(ctx, tx, actor, doctype, "")
 		if err != nil || restrictions.Allows(doc) {
 			return err == nil, err
 		}
 	}
+	return hasShare(ctx, tx, actor, doc, false)
+}
+
+func hasShare(ctx context.Context, tx *sql.Tx, actor string, doc document.Document, write bool) (bool, error) {
+	doctype, _ := doc["doctype"].(string)
 	name, _ := doc["name"].(string)
 	var allowed bool
 	err := tx.QueryRowContext(ctx, `
 		SELECT EXISTS (SELECT 1 FROM "tabDocShare"
-		  WHERE "user" = $1 AND share_doctype = $2 AND share_name = $3 AND "read" = 1 AND everyone = 0)
-	`, actor, doctype, name).Scan(&allowed)
+		  WHERE "user" = $1 AND share_doctype = $2 AND share_name = $3
+		    AND "read" = 1 AND everyone = 0 AND (NOT $4 OR "write" = 1))
+	`, actor, doctype, name, write).Scan(&allowed)
 	return allowed, err
 }
 
@@ -62,78 +77,135 @@ func sharedNames(ctx context.Context, tx *sql.Tx, actor, doctype string) ([]stri
 	return result, rows.Err()
 }
 
-func (engine *Engine) canShare(ctx context.Context, tx *sql.Tx, site, actor string, doc document.Document, grant rights) (bool, error) {
+func (engine *Engine) canShare(ctx context.Context, tx *sql.Tx, actor string, doc document.Document, grant rights) (bool, error) {
 	doctype, _ := doc["doctype"].(string)
 	owner, _ := doc["owner"].(string)
 	if !grant.share.permits(actor, owner) {
 		return false, nil
 	}
-	restrictions, err := engine.restrictions(ctx, tx, site, actor, doctype, "")
+	restrictions, err := engine.restrictions(ctx, tx, actor, doctype, "")
 	return restrictions.Allows(doc), err
 }
 
-// Shares returns the shares on a record the actor can read. Desk also needs
-// the actor's ability to administer them, computed in the same snapshot.
-func (engine *Engine) Shares(ctx context.Context, site, actor, doctype, name string) ([]DocShare, bool, error) {
-	if site != engine.site || !validIdentity(actor) {
-		return nil, false, ErrDenied
+// DocumentShareInfo carries the sharing portion of a Desk document's info.
+// The role permissions and stored shares are separate, as in Frappe Desk.
+type DocumentShareInfo struct {
+	Doctype     string           `json:"doctype"`
+	Name        string           `json:"name"`
+	Permissions map[string]int   `json:"permissions"`
+	Shared      []map[string]any `json:"shared"`
+}
+
+// SharedUsers returns the full DocShare rows when the actor can read the record.
+func (engine *Engine) SharedUsers(ctx context.Context, actor, doctype, name string) ([]map[string]any, error) {
+	info, err := engine.documentShareInfo(ctx, actor, doctype, name, false)
+	return info.Shared, err
+}
+
+// ShareInfo returns the form permissions and shares in a single snapshot.
+func (engine *Engine) ShareInfo(ctx context.Context, actor, doctype, name string) (DocumentShareInfo, error) {
+	return engine.documentShareInfo(ctx, actor, doctype, name, true)
+}
+
+func (engine *Engine) documentShareInfo(ctx context.Context, actor, doctype, name string, forDesk bool) (DocumentShareInfo, error) {
+	info := DocumentShareInfo{Doctype: doctype, Name: name, Shared: []map[string]any{}}
+	if !validIdentity(actor) {
+		return info, ErrDenied
 	}
 	if !validIdentity(doctype) || !validIdentity(name) || core.IsPermissionDocType(doctype) {
-		return nil, false, ErrInvalid
+		return info, ErrInvalid
 	}
 	tx, err := engine.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true, Isolation: sql.LevelRepeatableRead})
 	if err != nil {
-		return nil, false, err
+		return info, err
 	}
 	defer tx.Rollback()
 	doc, err := document.GetDocInTransaction(ctx, tx, doctype, name, false)
 	if err != nil {
-		return nil, false, err
+		return info, err
 	}
-	grant, err := engine.resolve(ctx, tx, site, actor, doctype)
+	grant, err := engine.resolve(ctx, tx, actor, doctype)
 	if err != nil {
-		return nil, false, err
+		return info, err
 	}
-	readable, err := engine.hasRecordRead(ctx, tx, site, actor, doc, grant)
-	if err != nil || !readable {
-		return []DocShare{}, false, err
-	}
-	canShare, err := engine.canShare(ctx, tx, site, actor, doc, grant)
+	readable, err := engine.hasRecordRead(ctx, tx, actor, doc, grant)
 	if err != nil {
-		return nil, false, err
+		return info, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT `+shareColumns+` FROM "tabDocShare"
-		WHERE share_doctype = $1 AND share_name = $2 AND everyone = 0 ORDER BY "user"`, doctype, name)
-	if err != nil {
-		return nil, false, err
-	}
-	defer rows.Close()
-	result := []DocShare{}
-	for rows.Next() {
-		share, err := scanShare(rows)
-		if err != nil {
-			return nil, false, err
+	if !readable {
+		if forDesk {
+			return info, document.ErrPermissionDenied
 		}
-		result = append(result, *share)
+		return info, nil
 	}
-	if err := rows.Err(); err != nil {
-		return nil, false, err
+	if forDesk {
+		restrictions, err := engine.restrictions(ctx, tx, actor, doctype, "")
+		if err != nil {
+			return info, err
+		}
+		owner, _ := doc["owner"].(string)
+		info.Permissions = map[string]int{"read": 0, "write": 0, "share": 0, "delete": 0}
+		if restrictions.Allows(doc) {
+			for action, rule := range map[string]recordGrant{
+				"read": {grant.read, grant.readAll}, "write": grant.write,
+				"share": grant.share, "delete": grant.delete,
+			} {
+				if rule.permits(actor, owner) {
+					info.Permissions[action] = 1
+				}
+			}
+		}
 	}
-	return result, canShare, tx.Commit()
+	info.Shared, err = postgres.QueryRows(ctx, tx, "DocShare", `
+		SELECT * FROM "tabDocShare" WHERE share_doctype = $1 AND share_name = $2 AND everyone = 0
+		ORDER BY creation DESC, name
+	`, doctype, name)
+	if err != nil {
+		return info, err
+	}
+	for _, share := range info.Shared {
+		for _, field := range []string{"creation", "modified"} {
+			if value, ok := share[field].(time.Time); ok {
+				share[field] = value.Format(shareTimestamp)
+			}
+		}
+	}
+	return info, tx.Commit()
 }
 
-const shareColumns = `name, "user", share_doctype, share_name, "read", "write", "share", submit, everyone`
+const shareTimestamp = "2006-01-02 15:04:05.999999"
+
+const shareColumns = `name, "user", share_doctype, share_name, "read", "write", "share", submit, everyone,
+	notify_by_email, owner, modified_by, creation, modified, docstatus, idx`
 
 func scanShare(row interface{ Scan(...any) error }) (*DocShare, error) {
 	share := DocShare{Doctype: "DocShare"}
-	err := row.Scan(&share.Name, &share.User, &share.ShareDoctype, &share.ShareName, &share.Read, &share.Write, &share.Share, &share.Submit, &share.Everyone)
-	return &share, err
+	var creation, modified time.Time
+	if err := row.Scan(&share.Name, &share.User, &share.ShareDoctype, &share.ShareName, &share.Read, &share.Write,
+		&share.Share, &share.Submit, &share.Everyone, &share.NotifyByEmail, &share.Owner, &share.ModifiedBy,
+		&creation, &modified, &share.Docstatus, &share.Idx); err != nil {
+		return nil, err
+	}
+	share.Creation = creation.Format(shareTimestamp)
+	share.Modified = modified.Format(shareTimestamp)
+	return &share, nil
 }
 
-// SetReadShare adds or revokes one share. Like frappe.share, granting requires
-// both Share and Read, while revocation requires Share on the saved document.
-func (engine *Engine) SetReadShare(ctx context.Context, site, actor, doctype, name, user string, allowed bool) (*DocShare, error) {
-	if site != engine.site || !validIdentity(actor) {
+// AddShare adds or replaces an individual share with Read and optional Write.
+func (engine *Engine) AddShare(ctx context.Context, actor, doctype, name, user string, write bool) (*DocShare, error) {
+	return engine.changeShare(ctx, actor, doctype, name, user, "add", write)
+}
+
+// SetSharePermission changes one permission on an individual share.
+func (engine *Engine) SetSharePermission(ctx context.Context, actor, doctype, name, user, permission string, allowed bool) (*DocShare, error) {
+	if permission != "read" && permission != "write" {
+		return nil, ErrInvalid
+	}
+	return engine.changeShare(ctx, actor, doctype, name, user, permission, allowed)
+}
+
+func (engine *Engine) changeShare(ctx context.Context, actor, doctype, name, user, action string, value bool) (*DocShare, error) {
+	if !validIdentity(actor) {
 		return nil, ErrDenied
 	}
 	if !validIdentity(doctype) || !validIdentity(name) || !validIdentity(user) || core.IsPermissionDocType(doctype) {
@@ -151,11 +223,11 @@ func (engine *Engine) SetReadShare(ctx context.Context, site, actor, doctype, na
 	if fmt.Sprint(doc["docstatus"]) != "0" {
 		return nil, document.ErrUnsupportedDocType
 	}
-	grant, err := engine.resolve(ctx, tx, site, actor, doctype)
+	grant, err := engine.resolve(ctx, tx, actor, doctype)
 	if err != nil {
 		return nil, err
 	}
-	canShare, err := engine.canShare(ctx, tx, site, actor, doc, grant)
+	canShare, err := engine.canShare(ctx, tx, actor, doc, grant)
 	if err != nil {
 		return nil, err
 	}
@@ -163,15 +235,34 @@ func (engine *Engine) SetReadShare(ctx context.Context, site, actor, doctype, na
 		return nil, ErrDenied
 	}
 
-	if allowed {
-		readable, err := engine.hasRecordRead(ctx, tx, site, actor, doc, grant)
+	existing, err := scanShare(tx.QueryRowContext(ctx, `SELECT `+shareColumns+
+		` FROM "tabDocShare" WHERE share_doctype = $1 AND share_name = $2 AND "user" = $3 AND everyone = 0`,
+		doctype, name, user))
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+	// Creating a DocShare always checks Read, including when set_permission
+	// grants Write and there is no share yet.
+	if action == "add" || (value && (action == "read" || existing == nil)) {
+		readable, err := engine.hasRecordRead(ctx, tx, actor, doc, grant)
 		if err != nil {
 			return nil, err
 		}
 		if !readable {
 			return nil, ErrDenied
 		}
-		restrictions, err := engine.restrictions(ctx, tx, site, actor, "User", "")
+	}
+	if value && (action == "add" || action == "write") {
+		write, err := engine.recordWriteAccess(ctx, tx, actor, doc, grant)
+		if err != nil {
+			return nil, err
+		}
+		if !write.Allowed {
+			return nil, ErrDenied
+		}
+	}
+	if action == "add" || value {
+		restrictions, err := engine.restrictions(ctx, tx, actor, "User", "")
 		if err != nil {
 			return nil, err
 		}
@@ -184,34 +275,48 @@ func (engine *Engine) SetReadShare(ctx context.Context, site, actor, doctype, na
 			return nil, err
 		}
 	}
-	return saveReadShare(ctx, tx, actor, doctype, name, user, allowed)
+	return saveShare(ctx, tx, actor, doctype, name, user, action, value, existing)
 }
 
-func saveReadShare(ctx context.Context, tx *sql.Tx, actor, doctype, name, user string, allowed bool) (*DocShare, error) {
-	existing, err := scanShare(tx.QueryRowContext(ctx, `SELECT `+shareColumns+
-		` FROM "tabDocShare" WHERE share_doctype = $1 AND share_name = $2 AND "user" = $3 AND everyone = 0`,
-		doctype, name, user))
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return nil, err
-	}
-	if !allowed {
-		if err == nil {
+func saveShare(ctx context.Context, tx *sql.Tx, actor, doctype, name, user, action string, value bool, existing *DocShare) (*DocShare, error) {
+	if (action == "read" && !value) || (existing == nil && action == "write" && !value) {
+		if existing != nil {
 			if _, err := tx.ExecContext(ctx, `DELETE FROM "tabDocShare" WHERE name = $1`, existing.Name); err != nil {
 				return nil, err
 			}
 		}
 		return nil, tx.Commit()
 	}
-	if err == nil {
-		return existing, tx.Commit()
+	write := 0
+	if value && (action == "add" || action == "write") {
+		write = 1
 	}
-	created, err := scanShare(tx.QueryRowContext(ctx, `
-		INSERT INTO "tabDocShare" (name, "user", share_doctype, share_name, "read", notify_by_email,
-		    owner, modified_by, creation, modified)
-		VALUES (gen_random_uuid()::text, $1, $2, $3, 1, 0, $4, $4, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-		RETURNING `+shareColumns, user, doctype, name, actor))
-	if err != nil {
-		return nil, err
+	if existing != nil {
+		if action == "read" {
+			write = existing.Write
+		}
+		saved, err := scanShare(tx.QueryRowContext(ctx, `
+			UPDATE "tabDocShare" SET "write" = $1, modified_by = $2, modified = clock_timestamp() AT TIME ZONE 'UTC'
+			WHERE name = $3 RETURNING `+shareColumns, write, actor, existing.Name))
+		if err != nil {
+			return nil, err
+		}
+		return saved, tx.Commit()
 	}
-	return created, tx.Commit()
+	for range 3 {
+		saved, err := scanShare(tx.QueryRowContext(ctx, `
+			INSERT INTO "tabDocShare" (name, "user", share_doctype, share_name, "read", "write", notify_by_email,
+			    owner, modified_by, creation, modified)
+			VALUES ($1, $2, $3, $4, 1, $5, 1, $6, $6,
+			    CURRENT_TIMESTAMP AT TIME ZONE 'UTC', CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
+			ON CONFLICT (name) DO NOTHING RETURNING `+shareColumns, document.NewHashName(), user, doctype, name, write, actor))
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		return saved, tx.Commit()
+	}
+	return nil, errors.New("could not allocate DocShare name")
 }

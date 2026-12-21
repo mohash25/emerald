@@ -7,6 +7,10 @@ import (
 	"strings"
 )
 
+type fieldIndex struct {
+	name, column string
+}
+
 type columnType struct {
 	sqlType     string
 	constraints string
@@ -61,8 +65,10 @@ func syncTable(ctx context.Context, tx *sql.Tx, def definition, exists bool) err
 		}
 		// CREATE TABLE deliberately fails if an unrelated relation already
 		// owns this name. Only an existing catalog entry authorizes an ALTER.
-		_, err := tx.ExecContext(ctx, "CREATE TABLE "+def.table+" ("+strings.Join(parts, ", ")+")")
-		return err
+		if _, err := tx.ExecContext(ctx, "CREATE TABLE "+def.table+" ("+strings.Join(parts, ", ")+")"); err != nil {
+			return err
+		}
+		return syncFieldIndexes(ctx, tx, def)
 	}
 
 	current, err := tableColumns(ctx, tx, def.table)
@@ -78,13 +84,23 @@ func syncTable(ctx context.Context, tx *sql.Tx, def definition, exists bool) err
 			return fmt.Errorf("%w: column %q has type %q, expected %q", ErrUnsupportedSchema, col.name, actual, col.sqlType)
 		}
 	}
-	if len(additions) == 0 {
-		return nil
+	if len(additions) > 0 {
+		// Columns omitted by the definition remain on disk, as in Frappe's
+		// model sync. Replacing the field metadata controls their visibility.
+		if _, err := tx.ExecContext(ctx, "ALTER TABLE "+def.table+" "+strings.Join(additions, ", ")); err != nil {
+			return err
+		}
 	}
-	// Columns omitted by the definition remain on disk, as in Frappe's
-	// model sync. Replacing the field metadata controls their visibility.
-	_, err = tx.ExecContext(ctx, "ALTER TABLE "+def.table+" "+strings.Join(additions, ", "))
-	return err
+	return syncFieldIndexes(ctx, tx, def)
+}
+
+func syncFieldIndexes(ctx context.Context, tx *sql.Tx, def definition) error {
+	for _, index := range def.indexes {
+		if _, err := tx.ExecContext(ctx, "CREATE INDEX IF NOT EXISTS "+index.name+" ON "+def.table+" ("+index.column+")"); err != nil {
+			return fmt.Errorf("synchronize index %s: %w", index.name, err)
+		}
+	}
+	return nil
 }
 
 func tableColumns(ctx context.Context, tx *sql.Tx, table string) (map[string]string, error) {

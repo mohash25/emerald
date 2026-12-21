@@ -2,7 +2,6 @@ package document
 
 import (
 	"context"
-	"crypto/rand"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -55,28 +54,25 @@ func NewCreator(reader *Reader, policy CreatePolicy) (*Creator, error) {
 	return &Creator{reader: reader, policy: policy}, nil
 }
 
-// Create inserts a regular, hash-named document. The actor and site are trusted
+// Create inserts a regular, hash-named document. The actor comes from trusted
 // request context. A creator without read access receives only the new identity.
-func (creator *Creator) Create(ctx context.Context, site, actor, doctype string, input map[string]json.RawMessage) (Document, error) {
+func (creator *Creator) Create(ctx context.Context, actor, doctype string, input map[string]json.RawMessage) (Document, error) {
 	if creator == nil || creator.reader == nil || creator.policy == nil {
 		return nil, ErrReaderUnavailable
 	}
-	if ctx == nil || strings.TrimSpace(site) == "" || strings.TrimSpace(actor) == "" ||
+	if ctx == nil || strings.TrimSpace(actor) == "" ||
 		actor == "Guest" || strings.TrimSpace(doctype) == "" || input == nil {
 		return nil, ErrInvalidRequest
 	}
-	if site != creator.reader.site {
-		return nil, ErrSiteMismatch
-	}
 
-	doc, err := creator.insert(ctx, site, actor, doctype, input)
+	doc, err := creator.insert(ctx, actor, doctype, input)
 	if err != nil {
-		return nil, fmt.Errorf("create DocType %q on %q: %w", doctype, site, err)
+		return nil, fmt.Errorf("create DocType %q on %q: %w", doctype, creator.reader.site, err)
 	}
 	return doc, nil
 }
 
-func (creator *Creator) insert(ctx context.Context, site, actor, doctype string, input map[string]json.RawMessage) (Document, error) {
+func (creator *Creator) insert(ctx context.Context, actor, doctype string, input map[string]json.RawMessage) (Document, error) {
 	tx, err := creator.reader.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
 		return nil, err
@@ -94,7 +90,7 @@ func (creator *Creator) insert(ctx context.Context, site, actor, doctype string,
 	if meta.IsChild || meta.Virtual || meta.Single {
 		return nil, ErrUnsupportedDocType
 	}
-	access, err := creator.policy(ctx, tx, site, actor, doctype)
+	access, err := creator.policy(ctx, tx, creator.reader.site, actor, doctype)
 	if err != nil {
 		return nil, fmt.Errorf("check create permission: %w", err)
 	}
@@ -144,6 +140,7 @@ func (creator *Creator) insert(ctx context.Context, site, actor, doctype string,
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
+	creator.reader.notifyUpdate(ctx, actor, doc, properties.ReadOnly)
 	return visible, nil
 }
 
@@ -165,7 +162,7 @@ func insertDocument(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType
 	query := "INSERT INTO " + meta.Table + " (" + strings.Join(columnNames, ", ") + ") VALUES (" +
 		strings.Join(bindings, ", ") + `) ON CONFLICT ("name") DO NOTHING RETURNING *`
 	for range 3 {
-		args[0] = strings.ToLower(rand.Text()[:10])
+		args[0] = NewHashName()
 		rows, err := queryDocuments(ctx, tx, meta.Name, query, args...)
 		if err != nil {
 			return nil, fmt.Errorf("insert document: %w", err)

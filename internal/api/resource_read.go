@@ -42,7 +42,7 @@ func NewResourceReadHandler(resolve ResolveDocumentRequest) http.Handler {
 			writeResourceError(w, errUnsupportedReadOption)
 			return
 		}
-		doc, err := scope.Reader.Read(r.Context(), scope.Site, scope.Actor, r.PathValue("doctype"), name)
+		doc, err := scope.Reader.Read(r.Context(), scope.Actor, r.PathValue("doctype"), name)
 		if err != nil {
 			writeResourceError(w, err)
 			return

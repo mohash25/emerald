@@ -39,8 +39,9 @@ type DocumentRequest struct {
 	DocTypes     *schema.DocTypeAuthor
 }
 
-// ResolveDocumentRequest resolves the route's site and authenticates its actor.
-// Callers can return ErrUnknownSite or ErrUnauthenticated for rejected requests.
+// ResolveDocumentRequest selects the route's configured site and authenticates
+// its actor. Its services must all belong to that site. Return ErrUnknownSite
+// or ErrUnauthenticated before handing a rejected request to the handler.
 type ResolveDocumentRequest func(*http.Request) (DocumentRequest, error)
 
 func writeResourceDocument(w http.ResponseWriter, doc document.Document) {
@@ -70,7 +71,7 @@ func writeResourceError(w http.ResponseWriter, err error) {
 		status, kind = http.StatusUnauthorized, "SessionExpired"
 	case errors.Is(err, ErrUnauthenticated):
 		status, kind = http.StatusUnauthorized, "AuthenticationError"
-	case errors.Is(err, ErrUnknownSite), errors.Is(err, document.ErrSiteMismatch), errors.Is(err, schema.ErrSiteMismatch),
+	case errors.Is(err, ErrUnknownSite),
 		errors.Is(err, document.ErrNotFound), errors.Is(err, document.ErrUnknownDocType):
 		status, kind = http.StatusNotFound, "DoesNotExistError"
 	case errors.Is(err, document.ErrPermissionDenied), errors.Is(err, document.ErrWritePermissionDenied), errors.Is(err, document.ErrCreatePermissionDenied),

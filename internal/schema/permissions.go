@@ -12,17 +12,14 @@ import (
 
 // BootstrapPermissions installs the built-in permission DocTypes before
 // the site starts serving requests. Model and base rule changes commit together.
-func (syncer *Synchronizer) BootstrapPermissions(ctx context.Context, site string) error {
-	if site != syncer.site {
-		return ErrSiteMismatch
-	}
+func (syncer *Synchronizer) BootstrapPermissions(ctx context.Context) error {
 	tx, err := syncer.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("begin permission model sync on %q: %w", site, err)
+		return fmt.Errorf("begin permission model sync on %q: %w", syncer.site, err)
 	}
 	defer tx.Rollback()
 	if _, err := tx.ExecContext(ctx, "SELECT pg_catalog.pg_advisory_xact_lock($1)", postgres.ModelSyncLock); err != nil {
-		return fmt.Errorf("lock site catalog on %q: %w", site, err)
+		return fmt.Errorf("lock site catalog on %q: %w", syncer.site, err)
 	}
 	if _, err := tx.ExecContext(ctx, createCatalog); err != nil {
 		return fmt.Errorf("initialize DocType catalog: %w", err)

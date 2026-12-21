@@ -29,17 +29,17 @@ type Settings struct {
 }
 
 // Settings reads the permanent role assignment and effective permission rule.
-func (engine *Engine) Settings(ctx context.Context, site, actor string, key Settings) (Settings, error) {
-	return engine.settings(ctx, site, actor, key, false)
+func (engine *Engine) Settings(ctx context.Context, actor string, key Settings) (Settings, error) {
+	return engine.settings(ctx, actor, key, false)
 }
 
 // SaveSettings changes the assignment and rule in a single site transaction.
-func (engine *Engine) SaveSettings(ctx context.Context, site, actor string, key Settings) (Settings, error) {
-	return engine.settings(ctx, site, actor, key, true)
+func (engine *Engine) SaveSettings(ctx context.Context, actor string, key Settings) (Settings, error) {
+	return engine.settings(ctx, actor, key, true)
 }
 
-func (engine *Engine) settings(ctx context.Context, site, actor string, key Settings, save bool) (Settings, error) {
-	if !engine.CanManage(site, actor) {
+func (engine *Engine) settings(ctx context.Context, actor string, key Settings, save bool) (Settings, error) {
+	if !engine.CanManage(actor) {
 		return Settings{}, ErrDenied
 	}
 	if !validIdentity(key.User) || !validIdentity(key.Role) || key.Role == "All" || !validIdentity(key.DocType) || key.Level < 0 || key.Level > math.MaxInt32 {

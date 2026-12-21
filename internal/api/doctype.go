@@ -28,7 +28,7 @@ func NewChildDocTypeListHandler(resolve ResolveDocumentRequest) http.Handler {
 			writeResourceError(w, document.ErrNotFound)
 			return
 		}
-		names, err := scope.DocTypes.ListChildTypes(r.Context(), scope.Site, scope.Actor)
+		names, err := scope.DocTypes.ListChildTypes(r.Context(), scope.Actor)
 		if err != nil {
 			writeResourceError(w, err)
 			return
@@ -65,7 +65,7 @@ func NewDocTypeCreateHandler(resolve ResolveDocumentRequest) http.Handler {
 			writeResourceError(w, schema.ErrInvalidDraft)
 			return
 		}
-		created, err := scope.DocTypes.Create(r.Context(), scope.Site, scope.Actor, *draft)
+		created, err := scope.DocTypes.Create(r.Context(), scope.Actor, *draft)
 		if err != nil {
 			writeResourceError(w, err)
 			return
@@ -93,7 +93,7 @@ func NewDocTypeListHandler(resolve ResolveDocumentRequest) http.Handler {
 			writeResourceError(w, metadata.ErrUnknownDocType)
 			return
 		}
-		names, err := scope.Forms.List(r.Context(), scope.Site, scope.Actor)
+		names, err := scope.Forms.List(r.Context(), scope.Actor)
 		if err != nil {
 			writeResourceError(w, err)
 			return

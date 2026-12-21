@@ -18,39 +18,40 @@ func TestStorePersistenceIsolationAndExpiry(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	const site = "site-a.test"
-	const other = "site-b.test"
 	primaryDB := openSessionDB(t, dsn)
 	workerDB := openSessionDB(t, dsn)
 	otherDB := openSessionDB(t, otherDSN)
 	if databaseName(t, ctx, primaryDB) == databaseName(t, ctx, otherDB) {
 		t.Fatal("site isolation check requires two different databases")
 	}
-	store, err := NewStore(ctx, site, primaryDB, time.Hour)
+	store, err := NewStore(ctx, primaryDB, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
-	worker, err := NewStore(ctx, site, workerDB, time.Hour)
+	worker, err := NewStore(ctx, workerDB, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
-	otherSite, err := NewStore(ctx, other, otherDB, time.Hour)
+	otherSite, err := NewStore(ctx, otherDB, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	first, firstGrant, err := store.Start(ctx, site, "reader@example.test", "")
+	first, firstGrant, err := store.Start(ctx, "reader@example.test", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := worker.Lookup(ctx, site, first); err != nil || got != firstGrant {
+	if got, err := worker.Lookup(ctx, first); err != nil || got != firstGrant {
 		t.Fatalf("another worker could not read the session: %v", err)
 	}
-	if _, err := otherSite.Lookup(ctx, other, first); !errors.Is(err, ErrNotFound) {
+	if _, err := otherSite.Lookup(ctx, first); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("another database accepted the session: %v", err)
 	}
-	if err := worker.End(ctx, other, first); !errors.Is(err, ErrSiteMismatch) {
-		t.Fatalf("mismatched site could revoke a session: %v", err)
+	if err := otherSite.End(ctx, first); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := worker.Lookup(ctx, first); err != nil {
+		t.Fatalf("another database revoked the session: %v", err)
 	}
 	var rawCookiePersisted bool
 	if err := primaryDB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM "tabSessions" WHERE "sid" = $1)`, first).
@@ -58,22 +59,22 @@ func TestStorePersistenceIsolationAndExpiry(t *testing.T) {
 		t.Fatalf("stored a reusable session identifier: %v", err)
 	}
 
-	second, secondGrant, err := worker.Start(ctx, site, firstGrant.Actor, first)
+	second, secondGrant, err := worker.Start(ctx, firstGrant.Actor, first)
 	if err != nil || first == second || firstGrant.CSRFToken == secondGrant.CSRFToken {
 		t.Fatalf("rotation failed to generate fresh credentials: %v", err)
 	}
-	if _, err := store.Lookup(ctx, site, first); !errors.Is(err, ErrNotFound) {
+	if _, err := store.Lookup(ctx, first); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("rotated session still authenticated: %v", err)
 	}
 	if _, err := primaryDB.ExecContext(ctx, `UPDATE "tabSessions"
 SET "expires_at" = statement_timestamp() WHERE "sid" = $1`, hashID(second)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := worker.Lookup(ctx, site, second); !errors.Is(err, ErrNotFound) {
+	if _, err := worker.Lookup(ctx, second); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expired session still authenticated: %v", err)
 	}
 
-	third, _, err := store.Start(ctx, site, secondGrant.Actor, "")
+	third, _, err := store.Start(ctx, secondGrant.Actor, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,10 +83,10 @@ SET "expires_at" = statement_timestamp() WHERE "sid" = $1`, hashID(second)); err
 		Scan(&expiredRowExists); err != nil || expiredRowExists {
 		t.Fatalf("starting a session did not prune an expired row: %v", err)
 	}
-	if err := worker.End(ctx, site, third); err != nil {
+	if err := worker.End(ctx, third); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Lookup(ctx, site, third); !errors.Is(err, ErrNotFound) {
+	if _, err := store.Lookup(ctx, third); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("worker logout did not revoke the shared session: %v", err)
 	}
 }

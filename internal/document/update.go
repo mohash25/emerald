@@ -36,90 +36,79 @@ type UpdateAccess struct {
 // UpdatePolicy checks write access against the locked, current record.
 type UpdatePolicy func(ctx context.Context, tx *sql.Tx, site, actor string, doc Document) (UpdateAccess, error)
 
-// UpdateResult carries the permitted response and the committed timestamp.
-type UpdateResult struct {
-	Document Document
-	Modified time.Time
-	Owner    string
-}
-
 // Update saves supplied scalar fields on an existing draft. The current row
 // stays locked from the write decision through the save.
-func (reader *Reader) Update(ctx context.Context, site, actor, doctype, name string, policy UpdatePolicy, input map[string]json.RawMessage) (UpdateResult, error) {
+func (reader *Reader) Update(ctx context.Context, actor, doctype, name string, policy UpdatePolicy, input map[string]json.RawMessage) (Document, error) {
 	if reader == nil || policy == nil {
-		return UpdateResult{}, ErrReaderUnavailable
-	}
-	if site != reader.site {
-		return UpdateResult{}, ErrSiteMismatch
+		return nil, ErrReaderUnavailable
 	}
 	if ctx == nil || strings.TrimSpace(actor) == "" || actor == "Guest" ||
 		strings.TrimSpace(doctype) == "" || strings.TrimSpace(name) == "" || input == nil {
-		return UpdateResult{}, ErrInvalidRequest
+		return nil, ErrInvalidRequest
 	}
 	tx, err := reader.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
-		return UpdateResult{}, err
+		return nil, err
 	}
 	defer tx.Rollback()
 
 	meta, current, err := loadLockedRecord(ctx, tx, doctype, name)
 	if err != nil {
-		return UpdateResult{}, err
+		return nil, err
 	}
-	access, err := policy(ctx, tx, site, actor, current)
+	access, err := policy(ctx, tx, reader.site, actor, current)
 	if err != nil {
-		return UpdateResult{}, err
+		return nil, err
 	}
 	if !access.Allowed {
-		return UpdateResult{}, ErrWritePermissionDenied
+		return nil, ErrWritePermissionDenied
 	}
 	if fmt.Sprint(current["docstatus"]) != "0" {
-		return UpdateResult{}, ErrUnsupportedDocType
+		return nil, ErrUnsupportedDocType
 	}
 	if err := checkModified(current["modified"], input["modified"]); err != nil {
-		return UpdateResult{}, err
+		return nil, err
 	}
 	properties, err := metadata.LoadInsertProperties(ctx, tx, doctype)
 	if err != nil {
-		return UpdateResult{}, err
+		return nil, err
 	}
 	if properties.Autoname != "" && properties.Autoname != "hash" {
-		return UpdateResult{}, ErrUnsupportedDocType
+		return nil, ErrUnsupportedDocType
 	}
 	updated, err := saveDocumentFields(ctx, tx, meta, properties, current, access, actor, name, input)
 	if err != nil {
-		return UpdateResult{}, err
+		return nil, err
 	}
 	if !access.Restrictions.Allows(updated) {
-		return UpdateResult{}, ErrWritePermissionDenied
+		return nil, ErrWritePermissionDenied
 	}
 	var children map[string]metadata.StoredDocType
 	if slices.ContainsFunc(meta.Fields, metadata.StoredField.IsTable) {
 		childAccess := CreateAccess{PermLevels: access.PermLevels, DiscardRestrictedFields: access.DiscardRestrictedNewFields}
 		if err := saveChildren(ctx, tx, meta, name, actor, properties.Required, childAccess, input, false); err != nil {
-			return UpdateResult{}, err
+			return nil, err
 		}
 		updated, children, err = loadFromDB(ctx, tx, meta, name)
 		if err != nil {
-			return UpdateResult{}, err
+			return nil, err
 		}
 	}
 	// Validate the complete saved graph, including tables omitted from the request.
 	if err := validateLinks(ctx, tx, meta, updated, children); err != nil {
-		return UpdateResult{}, err
+		return nil, err
 	}
 	visible, err := reader.applyReadPermissions(ctx, tx, actor, updated, meta, children)
 	if errors.Is(err, ErrPermissionDenied) {
 		visible = Document{"doctype": doctype, "name": name}
 	} else if err != nil {
-		return UpdateResult{}, err
+		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
-		return UpdateResult{}, err
+		return nil, err
 	}
-	modified, _ := updated["modified"].(time.Time)
-	owner, _ := updated["owner"].(string)
-	return UpdateResult{Document: visible, Modified: modified, Owner: owner}, nil
+	reader.notifyUpdate(ctx, actor, updated, properties.ReadOnly)
+	return visible, nil
 }
 
 func checkModified(current any, raw json.RawMessage) error {

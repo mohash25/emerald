@@ -68,7 +68,11 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 			config.UpdatePolicy = config.Permissions.Update
 			config.DeletePolicy = config.Permissions.Delete
 		}
-		reader, err := document.NewReader(site, config.Database, config.ReadPolicy)
+		var notify document.NotifyUpdate
+		if config.Realtime != nil {
+			notify = config.Realtime.DocumentNotifier(site, config.ListPolicy != nil)
+		}
+		reader, err := document.NewReader(site, config.Database, config.ReadPolicy, notify)
 		if err != nil {
 			return nil, err
 		}
@@ -165,6 +169,7 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 	router.Match([]string{http.MethodGet, http.MethodPut}, api.UserPermissionsPath, gin.WrapH(api.NewUserPermissionsHandler(resolve)))
 	shares := gin.WrapH(api.NewShareHandler(resolve))
 	router.GET(api.ShareUsersPath, shares)
+	router.GET(api.FormDocInfoPath, gin.WrapH(api.NewFormDocInfoHandler(resolve)))
 	router.POST(api.ShareAddPath, shares)
 	router.POST(api.ShareSetPermissionPath, shares)
 	if formsEnabled {

@@ -1,4 +1,4 @@
-import { listRecords, loadFields } from "../api.js";
+import { listRecords, loadForm } from "../api.js";
 import { fieldLabel } from "../form/controls.js";
 import { recordURL } from "../workspace/navigation.js";
 import { openRealtime } from "../workspace/realtime.js";
@@ -15,11 +15,16 @@ export async function openList(doctype, offset) {
   element("list-title").textContent = doctype;
   element("list-create").href = recordURL(doctype, "", "new-record");
   const start = Number.isSafeInteger(offset) && offset >= 0 ? offset : 0;
-  const fields = await loadFields(doctype);
-  const title = fields.find(field => !field.hidden && !field.mask && field.fieldtype === "Data" && field.permlevel === 0);
+  const [form] = await loadForm(doctype);
+  const titleFields = form.fields.filter(field => !field.hidden && !field.mask && field.permlevel === 0);
+  const title = titleFields.find(field => field.fieldname === form.title_field && field.fieldtype === "Data") ||
+    titleFields.find(field => field.fieldtype === "Data");
   const columns = title ? ["name", title.fieldname] : ["name"];
-  await refreshPage(doctype, title, columns, start);
-  watchList(doctype, () => refreshPage(doctype, title, columns, start));
+  const sortField = form.sort_field || "creation";
+  const order = sortField.includes(",") ? sortField : sortField + " " + (form.sort_order || "desc");
+  const refresh = () => refreshPage(doctype, title, columns, start, order);
+  await refresh();
+  watchList(doctype, refresh);
 }
 
 async function watchList(doctype, refresh) {
@@ -47,8 +52,8 @@ async function watchList(doctype, refresh) {
   socket.connect();
 }
 
-async function refreshPage(doctype, title, columns, start) {
-  const rows = await listRecords(doctype, columns, start, pageSize + 1);
+async function refreshPage(doctype, title, columns, start, order) {
+  const rows = await listRecords(doctype, columns, start, pageSize + 1, order);
   const entries = document.createDocumentFragment();
   element("list-subject").textContent = title ? fieldLabel(title) : "Record ID";
   element("list-id").hidden = !title;

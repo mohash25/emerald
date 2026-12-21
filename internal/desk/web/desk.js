@@ -8,8 +8,10 @@ import { openList } from "./list/records.js";
 import { openForm } from "./form/record.js";
 
 async function start() {
+  let actor;
   try {
-    showDesk(await signedInActor());
+    actor = await signedInActor();
+    showDesk(actor);
   } catch (error) {
     showLogin();
     if (error.type !== "PermissionError") showError(error);
@@ -31,7 +33,7 @@ async function start() {
       if (userPermissions) openUserPermissionManager(names);
       else openPermissionEditor(names);
     } else if (editing) openDocTypeEditor();
-    else if (doctype && (page.has("name") || page.get("view") === "new-record")) await openForm(doctype, page.get("name"), page.get("view") === "edit-record");
+    else if (doctype && (page.has("name") || page.get("view") === "new-record")) await openForm(doctype, page.get("name"), actor, page.get("view") === "edit-record");
     else if (doctype) await openList(doctype, Number(page.get("start")));
     else showStatus("Create a DocType to get started.");
   } catch (error) {

@@ -13,8 +13,6 @@ var (
 	ErrNotFound = errors.New("document not found")
 	// ErrPermissionDenied identifies a read rejected by the permission engine.
 	ErrPermissionDenied = errors.New("document read permission denied")
-	// ErrSiteMismatch identifies a request routed to a different site.
-	ErrSiteMismatch = errors.New("site does not match reader")
 	// ErrInvalidRequest identifies a missing or invalid read argument.
 	ErrInvalidRequest = errors.New("invalid document read request")
 	// ErrInvalidMetadata identifies inconsistent or unsafe DocType metadata.

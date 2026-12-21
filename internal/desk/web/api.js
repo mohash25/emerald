@@ -91,11 +91,6 @@ export async function loadForm(doctype) {
   return docs;
 }
 
-export async function loadFields(doctype) {
-  const [form] = await loadForm(doctype);
-  return form.fields;
-}
-
 export async function loadRecord(doctype, name) {
   if (name === "." || name === "..") throw new Error(errors.get("DoesNotExistError"));
   const { data } = await request(resource(doctype) + "/" + encodeURIComponent(name), {}, (_key, value, context) => {
@@ -114,12 +109,13 @@ export function createDocType(draft) {
   return createRecord("DocType", JSON.stringify(draft));
 }
 
-export async function listRecords(doctype, fields, start, limit) {
+export async function listRecords(doctype, fields, start, limit, order) {
   const query = new URLSearchParams({
     fields: JSON.stringify(fields),
     limit_start: start,
     limit_page_length: limit,
   });
+  if (order) query.set("order_by", order);
   const { data } = await request(resource(doctype) + "?" + query);
   return data;
 }
@@ -183,15 +179,29 @@ export async function saveUserPermission(rule, allowed) {
   return message;
 }
 
-export function loadShares(doctype, name) {
-  return request("/api/method/frappe.share.get_users?" + new URLSearchParams({ doctype, name }));
+export async function loadDocInfo(doctype, name) {
+  const query = new URLSearchParams({ doctype, name });
+  const { docinfo } = await request("/api/method/frappe.desk.form.load.get_docinfo?" + query);
+  return docinfo;
 }
 
-export async function setReadShare(doctype, name, user, allowed) {
-  const path = allowed ? "/api/method/frappe.share.add" : "/api/method/frappe.share.set_permission";
-  return request(path, {
+export async function loadShares(doctype, name) {
+  const { message } = await request("/api/method/frappe.share.get_users?" + new URLSearchParams({ doctype, name }));
+  return message;
+}
+
+export function addShare(doctype, name, user, write) {
+  return saveShare("add", { doctype, name, user, write: Number(write) });
+}
+
+export function revokeSharePermission(doctype, name, user, permission) {
+  return saveShare("set_permission", { doctype, name, user, permission_to: permission, value: 0 });
+}
+
+function saveShare(method, body) {
+  return request("/api/method/frappe.share." + method, {
     method: "POST",
     headers: { "Content-Type": "application/json", [csrfHeader]: csrfToken },
-    body: JSON.stringify({ doctype, name, user, permission_to: "read", value: Number(allowed) }),
+    body: JSON.stringify(body),
   });
 }

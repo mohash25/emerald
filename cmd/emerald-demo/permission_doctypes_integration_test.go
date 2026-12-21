@@ -69,13 +69,13 @@ func TestPermissionDocTypesOracle(t *testing.T) {
 	}
 	reader, err := document.NewReader(site, db, func(context.Context, *sql.Tx, string, string, document.Document) (document.ReadAccess, error) {
 		return document.ReadAccess{Allowed: true}, nil
-	})
+	}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	get := func(doctype, name string) document.Document {
 		t.Helper()
-		doc, err := reader.GetDoc(ctx, site, doctype, name)
+		doc, err := reader.GetDoc(ctx, doctype, name)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -164,7 +164,7 @@ func TestPermissionDocTypesOracle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := syncer.BootstrapPermissions(ctx, site); err != nil {
+	if err := syncer.BootstrapPermissions(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if roles := get("User", demoReader)["roles"].([]document.Document); len(roles) != 1 || roles[0]["name"] != role["name"] {

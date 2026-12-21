@@ -11,6 +11,7 @@ import (
 // registered DocType source definition.
 type InsertProperties struct {
 	Autoname string
+	ReadOnly bool
 	Required map[string]bool
 }
 
@@ -23,6 +24,7 @@ func LoadInsertProperties(ctx context.Context, tx *sql.Tx, name string) (InsertP
 	}
 	var source struct {
 		Autoname string `json:"autoname"`
+		ReadOnly int    `json:"read_only"`
 		Fields   []struct {
 			Name     string `json:"fieldname"`
 			Required int    `json:"reqd"`
@@ -31,7 +33,7 @@ func LoadInsertProperties(ctx context.Context, tx *sql.Tx, name string) (InsertP
 	if err := json.Unmarshal(raw, &source); err != nil {
 		return InsertProperties{}, fmt.Errorf("%w: decode source for %q: %w", ErrInvalidMetadata, name, err)
 	}
-	properties := InsertProperties{Autoname: source.Autoname, Required: make(map[string]bool)}
+	properties := InsertProperties{Autoname: source.Autoname, ReadOnly: source.ReadOnly != 0, Required: make(map[string]bool)}
 	for _, field := range source.Fields {
 		if field.Required == 1 {
 			properties.Required[field.Name] = true

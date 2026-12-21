@@ -1,13 +1,13 @@
 import { createRecord, deleteRecord, loadForm, loadRecord, updateRecord } from "../api.js";
 import { recordURL } from "../workspace/navigation.js";
 import { element, runAction } from "../workspace/shell.js";
-import { showSharing } from "./share.js";
+import { loadRecordInfo, showSharing } from "./share.js";
 import { watchRecord } from "./realtime.js";
 import { bindLinkSearch, showLink } from "./link.js";
 import { editChildTable, showChildTable } from "./children.js";
 import { canWriteField, changedInput, displayValue, fieldInput, fieldLabel, recordBody } from "./controls.js";
 
-export async function openForm(doctype, name, editing = false) {
+export async function openForm(doctype, name, actor, editing = false) {
   element("record-page").hidden = false;
   element("doctype-title").textContent = doctype;
   element("lookup-doctype").value = doctype;
@@ -21,7 +21,11 @@ export async function openForm(doctype, name, editing = false) {
   const childFields = new Map(children.map(child => [child.name, child.fields]));
   if (name) {
     const record = await loadRecord(doctype, name);
-    if (editing) {
+    const draft = record.docstatus?.rawJSON === "0";
+    const info = draft ? await loadRecordInfo(doctype, record.name) : null;
+    const canEdit = draft && (!info || Boolean(info.permissions.write) ||
+      info.shared.some(share => share.user === actor && share.write));
+    if (editing && canEdit) {
       const cancel = element("cancel-edit");
       cancel.href = recordURL(doctype, name);
       cancel.hidden = false;
@@ -30,13 +34,11 @@ export async function openForm(doctype, name, editing = false) {
     }
     const edit = element("edit-record");
     edit.href = recordURL(doctype, name, "edit-record");
-    edit.hidden = false;
+    edit.hidden = !canEdit;
     showRecord(fields, childFields, record);
     watchRecord(record);
-    if (record.docstatus?.rawJSON === "0") {
-      if (childFields.size === 0) bindDelete(doctype, record.name);
-      await showSharing(doctype, record.name);
-    }
+    if (draft && childFields.size === 0 && (!info || info.permissions.delete)) bindDelete(doctype, record.name);
+    showSharing(doctype, record.name, info, canEdit);
     return;
   }
   showEditor(doctype, fields, childFields, writeLevels);

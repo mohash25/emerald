@@ -26,3 +26,21 @@ Navigation aids only; inspect imports and upstream tests before implementation.
 | Config/files | frappe/config.py; frappe/installer.py; frappe/utils/file_manager.py |
 
 Add task-specific behavior notes with functions, edge cases, and tests.
+
+## Implemented Emerald entry points
+
+| Frappe owner | Emerald owner | What to trace |
+| --- | --- | --- |
+| `frappe/app.py`, `frappe/auth.py` | `internal/web/server.go`, demo auth adapter | Select the site and authenticate before dispatch. |
+| `frappe/sessions.py` | `internal/session/sessions.go` | Start, resolve, rotate and revoke sessions in the selected site. |
+| `frappe/model/document.py`, `frappe/model/naming.py` | `internal/document/load_from_db.go`, `internal/document/naming.go`, `internal/document/notify_update.go` | Hydrate metadata-driven records, allocate names and notify after a successful write. |
+| `frappe/model/db_query.py`, `frappe/desk/search.py` | `internal/document/list.go`, `internal/document/links.go` | Apply access and field rules before paginating. |
+| `frappe/core/doctype/doctype/doctype.py`, `frappe/model/sync.py` | `internal/schema/doctype.go`, `internal/schema/sync.go` | Validate DocType definitions and synchronize PostgreSQL storage. |
+| `frappe/permissions.py`, `frappe/share.py`, Core permission DocTypes | `internal/permission/permissions.go`, `internal/permission/share.go`, `internal/core/doctype/` | Resolve role rules, linked-record restrictions and named grants. |
+| `frappe/desk/form/load.py`, Desk ListView | `internal/api/form_load.go`, `internal/desk/web/list/records.js` | Serve form metadata and document info, and apply the configured list order. |
+| `frappe/realtime/`, `realtime/index.js` | `internal/realtime/bridge.go`, `realtime/server.cjs` | Route committed events through Redis to the Socket.IO sidecar. |
+
+The public app and site layout is tracked in
+[Frappe conventions](FRAPPE_CONVENTIONS.md). See
+[Compatibility evidence](COMPATIBILITY.md#cross-domain-parity-audit) for
+runtime checks and the limits of this audit.

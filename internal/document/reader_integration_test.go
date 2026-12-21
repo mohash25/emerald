@@ -105,12 +105,12 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'restricted'), ($9, $2, $3, $4, $5, $6, 
 		t.Fatalf("seed temporary ToDo row: %v", err)
 	}
 
-	reader, err := document.NewReader(m3Site, db, fixturePolicy)
+	reader, err := document.NewReader(m3Site, db, fixturePolicy, nil)
 	if err != nil {
 		t.Fatalf("create ToDo reader: %v", err)
 	}
 	for _, actor := range []string{m3Reader, m3Owner, m3Assigner} {
-		doc, err := reader.Read(ctx, m3Site, actor, "ToDo", m3ToDoName)
+		doc, err := reader.Read(ctx, actor, "ToDo", m3ToDoName)
 		if err != nil {
 			t.Fatalf("read for permitted actor %q: %v", actor, err)
 		}
@@ -123,17 +123,13 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'restricted'), ($9, $2, $3, $4, $5, $6, 
 		}
 	}
 
-	missing, missingErr := reader.Read(ctx, m3Site, m3Reader, "ToDo", "TODO-M3-MISSING")
+	missing, missingErr := reader.Read(ctx, m3Reader, "ToDo", "TODO-M3-MISSING")
 	if !errors.Is(missingErr, document.ErrNotFound) || missing != nil {
 		t.Fatalf("missing ToDo returned document %+v and error %v", missing, missingErr)
 	}
-	denied, deniedErr := reader.Read(ctx, m3Site, "unrelated@example.test", "ToDo", m3ToDoName)
+	denied, deniedErr := reader.Read(ctx, "unrelated@example.test", "ToDo", m3ToDoName)
 	if !errors.Is(deniedErr, document.ErrPermissionDenied) || denied != nil {
 		t.Fatalf("denied ToDo returned document %+v and error %v", denied, deniedErr)
-	}
-	_, mismatchErr := reader.Read(ctx, "reference-b.test", m3Reader, "ToDo", m3ToDoName)
-	if !errors.Is(mismatchErr, document.ErrSiteMismatch) {
-		t.Fatalf("mismatched site: want document.ErrSiteMismatch, got %v", mismatchErr)
 	}
 
 	checkSecondDocType(t, ctx, db, reader)
@@ -171,13 +167,16 @@ func checkResourceRead(t *testing.T, ctx context.Context, reader *document.Reade
 		{"encoded slash", "TODO-M3%2FREAD", m3Site, m3Reader, m3ToDoSlashName, http.StatusOK, ""},
 		{"missing record", "TODO-M3-MISSING", m3Site, m3Reader, "", http.StatusNotFound, "DoesNotExistError"},
 		{"unrelated user", m3ToDoName, m3Site, "unrelated@example.test", "", http.StatusForbidden, "PermissionError"},
-		{"site mismatch", m3ToDoName, "reference-b.test", m3Reader, "", http.StatusNotFound, "DoesNotExistError"},
+		{"unknown site", m3ToDoName, "reference-b.test", m3Reader, "", http.StatusNotFound, "DoesNotExistError"},
 		{"guest actor", m3ToDoName, m3Site, "Guest", "", http.StatusUnauthorized, "AuthenticationError"},
 		{"method option", m3ToDoName + "?run_method=save", m3Site, m3Reader, "", http.StatusNotImplemented, "NotImplementedError"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			handler := api.NewResourceReadHandler(func(*http.Request) (api.DocumentRequest, error) {
-				return api.DocumentRequest{Site: tc.site, Actor: tc.actor, Reader: reader}, nil
+				if tc.site != m3Site {
+					return api.DocumentRequest{}, api.ErrUnknownSite
+				}
+				return api.DocumentRequest{Site: m3Site, Actor: tc.actor, Reader: reader}, nil
 			})
 			request := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/resource/ToDo/"+tc.path, nil)
 			request.Header.Set("X-Frappe-User", m3Reader)
@@ -301,7 +300,7 @@ INSERT INTO "tabRead Fixture" VALUES
 		t.Fatalf("seed document fixture: %v", err)
 	}
 
-	full, err := reader.GetDoc(ctx, m3Site, "Read Fixture", "fixture-1")
+	full, err := reader.GetDoc(ctx, "Read Fixture", "fixture-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -313,7 +312,7 @@ INSERT INTO "tabRead Fixture" VALUES
 	fullItems := assertChildRows(t, full, "items", "line-1", "line-2")
 	assertDocumentString(t, fullItems[1], "legacy", "legacy child")
 
-	doc, err := reader.Read(ctx, m3Site, m3Reader, "Read Fixture", "fixture-1")
+	doc, err := reader.Read(ctx, m3Reader, "Read Fixture", "fixture-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -340,7 +339,7 @@ INSERT INTO "tabRead Fixture" VALUES
 	}
 	assertChildRows(t, doc, "choices", "choice-1")
 
-	privileged, err := reader.Read(ctx, m3Site, "manager@example.test", "Read Fixture", "fixture-1")
+	privileged, err := reader.Read(ctx, "manager@example.test", "Read Fixture", "fixture-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -359,7 +358,7 @@ INSERT INTO "tabRead Fixture" VALUES
 		{"Virtual Fixture", "fixture-1", document.ErrUnsupportedDocType},
 		{"Read Fixture", "fixture-1' OR TRUE --", document.ErrNotFound},
 	} {
-		got, err := reader.Read(ctx, m3Site, m3Reader, test.doctype, test.name)
+		got, err := reader.Read(ctx, m3Reader, test.doctype, test.name)
 		if got != nil || !errors.Is(err, test.want) {
 			t.Errorf("read %q %q: got %v, %v, want %v", test.doctype, test.name, got, err, test.want)
 		}

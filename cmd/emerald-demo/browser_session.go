@@ -40,14 +40,14 @@ func (browser *demoBrowserSessions) routes(handler http.Handler) http.Handler {
 }
 
 func (browser *demoBrowserSessions) authenticate(r *http.Request, site string) (string, error) {
-	grant, err := browser.requestGrant(r, site)
+	if site != browser.site {
+		return "", api.ErrUnknownSite
+	}
+	grant, err := browser.requestGrant(r)
 	return grant.Actor, err
 }
 
-func (browser *demoBrowserSessions) requestGrant(r *http.Request, site string) (session.Grant, error) {
-	if site != browser.site {
-		return session.Grant{}, api.ErrUnknownSite
-	}
+func (browser *demoBrowserSessions) requestGrant(r *http.Request) (session.Grant, error) {
 	if supplied := r.Header.Get("Authorization"); supplied != "" {
 		if subtle.ConstantTimeCompare([]byte(supplied), []byte("Bearer "+browser.token)) == 1 {
 			return session.Grant{Actor: demoActor}, nil
@@ -61,7 +61,7 @@ func (browser *demoBrowserSessions) requestGrant(r *http.Request, site string) (
 	if id == "" || id == "Guest" {
 		return session.Grant{}, api.ErrUnauthenticated
 	}
-	grant, err := browser.store.Lookup(r.Context(), site, id)
+	grant, err := browser.store.Lookup(r.Context(), id)
 	if errors.Is(err, session.ErrNotFound) {
 		return session.Grant{}, api.ErrSessionExpired
 	}
@@ -94,7 +94,7 @@ func (browser *demoBrowserSessions) login(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	id, grant, err := browser.store.Start(r.Context(), browser.site, user, sessionID(r))
+	id, grant, err := browser.store.Start(r.Context(), user, sessionID(r))
 	if err != nil {
 		writeSessionStoreError(w)
 		return
@@ -113,7 +113,7 @@ func (browser *demoBrowserSessions) loggedUser(w http.ResponseWriter, r *http.Re
 	if !browser.checkHost(w, r) {
 		return
 	}
-	grant, err := browser.requestGrant(r, browser.site)
+	grant, err := browser.requestGrant(r)
 	switch {
 	case errors.Is(err, api.ErrSessionExpired):
 		writeSessionJSON(w, http.StatusUnauthorized, map[string]string{"exc_type": "SessionExpired"})
@@ -137,7 +137,7 @@ func (browser *demoBrowserSessions) logout(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	id := sessionID(r)
-	grant, err := browser.store.Lookup(r.Context(), browser.site, id)
+	grant, err := browser.store.Lookup(r.Context(), id)
 	if err != nil && !errors.Is(err, session.ErrNotFound) {
 		writeSessionStoreError(w)
 		return
@@ -149,7 +149,7 @@ func (browser *demoBrowserSessions) logout(w http.ResponseWriter, r *http.Reques
 			writeSessionJSON(w, http.StatusBadRequest, map[string]string{"exc_type": "CSRFTokenError"})
 			return
 		}
-		if err := browser.store.End(r.Context(), browser.site, id); err != nil {
+		if err := browser.store.End(r.Context(), id); err != nil {
 			writeSessionStoreError(w)
 			return
 		}

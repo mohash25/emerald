@@ -46,22 +46,11 @@ type ListOptions struct {
 }
 
 // List returns the requested page from the site's regular DocType table.
-func (reader *Reader) List(ctx context.Context, site, actor, doctype string, policy ListPolicy, options ListOptions) ([]Document, error) {
+func (reader *Reader) List(ctx context.Context, actor, doctype string, policy ListPolicy, options ListOptions) ([]Document, error) {
 	if reader == nil || policy == nil {
 		return nil, ErrReaderUnavailable
 	}
-	if site != reader.site {
-		return nil, ErrSiteMismatch
-	}
 	if ctx == nil || strings.TrimSpace(actor) == "" || actor == "Guest" || options.Start < 0 || options.Limit <= 0 || options.Limit > 100 {
-		return nil, ErrInvalidRequest
-	}
-	order, ok := map[string]string{
-		"":          `"creation" DESC, "name" ASC`,
-		"name asc":  `"name" ASC`,
-		"name desc": `"name" DESC`,
-	}[options.Order]
-	if !ok {
 		return nil, ErrInvalidRequest
 	}
 	tx, err := reader.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true, Isolation: sql.LevelRepeatableRead})
@@ -70,11 +59,15 @@ func (reader *Reader) List(ctx context.Context, site, actor, doctype string, pol
 	}
 	defer tx.Rollback()
 
-	meta, access, err := resolveListAccess(ctx, tx, site, actor, doctype, policy)
+	meta, access, err := resolveListAccess(ctx, tx, reader.site, actor, doctype, policy)
 	if err != nil {
 		return nil, err
 	}
 	columns, err := listColumns(meta, access, options.Fields)
+	if err != nil {
+		return nil, err
+	}
+	order, err := listOrder(meta, access, options.Order)
 	if err != nil {
 		return nil, err
 	}
@@ -86,12 +79,9 @@ func (reader *Reader) List(ctx context.Context, site, actor, doctype string, pol
 }
 
 // CheckListAccess authorizes a list subscription using the same policy as List.
-func (reader *Reader) CheckListAccess(ctx context.Context, site, actor, doctype string, policy ListPolicy) (ListAccess, error) {
+func (reader *Reader) CheckListAccess(ctx context.Context, actor, doctype string, policy ListPolicy) (ListAccess, error) {
 	if reader == nil || policy == nil {
 		return ListAccess{}, ErrPermissionDenied
-	}
-	if site != reader.site {
-		return ListAccess{}, ErrSiteMismatch
 	}
 	if ctx == nil || strings.TrimSpace(actor) == "" || actor == "Guest" || strings.TrimSpace(doctype) == "" {
 		return ListAccess{}, ErrInvalidRequest
@@ -101,7 +91,7 @@ func (reader *Reader) CheckListAccess(ctx context.Context, site, actor, doctype 
 		return ListAccess{}, err
 	}
 	defer tx.Rollback()
-	_, access, err := resolveListAccess(ctx, tx, site, actor, doctype, policy)
+	_, access, err := resolveListAccess(ctx, tx, reader.site, actor, doctype, policy)
 	if err != nil {
 		return ListAccess{}, err
 	}
@@ -127,6 +117,45 @@ func resolveListAccess(ctx context.Context, tx *sql.Tx, site, actor, doctype str
 		return metadata.StoredDocType{}, ListAccess{}, ErrPermissionDenied
 	}
 	return meta, access, nil
+}
+
+func listOrder(meta metadata.StoredDocType, access ListAccess, requested string) (string, error) {
+	const defaultOrder = `"creation" DESC, "name" ASC`
+	if strings.TrimSpace(requested) == "" {
+		return defaultOrder, nil
+	}
+	var order []string
+	var orderedByName bool
+	for _, term := range strings.Split(requested, ",") {
+		parts := strings.Fields(term)
+		if len(parts) == 0 || len(parts) > 2 {
+			return "", ErrInvalidRequest
+		}
+		field := parts[0]
+		direction := "ASC"
+		if len(parts) == 2 {
+			direction = strings.ToUpper(parts[1])
+			if direction != "ASC" && direction != "DESC" {
+				return "", ErrInvalidRequest
+			}
+		}
+		columns, err := listColumns(meta, access, []string{field})
+		if err != nil {
+			return "", err
+		}
+		// Ordering can reveal protected values even when the projection omits them.
+		if len(columns) != 0 {
+			order = append(order, columns[0]+" "+direction)
+			orderedByName = orderedByName || field == "name"
+		}
+	}
+	if len(order) == 0 {
+		return defaultOrder, nil
+	}
+	if !orderedByName {
+		order = append(order, `"name" ASC`)
+	}
+	return strings.Join(order, ", "), nil
 }
 
 func queryListPage(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType, columns []string, order, actor string, access ListAccess, options ListOptions) ([]Document, error) {

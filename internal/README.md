@@ -12,11 +12,14 @@
 | Load a complete document in trusted server code | [Reader.GetDoc](document/reader.go). Loads the document and its child tables. |
 | See how read access becomes visible fields | [read_permissions.go](document/read_permissions.go). Applies the policy decision to the loaded document. |
 | Build a form for a DocType | [FormReader.ReadBundle](metadata/form_reader.go). Reads the field definitions that Desk renders. |
-| Save a new DocType from Desk | [DocTypeAuthor.Create](schema/author.go). Publishes the definition and creates its table in one transaction. |
+| Save a new DocType from Desk | [DocTypeAuthor.Create](schema/doctype.go). Publishes the definition and creates its table in one transaction. |
 
 The HTTP handlers in [api](api) call these entry points. For any request
 the [web server](web/server.go) selects the site from the hostname and
-authenticates the actor before handing the request to the API.
+authenticates the actor before handing the request to the API. Document,
+metadata, schema, permission and session operations use the database
+they were bound to at setup. Policy callbacks that accept the operation's
+transaction receive its site from the service that opened it.
 
 ## Supporting packages
 
@@ -24,7 +27,7 @@ authenticates the actor before handing the request to the API.
 | --- | --- | --- |
 | Metadata | Read and write raw DocType JSON | [metadata/doctype_json.go](metadata/doctype_json.go) |
 | Metadata | Read site DocType and DocField rows | [metadata/doctype_from_db.go](metadata/doctype_from_db.go) |
-| API | Serve the Desk metadata method | [api/form_metadata.go](api/form_metadata.go) |
+| API | Serve Desk DocType metadata and document info | [api/form_load.go](api/form_load.go) |
 | API | Read one named resource over HTTP | [api/resource_read.go](api/resource_read.go) |
 | API | List resources over HTTP | [api/resource_list.go](api/resource_list.go) |
 | API | Update an existing resource over HTTP | [api/resource_update.go](api/resource_update.go) |
@@ -34,14 +37,22 @@ authenticates the actor before handing the request to the API.
 | Permission | Authorize record operations and resolve the actor's effective role grants | [permission/permissions.go](permission/permissions.go) |
 | Permission | Grant or revoke role membership and DocType access | [permission/permission_manager.go](permission/permission_manager.go) |
 | Permission | Manage and apply User Permissions for records and Links | [permission/user_permission.go](permission/user_permission.go) |
-| Permission | Grant, revoke and enforce read-only document shares | [permission/share.go](permission/share.go) |
-| Session | Persist, rotate and expire browser sessions in site PostgreSQL | [session/store.go](session/store.go) |
+| Permission | Grant, revoke and enforce individual document shares | [permission/share.go](permission/share.go) |
+| Session | Persist, rotate and expire browser sessions in site PostgreSQL | [session/sessions.go](session/sessions.go) |
 | Web | Compose Gin, configured sites and authentication | [web/server.go](web/server.go) |
 | Database | Decode PostgreSQL rows and quote identifiers | [database/postgres](database/postgres) |
 
 The document package follows Frappe's `model/document.py` for loading and
 `desk/form/load.py` for client reads. It uses metadata to discover fields and
 child tables. The PostgreSQL package handles database values and identifiers.
+
+The file names follow the upstream behavior owners where they help locate
+the corresponding code. `api/form_load.go` holds the methods from
+`desk/form/load.py`. The DocType controller's authoring responsibilities
+are in `schema/doctype.go`, while model sync is in `schema/sync.go`.
+Session persistence is in `session/sessions.go`, corresponding to
+`frappe/sessions.py`. The Go packages retain Emerald's approved PostgreSQL
+and HTTP boundaries.
 
 ## Desk frontend
 

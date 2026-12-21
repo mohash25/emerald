@@ -16,6 +16,7 @@ type definition struct {
 	source  string
 	fields  []metadata.StoredField
 	columns []column
+	indexes []fieldIndex
 	child   bool
 }
 
@@ -114,7 +115,7 @@ func parseDocTypeDefinition(data []byte, builtIn bool) (definition, error) {
 		}
 		result.fields = append(result.fields, storedField)
 
-		if field.Virtual != 0 || field.Unique != 0 || field.Indexed != 0 || field.NotNullable != 0 ||
+		if field.Virtual != 0 || field.Unique != 0 || (!builtIn && field.Indexed != 0) || field.NotNullable != 0 ||
 			field.Length != 0 || isConfigured(field.Precision) || (!builtIn && isConfigured(field.Default)) {
 			return definition{}, fmt.Errorf("%w: options on field %q", ErrUnsupportedSchema, field.Name)
 		}
@@ -135,6 +136,13 @@ func parseDocTypeDefinition(data []byte, builtIn bool) (definition, error) {
 			return definition{}, fmt.Errorf("%w: field %q has type %q", ErrUnsupportedSchema, field.Name, field.Type)
 		}
 		result.columns = append(result.columns, column{name: field.Name, identifier: identifier, columnType: sqlType})
+		if field.Indexed != 0 && sqlType.sqlType != "text" {
+			index, err := postgres.QuoteIdentifier(header.Name + "_" + field.Name + "_index")
+			if err != nil {
+				return definition{}, err
+			}
+			result.indexes = append(result.indexes, fieldIndex{name: index, column: identifier})
+		}
 	}
 	return result, nil
 }

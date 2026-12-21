@@ -44,6 +44,21 @@ func TestWritePermissionsOracle(t *testing.T) {
 	if err := json.Unmarshal(raw, &oracle); err != nil {
 		t.Fatal(err)
 	}
+	var lifecycle struct {
+		Created, Updated, Deleted []string
+	}
+	lifecycle.Created = []string{"doc_update", "list_update"}
+	lifecycle.Updated = lifecycle.Created
+	lifecycle.Deleted = lifecycle.Created
+	if path := os.Getenv("EMERALD_LIFECYCLE_ORACLE"); path != "" {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(raw, &lifecycle); err != nil {
+			t.Fatal(err)
+		}
+	}
 	const channel = "emerald:test:stored-writes"
 	bridge, err := realtime.NewBridge(12345, "write-permission-fixture-shared-key", redisURL, channel)
 	if err != nil {
@@ -62,16 +77,19 @@ func TestWritePermissionsOracle(t *testing.T) {
 		t.Fatal(err)
 	}
 	events := subscription.Channel()
-	expectEvents := func(name string, count int) {
+	expectEvents := func(name string, expected []string) {
 		t.Helper()
-		for range count {
+		for _, want := range expected {
 			select {
 			case event := <-events:
-				var envelope struct{ Message struct{ Name string } }
+				var envelope struct {
+					Event   string
+					Message struct{ Name string }
+				}
 				if event == nil {
 					t.Fatal("Redis subscription closed")
 				}
-				if err := json.Unmarshal([]byte(event.Payload), &envelope); err != nil || envelope.Message.Name != name {
+				if err := json.Unmarshal([]byte(event.Payload), &envelope); err != nil || envelope.Message.Name != name || envelope.Event != want {
 					t.Fatalf("unexpected event for %q: %+v (%v)", name, envelope, err)
 				}
 			case <-ctx.Done():
@@ -111,7 +129,7 @@ func TestWritePermissionsOracle(t *testing.T) {
 	}
 	foreign := call(http.MethodPost, resource, admin, `{"title":"Foreign original"}`, 200)
 	foreignName := foreign.Data["name"].(string)
-	expectEvents(foreignName, 1)
+	expectEvents(foreignName, lifecycle.Created)
 	call(http.MethodPost, resource, reader, `{"title":"Denied"}`, oracle.CreateDenied)
 
 	grant := func(settings string) {
@@ -121,7 +139,7 @@ func TestWritePermissionsOracle(t *testing.T) {
 	grant(`{"user":"purchaser@example.test","doctype":"Write Permission Target","role":"Write Base","assigned":true,"create":true}`)
 	owned := call(http.MethodPost, resource, reader, `{"title":"Own original"}`, oracle.CreateOnly)
 	name := owned.Data["name"].(string)
-	expectEvents(name, 1)
+	expectEvents(name, lifecycle.Created)
 	if len(owned.Data) != 2 || owned.Data["doctype"] != "Write Permission Target" {
 		t.Fatalf("Create without Read exposed document values: %+v", owned)
 	}
@@ -131,7 +149,7 @@ func TestWritePermissionsOracle(t *testing.T) {
 	grant(`{"user":"purchaser@example.test","doctype":"Write Permission Target","role":"Write Base","assigned":true,"read":true}`)
 	grant(`{"user":"purchaser@example.test","doctype":"Write Permission Target","role":"Write Owner","assigned":true,"write":{"allowed":true,"if_owner":true},"delete":{"allowed":true,"if_owner":true}}`)
 	call(http.MethodPut, resource+"/"+name, reader, `{"title":"Own edited"}`, oracle.OwnWrite)
-	expectEvents(name, 2)
+	expectEvents(name, lifecycle.Updated)
 	call(http.MethodPut, resource+"/"+foreignName, reader, `{"title":"Denied"}`, oracle.ForeignWrite)
 	call(http.MethodDelete, resource+"/"+foreignName, reader, "", oracle.ForeignDelete)
 	unchanged := call(http.MethodGet, resource+"/"+foreignName, reader, "", 200)
@@ -141,7 +159,7 @@ func TestWritePermissionsOracle(t *testing.T) {
 
 	grant(`{"user":"purchaser@example.test","doctype":"Write Permission Target","role":"Write Wide","assigned":true,"write":{"allowed":true}}`)
 	call(http.MethodPut, resource+"/"+foreignName, reader, `{"title":"Wider grant"}`, oracle.CombinedWrite)
-	expectEvents(foreignName, 2)
+	expectEvents(foreignName, lifecycle.Updated)
 	grant(`{"user":"purchaser@example.test","doctype":"Write Permission Target","role":"Write Wide","write":{"allowed":true}}`)
 	grant(`{"user":"purchaser@example.test","doctype":"Write Permission Target","role":"Write Owner","assigned":true,"write":{"allowed":false}}`)
 	call(http.MethodPut, resource+"/"+name, reader, `{"title":"Denied"}`, oracle.WriteRevoked)
@@ -156,12 +174,12 @@ func TestWritePermissionsOracle(t *testing.T) {
 	if recorder.Code != oracle.OwnDelete || recorder.Body.String() != `{"data":"ok"}` {
 		t.Fatalf("owner Delete returned HTTP %d %s", recorder.Code, recorder.Body.String())
 	}
-	expectEvents(name, 1)
+	expectEvents(name, lifecycle.Deleted)
 
 	const parentPath = "/api/resource/Write%20Permission%20Parent"
 	created := call(http.MethodPost, parentPath, admin, `{"lines":[{"detail":"Keep this row"}]}`, 200)
 	parentName := created.Data["name"].(string)
-	expectEvents(parentName, 1)
+	expectEvents(parentName, lifecycle.Created)
 	call(http.MethodPut, parentPath+"/"+parentName, reader, `{"lines":[]}`, 403)
 	after := call(http.MethodGet, parentPath+"/"+parentName, admin, "", 200)
 	if rows := after.Data["lines"].([]any); len(rows) != 1 || rows[0].(map[string]any)["detail"] != "Keep this row" {

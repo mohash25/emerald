@@ -86,7 +86,8 @@
           <summary>Share</summary>
           <form id="share-form" method="post">
             <label>User email <input name="user" type="email" maxlength="140" required></label>
-            <button type="submit">Share for reading</button>
+            <label class="check" hidden><input type="checkbox" name="write"> Allow editing</label>
+            <button type="submit">Share</button>
           </form>
           <ul id="shared-users" aria-label="Users with read access"></ul>
         </details>

@@ -6,11 +6,14 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
 	"strconv"
 	"time"
+
+	"emerald/internal/document"
 
 	"github.com/redis/go-redis/v9"
 )
@@ -73,6 +76,24 @@ func (bridge *Bridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	bridge.proxy.ServeHTTP(w, r)
+}
+
+// DocumentNotifier binds committed document notifications to the selected site.
+func (bridge *Bridge) DocumentNotifier(site string, listEnabled bool) document.NotifyUpdate {
+	return func(ctx context.Context, change document.Change) {
+		if !change.Modified.IsZero() {
+			event := DocumentUpdate{Site: site, DocType: change.Doctype, Name: change.Name, Modified: change.Modified}
+			if err := bridge.Publish(ctx, event); err != nil {
+				log.Printf("publish realtime update: %v", err)
+			}
+		}
+		if listEnabled && !change.ReadOnly {
+			event := ListUpdate{DocType: change.Doctype, Name: change.Name, User: change.Actor}
+			if err := bridge.PublishList(ctx, site, change.Owner, event); err != nil {
+				log.Printf("publish realtime list update: %v", err)
+			}
+		}
+	}
 }
 
 // DocumentUpdate contains the public notification fields and its site scope.

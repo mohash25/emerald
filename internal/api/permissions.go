@@ -26,7 +26,7 @@ func NewPermissionsHandler(resolve ResolveDocumentRequest) http.Handler {
 			writeResourceError(w, document.ErrNotFound)
 			return
 		}
-		if !engine.CanManage(scope.Site, scope.Actor) {
+		if !engine.CanManage(scope.Actor) {
 			writeResourceError(w, permission.ErrDenied)
 			return
 		}
@@ -45,7 +45,7 @@ func NewPermissionsHandler(resolve ResolveDocumentRequest) http.Handler {
 					return
 				}
 			}
-			result, err = engine.Settings(r.Context(), scope.Site, scope.Actor, permission.Settings{
+			result, err = engine.Settings(r.Context(), scope.Actor, permission.Settings{
 				User: query.Get("user"), Role: query.Get("role"), DocType: query.Get("doctype"), Level: level,
 			})
 		} else {
@@ -57,7 +57,7 @@ func NewPermissionsHandler(resolve ResolveDocumentRequest) http.Handler {
 				writeResourceError(w, permission.ErrInvalid)
 				return
 			}
-			result, err = engine.SaveSettings(r.Context(), scope.Site, scope.Actor, *draft)
+			result, err = engine.SaveSettings(r.Context(), scope.Actor, *draft)
 		}
 		if err != nil {
 			writeResourceError(w, err)

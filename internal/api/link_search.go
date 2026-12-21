@@ -44,7 +44,7 @@ func NewLinkSearchHandler(resolve ResolveDocumentRequest) http.Handler {
 				return scope.Permissions.LinkList(ctx, tx, site, actor, doctype, reference)
 			}
 		}
-		matches, err := scope.Reader.SearchLinks(r.Context(), scope.Site, scope.Actor,
+		matches, err := scope.Reader.SearchLinks(r.Context(), scope.Actor,
 			reference, query.Get("link_fieldname"), query.Get("doctype"), query.Get("txt"), limit, start, policy)
 		if err != nil {
 			writeResourceError(w, err)

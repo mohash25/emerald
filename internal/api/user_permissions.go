@@ -25,7 +25,7 @@ func NewUserPermissionsHandler(resolve ResolveDocumentRequest) http.Handler {
 			writeResourceError(w, document.ErrNotFound)
 			return
 		}
-		if !engine.CanManage(scope.Site, scope.Actor) {
+		if !engine.CanManage(scope.Actor) {
 			writeResourceError(w, permission.ErrDenied)
 			return
 		}
@@ -43,12 +43,12 @@ func NewUserPermissionsHandler(resolve ResolveDocumentRequest) http.Handler {
 				return
 			}
 			user = draft.User
-			if err := engine.SetUserPermission(r.Context(), scope.Site, scope.Actor, draft.UserPermission, *draft.Allowed); err != nil {
+			if err := engine.SetUserPermission(r.Context(), scope.Actor, draft.UserPermission, *draft.Allowed); err != nil {
 				writeResourceError(w, err)
 				return
 			}
 		}
-		rules, err := engine.UserPermissions(r.Context(), scope.Site, scope.Actor, user)
+		rules, err := engine.UserPermissions(r.Context(), scope.Actor, user)
 		if err != nil {
 			writeResourceError(w, err)
 			return

@@ -6,16 +6,13 @@ import (
 )
 
 // ListChildTypes returns same-site table targets to actors who can author DocTypes.
-func (author *DocTypeAuthor) ListChildTypes(ctx context.Context, site, actor string) ([]string, error) {
-	if site != author.syncer.site {
-		return nil, ErrSiteMismatch
-	}
+func (author *DocTypeAuthor) ListChildTypes(ctx context.Context, actor string) ([]string, error) {
 	tx, err := author.syncer.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
-	if err := author.checkPermission(ctx, tx, site, actor); err != nil {
+	if err := author.checkPermission(ctx, tx, actor); err != nil {
 		return nil, err
 	}
 

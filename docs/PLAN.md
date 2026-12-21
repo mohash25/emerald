@@ -477,5 +477,13 @@ In Desk, share one Purchase Request with another user. Verify the
 recipient's access to the shared record, denial on another record, and
 revocation in the existing session. Repeat with identically named users
 and records on two sites. Test forbidden attempts to grant a share.
-Write shares, sharing with everyone and permission caching are follow-up
-slices.
+Sharing with everyone and permission caching are follow-up slices.
+
+### Individual Write shares
+
+Extend the individual DocShare workflow for regular drafts. Use the
+existing share methods and document save path. Test Write implying Read,
+denial when the grantor lacks Share or Write, field-level protection,
+record and site isolation, and revocation on the recipient's next save.
+In Desk, grant editing to one recipient, save from the recipient's open
+record, then revoke editing while preserving Read.

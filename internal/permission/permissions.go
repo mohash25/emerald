@@ -40,8 +40,8 @@ func (engine *Engine) BoundTo(site string, db *sql.DB) bool {
 }
 
 // CanManage identifies the configured administrator for an authenticated site.
-func (engine *Engine) CanManage(site, actor string) bool {
-	return site == engine.site && actor == engine.administrator
+func (engine *Engine) CanManage(actor string) bool {
+	return actor == engine.administrator
 }
 
 func validIdentity(value string) bool {
@@ -52,11 +52,11 @@ func validIdentity(value string) bool {
 // Read evaluates Read on the loaded record. Select alone permits queries.
 func (engine *Engine) Read(ctx context.Context, tx *sql.Tx, site, actor string, doc document.Document) (document.ReadAccess, error) {
 	doctype, _ := doc["doctype"].(string)
-	grant, err := engine.resolve(ctx, tx, site, actor, doctype)
+	grant, err := engine.resolveForSite(ctx, tx, site, actor, doctype)
 	if err != nil {
 		return document.ReadAccess{}, err
 	}
-	allowed, err := engine.hasRecordRead(ctx, tx, site, actor, doc, grant)
+	allowed, err := engine.hasRecordRead(ctx, tx, actor, doc, grant)
 	return document.ReadAccess{Allowed: allowed, PermLevels: grant.readLevels}, err
 }
 
@@ -74,7 +74,7 @@ func (engine *Engine) list(ctx context.Context, tx *sql.Tx, site, actor, doctype
 	if doctype == "DocType" || doctype == "DocField" {
 		return document.ListAccess{}, document.ErrUnsupportedDocType
 	}
-	grant, err := engine.resolve(ctx, tx, site, actor, doctype)
+	grant, err := engine.resolveForSite(ctx, tx, site, actor, doctype)
 	if err != nil {
 		return document.ListAccess{}, err
 	}
@@ -82,7 +82,7 @@ func (engine *Engine) list(ctx context.Context, tx *sql.Tx, site, actor, doctype
 		names, err := sharedNames(ctx, tx, actor, doctype)
 		return document.ListAccess{Allowed: len(names) > 0, SharedOnly: true, SharedNames: names}, err
 	}
-	restrictions, err := engine.restrictions(ctx, tx, site, actor, doctype, reference)
+	restrictions, err := engine.restrictions(ctx, tx, actor, doctype, reference)
 	if err != nil {
 		return document.ListAccess{}, err
 	}
@@ -111,7 +111,7 @@ func (engine *Engine) FormFieldAccess(ctx context.Context, tx *sql.Tx, site, act
 	if core.IsPermissionDocType(doctype) {
 		return false, nil, nil
 	}
-	grant, err := engine.resolve(ctx, tx, site, actor, doctype)
+	grant, err := engine.resolveForSite(ctx, tx, site, actor, doctype)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil, metadata.ErrUnknownDocType
 	}
@@ -127,11 +127,11 @@ func (engine *Engine) Create(ctx context.Context, tx *sql.Tx, site, actor, docty
 	if core.IsPermissionDocType(doctype) {
 		return document.CreateAccess{}, nil
 	}
-	grant, err := engine.resolve(ctx, tx, site, actor, doctype)
+	grant, err := engine.resolveForSite(ctx, tx, site, actor, doctype)
 	if err != nil || !grant.create {
 		return document.CreateAccess{}, err
 	}
-	restrictions, err := engine.restrictions(ctx, tx, site, actor, doctype, "")
+	restrictions, err := engine.restrictions(ctx, tx, actor, doctype, "")
 	return document.CreateAccess{Allowed: true, PermLevels: grant.writeLevels, DiscardRestrictedFields: true, Restrictions: restrictions}, err
 }
 
@@ -141,13 +141,30 @@ func (engine *Engine) Update(ctx context.Context, tx *sql.Tx, site, actor string
 	if core.IsPermissionDocType(doctype) {
 		return document.UpdateAccess{}, nil
 	}
-	grant, err := engine.resolve(ctx, tx, site, actor, doctype)
-	owner, _ := doc["owner"].(string)
-	if err != nil || !grant.write.permits(actor, owner) {
+	grant, err := engine.resolveForSite(ctx, tx, site, actor, doctype)
+	if err != nil {
 		return document.UpdateAccess{}, err
 	}
-	restrictions, err := engine.restrictions(ctx, tx, site, actor, doctype, "")
-	return document.UpdateAccess{Allowed: restrictions.Allows(doc), PermLevels: grant.writeLevels, DiscardRestrictedNewFields: true, Restrictions: restrictions}, err
+	return engine.recordWriteAccess(ctx, tx, actor, doc, grant)
+}
+
+func (engine *Engine) recordWriteAccess(ctx context.Context, tx *sql.Tx, actor string, doc document.Document, grant rights) (document.UpdateAccess, error) {
+	doctype, _ := doc["doctype"].(string)
+	owner, _ := doc["owner"].(string)
+	access := document.UpdateAccess{PermLevels: grant.writeLevels, DiscardRestrictedNewFields: true}
+	if grant.write.permits(actor, owner) {
+		restrictions, err := engine.restrictions(ctx, tx, actor, doctype, "")
+		if err != nil {
+			return document.UpdateAccess{}, err
+		}
+		if restrictions.Allows(doc) {
+			access.Allowed, access.Restrictions = true, restrictions
+			return access, nil
+		}
+	}
+	allowed, err := hasShare(ctx, tx, actor, doc, true)
+	access.Allowed = allowed
+	return access, err
 }
 
 // Delete evaluates Delete using the saved owner in the caller's transaction.
@@ -156,12 +173,12 @@ func (engine *Engine) Delete(ctx context.Context, tx *sql.Tx, site, actor string
 	if core.IsPermissionDocType(doctype) {
 		return false, nil
 	}
-	grant, err := engine.resolve(ctx, tx, site, actor, doctype)
+	grant, err := engine.resolveForSite(ctx, tx, site, actor, doctype)
 	owner, _ := doc["owner"].(string)
 	if err != nil || !grant.delete.permits(actor, owner) {
 		return false, err
 	}
-	restrictions, err := engine.restrictions(ctx, tx, site, actor, doctype, "")
+	restrictions, err := engine.restrictions(ctx, tx, actor, doctype, "")
 	return restrictions.Allows(doc), err
 }
 
@@ -202,10 +219,17 @@ func (grant recordGrant) permits(actor string, owner string) bool {
 	return grant.allowed && (grant.unrestricted || strings.EqualFold(actor, owner))
 }
 
-// resolve applies record and field-level grants using the rules in the pinned
-// Frappe frappe/permissions.py get_role_permissions function.
-func (engine *Engine) resolve(ctx context.Context, tx *sql.Tx, site, actor, doctype string) (rights, error) {
-	if site != engine.site || !validIdentity(actor) {
+// resolveForSite verifies the site of an operation that supplies its own transaction.
+func (engine *Engine) resolveForSite(ctx context.Context, tx *sql.Tx, site, actor, doctype string) (rights, error) {
+	if site != engine.site {
+		return rights{}, document.ErrPermissionDenied
+	}
+	return engine.resolve(ctx, tx, actor, doctype)
+}
+
+// resolve applies Frappe's role rules for records and field levels.
+func (engine *Engine) resolve(ctx context.Context, tx *sql.Tx, actor, doctype string) (rights, error) {
+	if !validIdentity(actor) {
 		return rights{}, document.ErrPermissionDenied
 	}
 	// A write transaction can use READ COMMITTED. Fetch membership and the
@@ -227,7 +251,7 @@ func (engine *Engine) resolve(ctx context.Context, tx *sql.Tx, site, actor, doct
 		return rights{}, err
 	}
 	result := rights{}
-	admin := engine.CanManage(site, actor)
+	admin := actor == engine.administrator
 	if admin {
 		result.read, result.selectRecord, result.readAll, result.selectAll, result.create = true, true, true, true, true
 		result.write, result.delete, result.share = recordGrant{true, true}, recordGrant{true, true}, recordGrant{true, true}

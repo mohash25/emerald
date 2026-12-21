@@ -47,14 +47,11 @@ func TestSyncDocType(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := syncer.SyncDocType(ctx, "other.test", data); !errors.Is(err, schema.ErrSiteMismatch) {
-		t.Fatalf("site mismatch: %v", err)
-	}
 
 	// Competing first imports must both succeed against the same empty site.
 	done := make(chan error, 2)
 	for range cap(done) {
-		go func() { done <- syncer.SyncDocType(ctx, site, data) }()
+		go func() { done <- syncer.SyncDocType(ctx, data) }()
 	}
 	for range cap(done) {
 		if err := <-done; err != nil {
@@ -72,7 +69,7 @@ VALUES ($1, $2, $3, $4, $5)`, "demo-1", "Keep this record", "reader@example.test
 		"Restricted", "900719925474.123456789"); err != nil {
 		t.Fatal(err)
 	}
-	if err := syncer.SyncDocType(ctx, site, data); err != nil {
+	if err := syncer.SyncDocType(ctx, data); err != nil {
 		t.Fatal(err)
 	}
 	if actual := describeColumns(t, ctx, db); !reflect.DeepEqual(before, actual) {
@@ -81,7 +78,7 @@ VALUES ($1, $2, $3, $4, $5)`, "demo-1", "Keep this record", "reader@example.test
 
 	added := json.RawMessage(`{"fieldname":"due_date","fieldtype":"Date","label":"Due Date"}`)
 	updated := withField(t, data, added)
-	if err := syncer.SyncDocType(ctx, site, updated); err != nil {
+	if err := syncer.SyncDocType(ctx, updated); err != nil {
 		t.Fatal(err)
 	}
 	after := describeColumns(t, ctx, db)
@@ -91,7 +88,7 @@ VALUES ($1, $2, $3, $4, $5)`, "demo-1", "Keep this record", "reader@example.test
 	// PostgreSQL cannot store an embedded NUL in DocField options. The
 	// import reaches the catalog after issuing ALTER TABLE, exercising rollback.
 	bad := withField(t, updated, json.RawMessage(`{"fieldname":"should_rollback","fieldtype":"Data","options":"\u0000"}`))
-	if err := syncer.SyncDocType(ctx, site, bad); err == nil {
+	if err := syncer.SyncDocType(ctx, bad); err == nil {
 		t.Fatal("expected catalog storage to fail")
 	}
 	if actual := describeColumns(t, ctx, db); !reflect.DeepEqual(after, actual) {
@@ -100,7 +97,7 @@ VALUES ($1, $2, $3, $4, $5)`, "demo-1", "Keep this record", "reader@example.test
 	checkStoredDefinition(t, ctx, db, updated)
 
 	changedType := bytes.Replace(updated, []byte(`"fieldtype":"Data"`), []byte(`"fieldtype":"Int"`), 1)
-	if err := syncer.SyncDocType(ctx, site, changedType); !errors.Is(err, schema.ErrUnsupportedSchema) {
+	if err := syncer.SyncDocType(ctx, changedType); !errors.Is(err, schema.ErrUnsupportedSchema) {
 		t.Fatalf("incompatible type change: %v", err)
 	}
 	checkGeneratedResource(t, ctx, db)

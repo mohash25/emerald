@@ -12,6 +12,7 @@ type Reader struct {
 	site   string
 	db     *sql.DB
 	policy ReadPolicy
+	notify NotifyUpdate
 }
 
 // Document is a Frappe document with native Go values, including a doctype,
@@ -21,47 +22,48 @@ type Document map[string]any
 
 // NewReader binds a trusted site database and read policy. DocTypes are
 // resolved from the database at read time.
-func NewReader(site string, db *sql.DB, policy ReadPolicy) (*Reader, error) {
+func NewReader(site string, db *sql.DB, policy ReadPolicy, notify NotifyUpdate) (*Reader, error) {
 	if strings.TrimSpace(site) == "" || db == nil || policy == nil {
 		return nil, &ReadError{Site: site, Cause: ErrReaderUnavailable}
 	}
-	return &Reader{site: site, db: db, policy: policy}, nil
+	return &Reader{site: site, db: db, policy: policy, notify: notify}, nil
 }
 
 // GetDoc loads a complete document for trusted server code. Use Read at
 // client boundaries to enforce record and field permissions.
-func (reader *Reader) GetDoc(ctx context.Context, site, doctype, name string) (Document, error) {
-	return reader.getDoc(ctx, site, doctype, name, "")
+func (reader *Reader) GetDoc(ctx context.Context, doctype, name string) (Document, error) {
+	return reader.getDoc(ctx, doctype, name, "")
 }
 
 // Read loads a document, checks its record permission and filters its fields
-// before returning it. The request site and actor must come from trusted context.
-func (reader *Reader) Read(ctx context.Context, site, actor, doctype, name string) (Document, error) {
-	if strings.TrimSpace(actor) == "" || actor == "Guest" {
-		return nil, &ReadError{Site: site, Doctype: doctype, Name: name, Cause: ErrInvalidRequest}
+// before returning it. The caller supplies the actor from trusted request context.
+func (reader *Reader) Read(ctx context.Context, actor, doctype, name string) (Document, error) {
+	if reader == nil {
+		return nil, &ReadError{Doctype: doctype, Name: name, Cause: ErrReaderUnavailable}
 	}
-	return reader.getDoc(ctx, site, doctype, name, actor)
+	if strings.TrimSpace(actor) == "" || actor == "Guest" {
+		return nil, &ReadError{Site: reader.site, Doctype: doctype, Name: name, Cause: ErrInvalidRequest}
+	}
+	return reader.getDoc(ctx, doctype, name, actor)
 }
 
-func (reader *Reader) getDoc(ctx context.Context, site, doctype, name, actor string) (Document, error) {
-	doc, err := reader.readSnapshot(ctx, site, doctype, name, actor)
+func (reader *Reader) getDoc(ctx context.Context, doctype, name, actor string) (Document, error) {
+	if reader == nil {
+		return nil, &ReadError{Doctype: doctype, Name: name, Cause: ErrReaderUnavailable}
+	}
+	doc, err := reader.readSnapshot(ctx, doctype, name, actor)
 	if err != nil {
-		return nil, &ReadError{Site: site, Doctype: doctype, Name: name, Cause: err}
+		return nil, &ReadError{Site: reader.site, Doctype: doctype, Name: name, Cause: err}
 	}
 	return doc, nil
 }
 
-func (reader *Reader) readSnapshot(ctx context.Context, site, doctype, name, actor string) (Document, error) {
-	if reader == nil || reader.db == nil || reader.site == "" || reader.policy == nil {
+func (reader *Reader) readSnapshot(ctx context.Context, doctype, name, actor string) (Document, error) {
+	if reader.db == nil || reader.site == "" || reader.policy == nil {
 		return nil, ErrReaderUnavailable
 	}
-	if ctx == nil || strings.TrimSpace(site) == "" || strings.TrimSpace(doctype) == "" || strings.TrimSpace(name) == "" {
+	if ctx == nil || strings.TrimSpace(doctype) == "" || strings.TrimSpace(name) == "" {
 		return nil, ErrInvalidRequest
-	}
-	// The handle belongs to the site selected at construction. Verify the
-	// caller’s site before starting a transaction on that handle.
-	if site != reader.site {
-		return nil, ErrSiteMismatch
 	}
 	// A single snapshot keeps metadata, document rows, and policy queries
 	// consistent even if the underlying records change during the read.

@@ -20,7 +20,7 @@ func TestNewReaderRequiresSiteAndDatabase(t *testing.T) {
 		{name: "nil database", site: "reference-a.test"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := document.NewReader(test.site, test.db, fixturePolicy)
+			_, err := document.NewReader(test.site, test.db, fixturePolicy, nil)
 			if !errors.Is(err, document.ErrReaderUnavailable) {
 				t.Fatalf("want document.ErrReaderUnavailable, got %v", err)
 			}
@@ -30,26 +30,23 @@ func TestNewReaderRequiresSiteAndDatabase(t *testing.T) {
 
 func TestReadRejectsInvalidContextBeforeDatabaseAccess(t *testing.T) {
 	db := &sql.DB{}
-	reader, err := document.NewReader("reference-a.test", db, fixturePolicy)
+	reader, err := document.NewReader("reference-a.test", db, fixturePolicy, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	for _, test := range []struct {
 		name    string
-		site    string
 		actor   string
 		docName string
 		cause   error
 	}{
-		{name: "site mismatch", site: "reference-b.test", actor: "reader@example.test", docName: "TODO-1", cause: document.ErrSiteMismatch},
-		{name: "missing site", site: "", actor: "reader@example.test", docName: "TODO-1", cause: document.ErrInvalidRequest},
-		{name: "missing actor", site: "reference-a.test", actor: "", docName: "TODO-1", cause: document.ErrInvalidRequest},
-		{name: "guest actor", site: "reference-a.test", actor: "Guest", docName: "TODO-1", cause: document.ErrInvalidRequest},
-		{name: "missing name", site: "reference-a.test", actor: "reader@example.test", docName: " ", cause: document.ErrInvalidRequest},
+		{name: "missing actor", actor: "", docName: "TODO-1", cause: document.ErrInvalidRequest},
+		{name: "guest actor", actor: "Guest", docName: "TODO-1", cause: document.ErrInvalidRequest},
+		{name: "missing name", actor: "reader@example.test", docName: " ", cause: document.ErrInvalidRequest},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := reader.Read(context.Background(), test.site, test.actor, "Example", test.docName)
+			_, err := reader.Read(context.Background(), test.actor, "Example", test.docName)
 			if !errors.Is(err, test.cause) {
 				t.Fatalf("want %v, got %v", test.cause, err)
 			}
@@ -64,7 +61,7 @@ func TestReadRejectsInvalidContextBeforeDatabaseAccess(t *testing.T) {
 	}
 
 	var nilContext context.Context
-	_, err = reader.Read(nilContext, "reference-a.test", "reader@example.test", "Example", "TODO-1")
+	_, err = reader.Read(nilContext, "reader@example.test", "Example", "TODO-1")
 	if !errors.Is(err, document.ErrInvalidRequest) {
 		t.Fatalf("nil context: want document.ErrInvalidRequest, got %v", err)
 	}
@@ -92,7 +89,7 @@ func TestReadErrorPreservesDatabaseCause(t *testing.T) {
 }
 
 func TestReaderRequiresReadPolicy(t *testing.T) {
-	if _, err := document.NewReader("reference-a.test", &sql.DB{}, nil); !errors.Is(err, document.ErrReaderUnavailable) {
+	if _, err := document.NewReader("reference-a.test", &sql.DB{}, nil, nil); !errors.Is(err, document.ErrReaderUnavailable) {
 		t.Fatalf("want document.ErrReaderUnavailable, got %v", err)
 	}
 }

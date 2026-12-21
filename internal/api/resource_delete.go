@@ -22,12 +22,11 @@ func NewResourceDeleteHandler(resolve ResolveDocumentRequest) http.Handler {
 			return
 		}
 		doctype := r.PathValue("doctype")
-		owner, err := scope.Reader.Delete(r.Context(), scope.Site, scope.Actor, doctype, name, scope.DeletePolicy)
+		err = scope.Reader.Delete(r.Context(), scope.Actor, doctype, name, scope.DeletePolicy)
 		if err != nil {
 			writeResourceError(w, err)
 			return
 		}
-		publishListUpdate(r.Context(), scope, doctype, name, owner)
 		writeJSON(w, http.StatusAccepted, []byte(`{"data":"ok"}`))
 	})
 	return mux

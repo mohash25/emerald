@@ -19,8 +19,8 @@ type UserPermission struct {
 	ApplicableFor string `json:"applicable_for"`
 }
 
-func (engine *Engine) restrictions(ctx context.Context, tx *sql.Tx, site, actor, doctype, reference string) (document.RecordRestrictions, error) {
-	if engine.CanManage(site, actor) {
+func (engine *Engine) restrictions(ctx context.Context, tx *sql.Tx, actor, doctype, reference string) (document.RecordRestrictions, error) {
+	if actor == engine.administrator {
 		return nil, nil
 	}
 
@@ -81,8 +81,8 @@ func (engine *Engine) restrictions(ctx context.Context, tx *sql.Tx, site, actor,
 }
 
 // UserPermissions lists a user's configured rules for the site administrator.
-func (engine *Engine) UserPermissions(ctx context.Context, site, actor, user string) ([]UserPermission, error) {
-	if !engine.CanManage(site, actor) {
+func (engine *Engine) UserPermissions(ctx context.Context, actor, user string) ([]UserPermission, error) {
+	if !engine.CanManage(actor) {
 		return nil, ErrDenied
 	}
 	if !validIdentity(user) {
@@ -108,8 +108,8 @@ func (engine *Engine) UserPermissions(ctx context.Context, site, actor, user str
 }
 
 // SetUserPermission adds or removes an exact rule on the addressed site.
-func (engine *Engine) SetUserPermission(ctx context.Context, site, actor string, rule UserPermission, allowed bool) error {
-	if !engine.CanManage(site, actor) {
+func (engine *Engine) SetUserPermission(ctx context.Context, actor string, rule UserPermission, allowed bool) error {
+	if !engine.CanManage(actor) {
 		return ErrDenied
 	}
 	if !validIdentity(rule.User) || !validIdentity(rule.Allow) || !validIdentity(rule.ForValue) ||

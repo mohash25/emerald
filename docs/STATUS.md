@@ -208,3 +208,23 @@ The Core permission DocType correction was committed as `146d622`.
 grant to one user through Core DocShare. Desk can grant and revoke it,
 and the oracle, PostgreSQL and Socket.IO browser checks passed for the
 covered cases. See [COMPATIBILITY](COMPATIBILITY.md#document-sharing).
+
+Read-only sharing and the sidebar layout fix were committed as
+`5af3a63`. The next sharing slice adds an individual Write grant.
+The recipient can open and edit the shared draft at their permitted
+field levels. Revoking Write leaves Read in place and blocks a save
+from an already open editor. See [COMPATIBILITY](COMPATIBILITY.md#individual-write-shares)
+for the pinned oracle, two-site PostgreSQL and Chrome checks.
+
+The sharing review moved site selection to one authoritative boundary.
+DocShare operations use the selected engine's database directly. Desk's
+role permissions and share rows now come from form document info, and
+the share list keeps Frappe's row response. The architecture review
+and runtime replay are recorded separately in COMPATIBILITY.
+
+The cross-domain audit corrected repeated site selection, Desk sort and
+child bundle behavior, hash naming and ownership of realtime events.
+The upstream-to-Emerald package and file mapping is in
+[SOURCE_MAP](SOURCE_MAP.md#implemented-emerald-entry-points). See
+[COMPATIBILITY](COMPATIBILITY.md#cross-domain-parity-audit) for the
+verified contracts and open scope.

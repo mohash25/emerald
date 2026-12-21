@@ -10,6 +10,7 @@ import (
 	"os"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -196,7 +197,7 @@ func TestDocShareOracle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	share, err := engine.SetReadShare(ctx, a.host, grantor, targetType, a.a, demoReader, true)
+	share, err := engine.AddShare(ctx, grantor, targetType, a.a, demoReader, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,6 +221,161 @@ func TestDocShareOracle(t *testing.T) {
 	call(a, http.MethodPost, api.ShareSetPermissionPath, admin, revokeA, 200)
 	check("revoked", a, native.Revoked)
 	checkEvent("doctype=Shared+Order&name=order-a", 403, nil)
+
+	if writeCapture := os.Getenv("EMERALD_WRITE_SHARE_ORACLE"); writeCapture != "" {
+		type decision struct {
+			Allowed bool
+			Result  map[string]string
+		}
+		type docInfo struct {
+			Permissions map[string]int
+			Shared      []permission.DocShare
+		}
+		var writeNative struct {
+			GrantorDocInfo                   docInfo  `json:"grantor_docinfo"`
+			RecipientDocInfo                 docInfo  `json:"recipient_docinfo"`
+			RecipientDocInfoAfterRevokeWrite docInfo  `json:"recipient_docinfo_after_revoke_write"`
+			UnreadableDocInfo                decision `json:"unreadable_docinfo"`
+			UnreadableUsers                  []any    `json:"unreadable_users"`
+			MutationKeys                     []string `json:"mutation_keys"`
+			ShareRowKeys                     []string `json:"share_row_keys"`
+			Grant                            *permission.DocShare
+			GrantWithoutWrite                decision             `json:"grant_without_write"`
+			SharedEdit                       decision             `json:"shared_edit"`
+			OtherEdit                        decision             `json:"other_edit"`
+			RevokeWrite                      *permission.DocShare `json:"revoke_write"`
+			SetWriteOnRead                   *permission.DocShare `json:"set_write_on_read"`
+			RevokeRead                       *permission.DocShare `json:"revoke_read"`
+			ReadAfterRevokeWrite             bool                 `json:"read_after_revoke_write"`
+			EditAfterRevokeWrite             decision             `json:"edit_after_revoke_write"`
+			ReadAfterRevokeRead              bool                 `json:"read_after_revoke_read"`
+			EditAfterRevokeRead              decision             `json:"edit_after_revoke_read"`
+		}
+		raw, err := os.ReadFile(writeCapture)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(raw, &writeNative); err != nil {
+			t.Fatal(err)
+		}
+		status := func(allowed bool) int {
+			if allowed {
+				return 200
+			}
+			return 403
+		}
+		if _, err := engine.AddShare(ctx, grantor, targetType, a.a, demoReader, true); (err == nil) != writeNative.GrantWithoutWrite.Allowed {
+			t.Fatalf("grant without Write differs from oracle: %v", err)
+		}
+		query := "?" + url.Values{"doctype": {targetType}, "name": {a.a}}.Encode()
+		checkInfo := func(site site, token string, want docInfo) {
+			t.Helper()
+			req := httptest.NewRequestWithContext(ctx, http.MethodGet, "http://"+site.host+api.FormDocInfoPath+query, nil)
+			req.Header.Set("Authorization", "Bearer "+token)
+			response := httptest.NewRecorder()
+			site.router.ServeHTTP(response, req)
+			var reply struct{ DocInfo docInfo }
+			if err := json.Unmarshal(response.Body.Bytes(), &reply); err != nil || response.Code != 200 {
+				t.Fatalf("docinfo HTTP %d: %s (%v)", response.Code, response.Body.String(), err)
+			}
+			if !reflect.DeepEqual(reply.DocInfo.Permissions, want.Permissions) || len(reply.DocInfo.Shared) != len(want.Shared) {
+				t.Fatalf("docinfo differs: %+v, want %+v", reply.DocInfo, want)
+			}
+			for i, got := range reply.DocInfo.Shared {
+				if got.Read != want.Shared[i].Read || got.Write != want.Shared[i].Write {
+					t.Fatalf("docinfo share differs: %+v, want %+v", got, want.Shared[i])
+				}
+			}
+		}
+		checkKeys := func(raw json.RawMessage, expected []string) {
+			t.Helper()
+			var row map[string]any
+			if err := json.Unmarshal(raw, &row); err != nil {
+				t.Fatal(err)
+			}
+			var keys []string
+			for key := range row {
+				keys = append(keys, key)
+			}
+			sort.Strings(keys)
+			var supported []string
+			for _, key := range expected {
+				// DocShare's custom permission columns belong to Permission Type.
+				if key != "impersonate" {
+					supported = append(supported, key)
+				}
+			}
+			if !reflect.DeepEqual(keys, supported) {
+				t.Fatalf("DocShare response keys: %v, want %v", keys, supported)
+			}
+		}
+		checkNoRead := func(site site) {
+			t.Helper()
+			call(site, http.MethodGet, api.FormDocInfoPath+query, reader, "", status(writeNative.UnreadableDocInfo.Allowed))
+			shares := call(site, http.MethodGet, api.ShareUsersPath+query, reader, "", 200)
+			var result []any
+			if err := json.Unmarshal(shares.Message, &result); err != nil || !reflect.DeepEqual(result, writeNative.UnreadableUsers) {
+				t.Fatalf("unreadable share list: %s (%v)", shares.Message, err)
+			}
+		}
+		checkNoRead(a)
+		assertShare := func(message json.RawMessage, want *permission.DocShare) string {
+			t.Helper()
+			if want == nil && len(message) == 0 {
+				return ""
+			}
+			var got *permission.DocShare
+			if err := json.Unmarshal(message, &got); err != nil {
+				t.Fatal(err)
+			}
+			if want == nil && got == nil {
+				return ""
+			}
+			if got == nil || want == nil || got.Read != want.Read || got.Write != want.Write {
+				t.Fatalf("share differs from oracle: got %+v, want %+v", got, want)
+			}
+			return got.Name
+		}
+		writeForm := strings.TrimSuffix(formA, "}") + `,"write":true}`
+		grant := call(a, http.MethodPost, api.ShareAddPath, admin, writeForm, 200)
+		name := assertShare(grant.Message, writeNative.Grant)
+		checkKeys(grant.Message, writeNative.MutationKeys)
+		if len(name) != 10 {
+			t.Fatalf("expected a hash-named DocShare, got %q", name)
+		}
+		uiShares := call(a, http.MethodGet, api.ShareUsersPath+query, reader, "", 200)
+		var rows []json.RawMessage
+		if err := json.Unmarshal(uiShares.Message, &rows); err != nil || len(rows) != 1 {
+			t.Fatalf("share list: %s (%v)", uiShares.Message, err)
+		}
+		checkKeys(rows[0], writeNative.ShareRowKeys)
+		checkInfo(a, admin, writeNative.GrantorDocInfo)
+		checkInfo(a, reader, writeNative.RecipientDocInfo)
+		checkNoRead(b)
+		call(b, http.MethodPut, target+"/"+b.a, reader, `{"title":"Denied"}`, 403)
+		edit := call(a, http.MethodPut, target+"/"+a.a, reader, `{"title":"Updated","restricted":"changed"}`, status(writeNative.SharedEdit.Allowed))
+		if edit.Data["title"] != writeNative.SharedEdit.Result["title"] || edit.Data["restricted"] != nil {
+			t.Fatalf("shared write response: %+v", edit.Data)
+		}
+		var value string
+		if err := a.db.QueryRowContext(ctx, `SELECT restricted FROM "tabShared Order" WHERE name = $1`, a.a).Scan(&value); err != nil || value != "Private" {
+			t.Fatalf("share changed a protected field: %q (%v)", value, err)
+		}
+		call(a, http.MethodPut, target+"/"+a.b, reader, `{"title":"Denied"}`, status(writeNative.OtherEdit.Allowed))
+		revokeWrite := strings.Replace(revokeA, `"read"`, `"write"`, 1)
+		if got := assertShare(call(a, http.MethodPost, api.ShareSetPermissionPath, admin, revokeWrite, 200).Message, writeNative.RevokeWrite); got != name {
+			t.Fatal("revoking Write replaced the share")
+		}
+		call(a, http.MethodGet, target+"/"+a.a, reader, "", status(writeNative.ReadAfterRevokeWrite))
+		checkInfo(a, reader, writeNative.RecipientDocInfoAfterRevokeWrite)
+		call(a, http.MethodPut, target+"/"+a.a, reader, `{"title":"Denied"}`, status(writeNative.EditAfterRevokeWrite.Allowed))
+		grantWrite := strings.Replace(revokeWrite, `"value":0`, `"value":1`, 1)
+		assertShare(call(a, http.MethodPost, api.ShareSetPermissionPath, admin, grantWrite, 200).Message, writeNative.SetWriteOnRead)
+		assertShare(call(a, http.MethodPost, api.ShareSetPermissionPath, admin, revokeA, 200).Message, writeNative.RevokeRead)
+		call(a, http.MethodGet, target+"/"+a.a, reader, "", status(writeNative.ReadAfterRevokeRead))
+		call(a, http.MethodPut, target+"/"+a.a, reader, `{"title":"Denied"}`, status(writeNative.EditAfterRevokeRead.Allowed))
+		call(a, http.MethodPut, target+"/"+a.a, admin, `{"title":"Order A"}`, 200)
+	}
 
 	call(a, http.MethodPut, api.PermissionsPath, admin,
 		`{"user":"purchaser@example.test","role":"Shared Order Reader","assigned":true,"doctype":"Shared Order","read":true,"write":{"allowed":true}}`, 200)

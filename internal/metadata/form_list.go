@@ -6,8 +6,8 @@ import (
 )
 
 // List returns catalog names for regular forms the actor may open.
-func (reader *FormReader) List(ctx context.Context, site, actor string) ([]string, error) {
-	tx, err := reader.beginRead(ctx, site, actor)
+func (reader *FormReader) List(ctx context.Context, actor string) ([]string, error) {
+	tx, err := reader.beginRead(ctx, actor)
 	if err != nil {
 		return nil, err
 	}
@@ -40,7 +40,7 @@ ORDER BY "name"`)
 	// transaction. Keep policy checks out of the catalog query.
 	names := make([]string, 0, len(candidates))
 	for _, name := range candidates {
-		allowed, err := reader.policy(ctx, tx, site, actor, name)
+		allowed, err := reader.policy(ctx, tx, reader.site, actor, name)
 		if err != nil {
 			return nil, fmt.Errorf("check form metadata permission: %w", err)
 		}

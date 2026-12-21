@@ -61,12 +61,9 @@ type LinkMatch struct {
 }
 
 // SearchLinks returns a bounded page for a Link on a parent or child DocType.
-func (reader *Reader) SearchLinks(ctx context.Context, site, actor, source, field, target, text string, limit, start int, policy ListPolicy) ([]LinkMatch, error) {
+func (reader *Reader) SearchLinks(ctx context.Context, actor, source, field, target, text string, limit, start int, policy ListPolicy) ([]LinkMatch, error) {
 	if reader == nil || policy == nil {
 		return nil, ErrPermissionDenied
-	}
-	if site != reader.site {
-		return nil, ErrSiteMismatch
 	}
 	if strings.TrimSpace(actor) == "" || actor == "Guest" || source == "" || field == "" || target == "" ||
 		len(text) > 560 || strings.ContainsRune(text, 0) || limit < 1 || limit > 20 || start < 0 {
@@ -93,7 +90,7 @@ func (reader *Reader) SearchLinks(ctx context.Context, site, actor, source, fiel
 	if !allowedField {
 		return nil, ErrInvalidRequest
 	}
-	meta, access, err := resolveListAccess(ctx, tx, site, actor, target, policy)
+	meta, access, err := resolveListAccess(ctx, tx, reader.site, actor, target, policy)
 	if err != nil {
 		return nil, err
 	}

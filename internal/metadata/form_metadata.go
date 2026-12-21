@@ -21,6 +21,8 @@ type FormDocType struct {
 	Module          string           `json:"module,omitempty"`
 	Autoname        string           `json:"autoname,omitempty"`
 	TitleField      string           `json:"title_field,omitempty"`
+	SortField       string           `json:"sort_field,omitempty"`
+	SortOrder       string           `json:"sort_order,omitempty"`
 	Custom          int              `json:"custom"`
 	IsTable         int              `json:"istable"`
 	IsSingle        int              `json:"issingle"`
@@ -98,6 +100,12 @@ func decodeFormMetadata(name string, data []byte, child bool) (FormDocType, erro
 		return FormDocType{}, err
 	}
 	form.Fields = ordered
+	if form.SortField == "" {
+		form.SortField = "creation"
+	}
+	if form.SortOrder == "" {
+		form.SortOrder = "DESC"
+	}
 	form.MaskedFields = []string{}
 	for i := range form.Fields {
 		field := &form.Fields[i]

@@ -19,8 +19,6 @@ import (
 var (
 	// ErrNotFound identifies an absent, expired or revoked session.
 	ErrNotFound = errors.New("browser session not found")
-	// ErrSiteMismatch identifies an operation for a different site.
-	ErrSiteMismatch = errors.New("site does not match session store")
 )
 
 // Grant carries the actor and CSRF token for an authenticated session.
@@ -32,16 +30,15 @@ type Grant struct {
 
 // Store binds durable browser sessions to one site's database.
 type Store struct {
-	site     string
 	db       *sql.DB
 	lifetime time.Duration
 }
 
 // NewStore ensures the session table exists and binds it to the site. Sessions
 // have a fixed lifetime measured by the database clock.
-func NewStore(ctx context.Context, site string, db *sql.DB, lifetime time.Duration) (*Store, error) {
-	if ctx == nil || strings.TrimSpace(site) == "" || db == nil || lifetime < time.Microsecond {
-		return nil, errors.New("session store requires a site, database and positive lifetime")
+func NewStore(ctx context.Context, db *sql.DB, lifetime time.Duration) (*Store, error) {
+	if ctx == nil || db == nil || lifetime < time.Microsecond {
+		return nil, errors.New("session store requires a site database and positive lifetime")
 	}
 	tx, err := db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
@@ -66,15 +63,12 @@ CREATE INDEX IF NOT EXISTS "tabSessions_expires_at_idx" ON "tabSessions" ("expir
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("commit session bootstrap: %w", err)
 	}
-	return &Store{site: site, db: db, lifetime: lifetime}, nil
+	return &Store{db: db, lifetime: lifetime}, nil
 }
 
 // Start creates a fresh session after authentication. In the same
 // transaction, it revokes the previous session and prunes expired rows.
-func (store *Store) Start(ctx context.Context, site, actor, previousID string) (string, Grant, error) {
-	if site != store.site {
-		return "", Grant{}, ErrSiteMismatch
-	}
+func (store *Store) Start(ctx context.Context, actor, previousID string) (string, Grant, error) {
 	if strings.TrimSpace(actor) == "" || actor == "Guest" {
 		return "", Grant{}, errors.New("session requires an authenticated actor")
 	}
@@ -106,10 +100,7 @@ RETURNING "expires_at"`, hashID(id), actor, grant.CSRFToken, store.lifetime.Micr
 }
 
 // Lookup resolves an active session on its configured site.
-func (store *Store) Lookup(ctx context.Context, site, id string) (Grant, error) {
-	if site != store.site {
-		return Grant{}, ErrSiteMismatch
-	}
+func (store *Store) Lookup(ctx context.Context, id string) (Grant, error) {
 	if id == "" || id == "Guest" {
 		return Grant{}, ErrNotFound
 	}
@@ -128,10 +119,7 @@ FROM "tabSessions" WHERE "sid" = $1 AND "expires_at" > statement_timestamp()`, h
 }
 
 // End revokes the session on its configured site.
-func (store *Store) End(ctx context.Context, site, id string) error {
-	if site != store.site {
-		return ErrSiteMismatch
-	}
+func (store *Store) End(ctx context.Context, id string) error {
 	if _, err := store.db.ExecContext(ctx, `DELETE FROM "tabSessions" WHERE "sid" = $1`, hashID(id)); err != nil {
 		return fmt.Errorf("revoke session: %w", err)
 	}

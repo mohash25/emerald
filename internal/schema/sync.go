@@ -18,8 +18,6 @@ var (
 	ErrInvalidTableTarget = errors.New("Table field requires a child DocType")
 	// ErrInvalidLinkTarget reports a Link definition pointing to an unsupported DocType.
 	ErrInvalidLinkTarget = errors.New("Link field requires a regular DocType")
-	// ErrSiteMismatch reports a sync addressed to a different site.
-	ErrSiteMismatch = errors.New("site does not match schema synchronizer")
 )
 
 // Synchronizer binds schema maintenance to one trusted site database.
@@ -40,19 +38,16 @@ func NewSynchronizer(site string, db *sql.DB) (*Synchronizer, error) {
 // SyncDocType imports one regular DocType JSON definition and synchronizes its
 // table. Existing data and columns are preserved. Catalog and DDL changes
 // become visible in a single commit.
-func (syncer *Synchronizer) SyncDocType(ctx context.Context, site string, data []byte) error {
+func (syncer *Synchronizer) SyncDocType(ctx context.Context, data []byte) error {
 	if syncer == nil || syncer.db == nil || ctx == nil {
 		return errors.New("schema sync requires a configured synchronizer and context")
 	}
-	if site != syncer.site {
-		return ErrSiteMismatch
-	}
 	def, err := parseDefinition(data)
 	if err != nil {
-		return fmt.Errorf("parse definition on %q: %w", site, err)
+		return fmt.Errorf("parse definition on %q: %w", syncer.site, err)
 	}
 	if err := syncer.sync(ctx, def, nil); err != nil {
-		return fmt.Errorf("sync DocType %q on %q: %w", def.name, site, err)
+		return fmt.Errorf("sync DocType %q on %q: %w", def.name, syncer.site, err)
 	}
 	return nil
 }

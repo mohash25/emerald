@@ -35,7 +35,7 @@ func buildDemo(ctx context.Context, db *sql.DB, site, token, readerToken string,
 		if readerToken == token {
 			return nil, errors.New("the permission demo requires a separate reader token")
 		}
-		if err := syncer.BootstrapPermissions(ctx, site); err != nil {
+		if err := syncer.BootstrapPermissions(ctx); err != nil {
 			return nil, err
 		}
 		if _, err := db.ExecContext(ctx, `
@@ -50,12 +50,12 @@ func buildDemo(ctx context.Context, db *sql.DB, site, token, readerToken string,
 		}
 	}
 	for _, definition := range definitions {
-		if err := syncer.SyncDocType(ctx, site, definition); err != nil {
+		if err := syncer.SyncDocType(ctx, definition); err != nil {
 			return nil, err
 		}
 	}
 
-	store, err := session.NewStore(ctx, site, db, time.Hour)
+	store, err := session.NewStore(ctx, db, time.Hour)
 	if err != nil {
 		return nil, err
 	}

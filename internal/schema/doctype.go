@@ -73,10 +73,7 @@ func NewDocTypeAuthor(site string, db *sql.DB, policy AuthorPolicy) (*DocTypeAut
 
 // Create validates and publishes a new DocType. Validation or DDL failure
 // leaves the existing site catalog intact.
-func (author *DocTypeAuthor) Create(ctx context.Context, site, actor string, draft DocTypeDraft) (DocTypeDraft, error) {
-	if site != author.syncer.site {
-		return DocTypeDraft{}, ErrSiteMismatch
-	}
+func (author *DocTypeAuthor) Create(ctx context.Context, actor string, draft DocTypeDraft) (DocTypeDraft, error) {
 	if strings.TrimSpace(actor) == "" || actor == "Guest" {
 		return DocTypeDraft{}, ErrAuthoringDenied
 	}
@@ -108,19 +105,19 @@ func (author *DocTypeAuthor) Create(ctx context.Context, site, actor string, dra
 		return DocTypeDraft{}, fmt.Errorf("%w: %w", ErrInvalidDraft, err)
 	}
 	err = author.syncer.sync(ctx, def, func(tx *sql.Tx) error {
-		return author.checkPermission(ctx, tx, site, actor)
+		return author.checkPermission(ctx, tx, actor)
 	})
 	if err != nil {
-		return DocTypeDraft{}, fmt.Errorf("create DocType %q on %q: %w", draft.Name, site, err)
+		return DocTypeDraft{}, fmt.Errorf("create DocType %q on %q: %w", draft.Name, author.syncer.site, err)
 	}
 	return draft, nil
 }
 
-func (author *DocTypeAuthor) checkPermission(ctx context.Context, tx *sql.Tx, site, actor string) error {
+func (author *DocTypeAuthor) checkPermission(ctx context.Context, tx *sql.Tx, actor string) error {
 	if strings.TrimSpace(actor) == "" || actor == "Guest" {
 		return ErrAuthoringDenied
 	}
-	allowed, err := author.policy(ctx, tx, site, actor)
+	allowed, err := author.policy(ctx, tx, author.syncer.site, actor)
 	if err != nil {
 		return fmt.Errorf("check DocType creation permission: %w", err)
 	}
