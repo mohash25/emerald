@@ -46,8 +46,10 @@ function readDocument(site, cookie, doctype, name) {
   return readSession(site, cookie, "/api/method/emerald.realtime.authorize?" + new URLSearchParams({ doctype, name }));
 }
 
-function readList(site, cookie, doctype) {
-  return readSession(site, cookie, "/api/method/emerald.realtime.authorize?" + new URLSearchParams({ doctype, list: "1" }));
+function readList(site, cookie, doctype, name) {
+  const query = new URLSearchParams({ doctype, list: "1" });
+  if (name) query.set("name", name);
+  return readSession(site, cookie, "/api/method/emerald.realtime.authorize?" + query);
 }
 
 function doctypeRoom(doctype) {
@@ -87,14 +89,14 @@ async function deliver(payload) {
   const sockets = await namespace.in(room).fetchSockets();
   await Promise.all(sockets.map(async (subscriber) => {
     const cookie = subscriber.data.cookie;
-    const access = list ? await readList(site, cookie, doctype) : await readDocument(site, cookie, doctype, name);
+    const access = list ? await readList(site, cookie, doctype, name) : await readDocument(site, cookie, doctype, name);
     const socket = namespace.sockets.get(subscriber.id);
     if (!socket?.rooms.has(room)) return;
     if (!access) {
       await socket.leave(room);
       return;
     }
-    if (list && access.owner_only && access.actor !== owner) return;
+    if (list && (access.deliver === false || (access.owner_only && access.actor !== owner))) return;
     socket.emit(event, list ? { doctype, name, user } : { doctype, name, modified });
   }));
 }

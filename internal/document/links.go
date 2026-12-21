@@ -124,10 +124,6 @@ func (reader *Reader) SearchLinks(ctx context.Context, site, actor, source, fiel
 		" WHERE "
 	conditions := []string{`("name" ILIKE $1 ESCAPE '!' OR ` + titleColumn + ` ILIKE $1 ESCAPE '!')`}
 	args := []any{pattern, text, limit, start}
-	if access.OwnerOnly {
-		conditions = append(conditions, `"owner" = $5`)
-		args = append(args, actor)
-	}
 	for _, candidate := range meta.Fields {
 		if candidate.Type != "Check" || candidate.Virtual {
 			continue
@@ -139,11 +135,11 @@ func (reader *Reader) SearchLinks(ctx context.Context, site, actor, source, fiel
 			conditions = append(conditions, `COALESCE("disabled", 0) <> 1`)
 		}
 	}
-	conditions, args, err = access.Restrictions.appendPredicates(conditions, args)
+	visibility, args, err := access.appendPredicates(args, actor)
 	if err != nil {
 		return nil, err
 	}
-	query += strings.Join(conditions, " AND ")
+	query += strings.Join(append(conditions, visibility...), " AND ")
 	query += ` ORDER BY starts_with(lower("name"), lower($2)) DESC, "name" ASC LIMIT $3 OFFSET $4`
 	rows, err := tx.QueryContext(ctx, query, args...)
 	if err != nil {

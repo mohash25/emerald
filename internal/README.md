@@ -34,6 +34,7 @@ authenticates the actor before handing the request to the API.
 | Permission | Authorize record operations and resolve the actor's effective role grants | [permission/permissions.go](permission/permissions.go) |
 | Permission | Grant or revoke role membership and DocType access | [permission/permission_manager.go](permission/permission_manager.go) |
 | Permission | Manage and apply User Permissions for records and Links | [permission/user_permission.go](permission/user_permission.go) |
+| Permission | Grant, revoke and enforce read-only document shares | [permission/share.go](permission/share.go) |
 | Session | Persist, rotate and expire browser sessions in site PostgreSQL | [session/store.go](session/store.go) |
 | Web | Compose Gin, configured sites and authentication | [web/server.go](web/server.go) |
 | Database | Decode PostgreSQL rows and quote identifiers | [database/postgres](database/postgres) |
@@ -56,4 +57,5 @@ Desk serves Emerald's browser modules from [desk/web](desk/web).
 | Define a new DocType and open its generated form | [doctype/editor.js](desk/web/doctype/editor.js) |
 | Manage role assignments and DocType grants | [permissions/permission_manager.js](desk/web/permissions/permission_manager.js) |
 | Manage restrictions on the records a user can select | [permissions/user_permission_manager.js](desk/web/permissions/user_permission_manager.js) |
+| Share a record for reading or revoke a share | [form/share.js](desk/web/form/share.js) |
 | Serve the embedded shell and modules | [assets.go](desk/assets.go) |

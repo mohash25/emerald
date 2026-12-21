@@ -9,7 +9,7 @@ var definitions embed.FS
 // order, following the relevant part of Frappe's model sync install sequence.
 func PermissionDocTypes() ([][]byte, error) {
 	var result [][]byte
-	for _, name := range []string{"docperm", "role", "has_role", "doctype", "user", "custom_docperm", "user_permission"} {
+	for _, name := range []string{"docperm", "role", "has_role", "doctype", "user", "docshare", "custom_docperm", "user_permission"} {
 		data, err := definitions.ReadFile("doctype/" + name + "/" + name + ".json")
 		if err != nil {
 			return nil, err
@@ -23,7 +23,7 @@ func PermissionDocTypes() ([][]byte, error) {
 // schema or permission administration operations.
 func IsPermissionDocType(name string) bool {
 	switch name {
-	case "DocType", "DocField", "DocPerm", "Role", "Has Role", "User", "Custom DocPerm", "User Permission":
+	case "DocType", "DocField", "DocPerm", "Role", "Has Role", "User", "Custom DocPerm", "User Permission", "DocShare":
 		return true
 	}
 	return false

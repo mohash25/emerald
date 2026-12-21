@@ -25,6 +25,7 @@ type Settings struct {
 	Create   *bool      `json:"create,omitempty"`
 	Write    *WriteRule `json:"write,omitempty"`
 	Delete   *WriteRule `json:"delete,omitempty"`
+	Share    *bool      `json:"share,omitempty"`
 }
 
 // Settings reads the permanent role assignment and effective permission rule.
@@ -44,7 +45,7 @@ func (engine *Engine) settings(ctx context.Context, site, actor string, key Sett
 	if !validIdentity(key.User) || !validIdentity(key.Role) || key.Role == "All" || !validIdentity(key.DocType) || key.Level < 0 || key.Level > math.MaxInt32 {
 		return Settings{}, ErrInvalid
 	}
-	if save && key.Level > 0 && (key.Select || key.Create != nil || key.Delete != nil || (key.Write != nil && key.Write.OwnerOnly)) {
+	if save && key.Level > 0 && (key.Select || key.Create != nil || key.Delete != nil || key.Share != nil || (key.Write != nil && key.Write.OwnerOnly)) {
 		return Settings{}, ErrInvalid
 	}
 	options := sql.TxOptions{ReadOnly: !save, Isolation: sql.LevelRepeatableRead}
@@ -142,6 +143,7 @@ type rule struct {
 	Create    int    `json:"create"`
 	Write     int    `json:"write"`
 	Delete    int    `json:"delete"`
+	Share     int    `json:"share"`
 	OwnerOnly int    `json:"if_owner"`
 }
 
@@ -177,6 +179,8 @@ func (rows roleRows) settings(key Settings) Settings {
 		return key
 	}
 	create := rows.regular.Create != 0
+	share := rows.regular.Share != 0
+	key.Share = &share
 	key.Read, key.Select, key.Create = rows.regular.Read != 0, rows.regular.Select != 0, &create
 	key.Write = &WriteRule{Allowed: rows.regular.Write != 0 || rows.owned.Write != 0, OwnerOnly: rows.regular.Write == 0 && rows.owned.Write != 0}
 	key.Delete = &WriteRule{Allowed: rows.regular.Delete != 0 || rows.owned.Delete != 0, OwnerOnly: rows.regular.Delete == 0 && rows.owned.Delete != 0}
@@ -192,6 +196,9 @@ func (rows roleRows) update(rules []json.RawMessage, key Settings) ([]json.RawMe
 		return updateRoleRow(rules, rows.regularIndex, key.Role, key.Level, false, regular)
 	}
 	regular["select"] = key.Select
+	if key.Share != nil {
+		regular["share"] = *key.Share
+	}
 	owned := map[string]bool{}
 	if key.Create != nil {
 		regular["create"] = *key.Create

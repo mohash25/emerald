@@ -40,20 +40,20 @@ func saveCustomDocPerm(ctx context.Context, tx *sql.Tx, doctype, actor string, b
 		if row.Name != "" {
 			if _, err := tx.ExecContext(ctx, `
 				UPDATE "tabCustom DocPerm"
-				SET "read" = $1, "select" = $2, "create" = $3, "write" = $4, "delete" = $5,
-				    modified = CURRENT_TIMESTAMP, modified_by = $6
-				WHERE name = $7 AND parent = $8
-			`, row.Read, row.Select, row.Create, row.Write, row.Delete, actor, row.Name, doctype); err != nil {
+				SET "read" = $1, "select" = $2, "create" = $3, "write" = $4, "delete" = $5, "share" = $6,
+				    modified = CURRENT_TIMESTAMP, modified_by = $7
+				WHERE name = $8 AND parent = $9
+			`, row.Read, row.Select, row.Create, row.Write, row.Delete, row.Share, actor, row.Name, doctype); err != nil {
 				return fmt.Errorf("update Custom DocPerm: %w", err)
 			}
 			continue
 		}
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO "tabCustom DocPerm" (name, parent, idx, owner, modified_by, creation, modified,
-			    role, permlevel, if_owner, "read", "select", "create", "write", "delete")
+			    role, permlevel, if_owner, "read", "select", "create", "write", "delete", "share")
 			VALUES (gen_random_uuid()::text, $1, $2, $3, $3, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP,
-			    $4, $5, $6, $7, $8, $9, $10, $11)
-		`, doctype, i+1, actor, row.Role, row.Level, row.OwnerOnly, row.Read, row.Select, row.Create, row.Write, row.Delete); err != nil {
+			    $4, $5, $6, $7, $8, $9, $10, $11, $12)
+		`, doctype, i+1, actor, row.Role, row.Level, row.OwnerOnly, row.Read, row.Select, row.Create, row.Write, row.Delete, row.Share); err != nil {
 			return fmt.Errorf("insert Custom DocPerm: %w", err)
 		}
 	}

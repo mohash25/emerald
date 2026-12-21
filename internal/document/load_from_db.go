@@ -9,6 +9,26 @@ import (
 	"emerald/internal/metadata"
 )
 
+// GetDocInTransaction loads a document for a trusted operation that already owns
+// the site transaction. With forUpdate it locks the parent before reading.
+func GetDocInTransaction(ctx context.Context, tx *sql.Tx, doctype, name string, forUpdate bool) (Document, error) {
+	if forUpdate {
+		_, doc, err := loadLockedRecord(ctx, tx, doctype, name)
+		return doc, err
+	}
+	doc, _, _, err := loadNamedDocument(ctx, tx, doctype, name)
+	return doc, err
+}
+
+func loadNamedDocument(ctx context.Context, tx *sql.Tx, doctype, name string) (Document, metadata.StoredDocType, map[string]metadata.StoredDocType, error) {
+	meta, err := metadata.LoadDocType(ctx, tx, doctype)
+	if err != nil {
+		return nil, meta, nil, err
+	}
+	doc, children, err := loadFromDB(ctx, tx, meta, name)
+	return doc, meta, children, err
+}
+
 // loadFromDB follows the named-record path in Frappe's Document.load_from_db.
 // The returned child metadata is reused during filtering so permissions use
 // the same field definitions that guided loading.

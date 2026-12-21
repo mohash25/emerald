@@ -33,6 +33,9 @@ main { max-width: 70rem; margin: 2.25rem auto; padding: 0 1rem; }
 .sidebar { align-self: start; padding: 1rem; background: #eaf0eb; border-radius: 0.8rem; }
 .sidebar-heading { display: grid; gap: 0.6rem; margin-bottom: 1rem; }
 .sidebar-heading a { width: 100%; text-align: center; }
+.sidebar-permissions { display: grid; gap: 0.5rem; }
+.sidebar-permissions a { width: 100%; text-align: center; }
+.sidebar-permissions:has(a:not([hidden])) { margin-bottom: 0.75rem; }
 aside h2 { font-size: 0.9rem; margin: 0.25rem 0 0.75rem; }
 nav { display: grid; gap: 0.25rem; }
 nav a { color: inherit; padding: 0.5rem 0.75rem; border-radius: 0.4rem; text-decoration: none; overflow-wrap: anywhere; }

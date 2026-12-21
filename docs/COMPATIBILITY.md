@@ -665,10 +665,10 @@ and verifying list, Link lookup and named read behavior.
 
 The slice covers static parent Links with Frappe's default non-strict
 handling of empty Links. Emerald stores the rules in `tabUser Permission`.
-Realtime document delivery reuses the named read decision. Restricted
-live lists skip document-bearing realtime notifications until the list
-delivery path can authorize individual events, including deletes. Regular
-list requests still return the allowed records.
+Realtime document delivery reuses the named read decision. A restricted
+live list with no explicit read shares continues to suppress
+document-bearing updates. See [Document sharing](#document-sharing)
+for per-record delivery checks for shared lists.
 
 Replay with `EMERALD_USER_PERMISSION_ORACLE`, `EMERALD_USER_PERMISSION_DSN`
 and `EMERALD_USER_PERMISSION_SITE_B_DSN`.
@@ -700,3 +700,30 @@ remain separate. Use a fresh development database for this schema.
 
 Replay with `EMERALD_PERMISSION_MODEL_DSN` and
 `EMERALD_PERMISSION_MODEL_ORACLE`.
+
+### Document sharing
+
+The pinned Frappe oracle created an individual read-only `DocShare`
+through `frappe.share.add` and removed it with
+`frappe.share.set_permission`. A recipient without a role grant could
+read, list and find the shared record. Another record remained denied,
+as did edits and attempts to grant or revoke the share. Protected fields
+stayed out of the response. A share also made the exact record visible
+when its Company fell outside the recipient's User Permission scope.
+
+Emerald registers the Core DocShare definition during model sync.
+Its permission engine combines the named share with the actor's normal
+query scope before pagination. The PostgreSQL tests verify the native
+outcomes, persisted share identity, revocation and two-site isolation.
+Socket.IO rechecks the named record when delivering a share-constrained
+list event. A delete that removes the shared document also removes its
+shares. Chrome verified that a recipient's live list refreshed for a
+shared record and that revocation denied the next read.
+
+This slice handles read-only shares for a single user on regular draft
+documents. Write, Submit, delegated Share, Everyone, email notifications
+and timeline comments are outside the covered workflow. The share list
+response includes an Emerald capability flag for the Desk controls.
+
+Replay with `EMERALD_DOCSHARE_ORACLE`, `EMERALD_DOCSHARE_DSN` and
+`EMERALD_DOCSHARE_SITE_B_DSN`.

@@ -36,8 +36,10 @@
           <h2>DocTypes</h2>
           <a id="new-doctype" class="secondary" href="/desk?view=new-doctype">New DocType</a>
         </div>
-        <a id="manage-permissions" class="secondary" href="/desk?view=permissions" hidden>Role Permissions</a>
-        <a id="manage-user-permissions" class="secondary" href="/desk?view=user-permissions" hidden>User Permissions</a>
+        <div class="sidebar-permissions">
+          <a id="manage-permissions" class="secondary" href="/desk?view=permissions" hidden>Role Permissions</a>
+          <a id="manage-user-permissions" class="secondary" href="/desk?view=user-permissions" hidden>User Permissions</a>
+        </div>
         <nav id="doctypes" aria-label="DocTypes"></nav>
       </aside>
       <section id="list-page" class="card" aria-labelledby="list-title" hidden>
@@ -80,6 +82,14 @@
           <button type="submit">Create record</button>
         </form>
         <dl id="document-values" hidden></dl>
+        <details id="document-sharing" hidden>
+          <summary>Share</summary>
+          <form id="share-form" method="post">
+            <label>User email <input name="user" type="email" maxlength="140" required></label>
+            <button type="submit">Share for reading</button>
+          </form>
+          <ul id="shared-users" aria-label="Users with read access"></ul>
+        </details>
       </section>
       <section id="permissions-page" class="card" aria-labelledby="permissions-title" hidden>
         <h1 id="permissions-title">Role Permissions</h1>
@@ -101,6 +111,7 @@
             <div id="record-permission-settings">
               <label class="check"><input name="select" type="checkbox"> Select records in Link fields and limited lists</label>
               <label class="check"><input name="create" type="checkbox"> Create records</label>
+              <label class="check"><input name="share" type="checkbox"> Share records</label>
               <div class="definition-details">
                 <label>Write
                   <select name="write">

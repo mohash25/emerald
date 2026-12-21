@@ -457,3 +457,25 @@ Custom DocPerm and User Permission as named records. Use a fresh
 development database. Verify the metadata, parent relationships and state
 after repeat bootstrap against the pinned Frappe oracle. Replay the
 existing permissions scenarios and exercise administration through Desk.
+
+## M4 document sharing
+
+Approved authorization slice. Implement a read-only share of one
+regular draft document with one authenticated user. Follow the pinned
+DocShare definition, its Core install path, the share grant and removal
+lifecycle, and its interaction with record and query permissions. Install
+the built-in DocType on a fresh development site.
+
+First capture Frappe's decisions for who may create or remove a share,
+what a recipient can read and list, whether the shared record appears in
+Link lookup, and how the share interacts with User Permissions and field
+levels. Use those results to define the behavior of the Go permission
+engine and Desk. Apply list visibility before pagination and check
+realtime delivery against the active permission decision.
+
+In Desk, share one Purchase Request with another user. Verify the
+recipient's access to the shared record, denial on another record, and
+revocation in the existing session. Repeat with identically named users
+and records on two sites. Test forbidden attempts to grant a share.
+Write shares, sharing with everyone and permission caching are follow-up
+slices.

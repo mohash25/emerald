@@ -182,3 +182,16 @@ export async function saveUserPermission(rule, allowed) {
   });
   return message;
 }
+
+export function loadShares(doctype, name) {
+  return request("/api/method/frappe.share.get_users?" + new URLSearchParams({ doctype, name }));
+}
+
+export async function setReadShare(doctype, name, user, allowed) {
+  const path = allowed ? "/api/method/frappe.share.add" : "/api/method/frappe.share.set_permission";
+  return request(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", [csrfHeader]: csrfToken },
+    body: JSON.stringify({ doctype, name, user, permission_to: "read", value: Number(allowed) }),
+  });
+}

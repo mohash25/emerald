@@ -53,12 +53,11 @@ func validIdentity(value string) bool {
 func (engine *Engine) Read(ctx context.Context, tx *sql.Tx, site, actor string, doc document.Document) (document.ReadAccess, error) {
 	doctype, _ := doc["doctype"].(string)
 	grant, err := engine.resolve(ctx, tx, site, actor, doctype)
-	owner, _ := doc["owner"].(string)
-	if err != nil || !grant.read || (!grant.readAll && !strings.EqualFold(owner, actor)) {
+	if err != nil {
 		return document.ReadAccess{}, err
 	}
-	restrictions, err := engine.restrictions(ctx, tx, site, actor, doctype, "")
-	return document.ReadAccess{Allowed: restrictions.Allows(doc), PermLevels: grant.readLevels}, err
+	allowed, err := engine.hasRecordRead(ctx, tx, site, actor, doc, grant)
+	return document.ReadAccess{Allowed: allowed, PermLevels: grant.readLevels}, err
 }
 
 // List applies Read or Select before paging and restricts Select-only projections.
@@ -76,18 +75,29 @@ func (engine *Engine) list(ctx context.Context, tx *sql.Tx, site, actor, doctype
 		return document.ListAccess{}, document.ErrUnsupportedDocType
 	}
 	grant, err := engine.resolve(ctx, tx, site, actor, doctype)
-	if err != nil || !grant.read && !grant.selectRecord {
+	if err != nil {
 		return document.ListAccess{}, err
+	}
+	if !grant.read && !grant.selectRecord {
+		names, err := sharedNames(ctx, tx, actor, doctype)
+		return document.ListAccess{Allowed: len(names) > 0, SharedOnly: true, SharedNames: names}, err
 	}
 	restrictions, err := engine.restrictions(ctx, tx, site, actor, doctype, reference)
 	if err != nil {
 		return document.ListAccess{}, err
 	}
-	if grant.read {
-		return document.ListAccess{Allowed: true, OwnerOnly: !grant.readAll, PermLevels: grant.readLevels, Restrictions: restrictions}, nil
+	access := document.ListAccess{Allowed: true, OwnerOnly: !grant.readAll, PermLevels: grant.readLevels, Restrictions: restrictions}
+	if !grant.read {
+		access.OwnerOnly = !grant.selectAll
+		access.SelectFields, err = metadata.LoadSelectFieldNames(ctx, tx, doctype)
+		if err != nil {
+			return document.ListAccess{}, err
+		}
 	}
-	fields, err := metadata.LoadSelectFieldNames(ctx, tx, doctype)
-	return document.ListAccess{Allowed: true, OwnerOnly: !grant.selectAll, SelectFields: fields, Restrictions: restrictions}, err
+	if access.OwnerOnly || len(restrictions) > 0 {
+		access.SharedNames, err = sharedNames(ctx, tx, actor, doctype)
+	}
+	return access, err
 }
 
 // Form authorizes metadata for DocTypes the actor can open, list, or create.
@@ -105,7 +115,11 @@ func (engine *Engine) FormFieldAccess(ctx context.Context, tx *sql.Tx, site, act
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil, metadata.ErrUnknownDocType
 	}
-	return grant.read || grant.selectRecord || grant.create, grant.writeLevels, err
+	if err != nil || grant.read || grant.selectRecord || grant.create {
+		return err == nil, grant.writeLevels, err
+	}
+	names, err := sharedNames(ctx, tx, actor, doctype)
+	return len(names) > 0, grant.writeLevels, err
 }
 
 // Create evaluates the DocType grant before a record exists.
@@ -169,7 +183,7 @@ type rights struct {
 	read, selectRecord, readAll, selectAll bool
 	readLevels, writeLevels                []int
 	create                                 bool
-	write, delete                          recordGrant
+	write, delete, share                   recordGrant
 }
 
 // A role can grant an operation on all records or only on records the actor
@@ -216,7 +230,7 @@ func (engine *Engine) resolve(ctx context.Context, tx *sql.Tx, site, actor, doct
 	admin := engine.CanManage(site, actor)
 	if admin {
 		result.read, result.selectRecord, result.readAll, result.selectAll, result.create = true, true, true, true, true
-		result.write, result.delete = recordGrant{true, true}, recordGrant{true, true}
+		result.write, result.delete, result.share = recordGrant{true, true}, recordGrant{true, true}, recordGrant{true, true}
 		levels, err := administratorFieldLevels(ctx, tx, doctype)
 		result.readLevels, result.writeLevels = levels, levels
 		return result, err
@@ -245,6 +259,7 @@ func (engine *Engine) resolve(ctx context.Context, tx *sql.Tx, site, actor, doct
 		result.create = result.create || (rule.Create != 0 && rule.OwnerOnly == 0)
 		result.write.add(rule.Write != 0, rule.OwnerOnly != 0)
 		result.delete.add(rule.Delete != 0, rule.OwnerOnly != 0)
+		result.share.add(rule.Share != 0, rule.OwnerOnly != 0)
 	}
 	return result, nil
 }

@@ -3,6 +3,7 @@ package document
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"emerald/internal/database/postgres"
 )
@@ -46,4 +47,24 @@ func (restrictions RecordRestrictions) appendPredicates(conditions []string, arg
 		conditions = append(conditions, predicate)
 	}
 	return conditions, args, nil
+}
+
+// appendPredicates groups the normal visibility predicates before OR-ing in
+// explicit shares. Callers still AND the result with their search conditions.
+func (access ListAccess) appendPredicates(args []any, actor string) ([]string, []any, error) {
+	if access.SharedOnly {
+		args = append(args, access.SharedNames)
+		return []string{fmt.Sprintf(`"name" = ANY($%d::text[])`, len(args))}, args, nil
+	}
+	var conditions []string
+	if access.OwnerOnly {
+		args = append(args, actor)
+		conditions = append(conditions, fmt.Sprintf(`"owner" = $%d`, len(args)))
+	}
+	conditions, args, err := access.Restrictions.appendPredicates(conditions, args)
+	if err != nil || len(access.SharedNames) == 0 || len(conditions) == 0 {
+		return conditions, args, err
+	}
+	args = append(args, access.SharedNames)
+	return []string{fmt.Sprintf(`((%s) OR "name" = ANY($%d::text[]))`, strings.Join(conditions, " AND "), len(args))}, args, nil
 }

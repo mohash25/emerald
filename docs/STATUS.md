@@ -202,3 +202,9 @@ correction installs Core metadata on a fresh site and stores permission
 rules as documents and child rows. The development bootstrap contains
 no upgrade path for the earlier prototype tables. See
 [COMPATIBILITY](COMPATIBILITY.md#permission-doctypes) for the model checks.
+
+The Core permission DocType correction was committed as `146d622`.
+[Document sharing](PLAN.md#m4-document-sharing) now supports a read-only
+grant to one user through Core DocShare. Desk can grant and revoke it,
+and the oracle, PostgreSQL and Socket.IO browser checks passed for the
+covered cases. See [COMPATIBILITY](COMPATIBILITY.md#document-sharing).

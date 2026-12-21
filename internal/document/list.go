@@ -28,6 +28,10 @@ type ListAccess struct {
 
 	// Restrictions narrows the records the actor can query.
 	Restrictions RecordRestrictions
+
+	// SharedNames adds named read shares to the regular query scope.
+	SharedNames []string
+	SharedOnly  bool
 }
 
 // ListPolicy evaluates query access independently of named-record reads.
@@ -133,12 +137,7 @@ func queryListPage(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType,
 	// The projection, table and order come from metadata and the order allowlist.
 	query := "SELECT " + strings.Join(columns, ", ") + " FROM " + meta.Table
 	args := []any{options.Limit, options.Start}
-	var conditions []string
-	if access.OwnerOnly {
-		conditions = append(conditions, `"owner" = $3`)
-		args = append(args, actor)
-	}
-	conditions, args, err := access.Restrictions.appendPredicates(conditions, args)
+	conditions, args, err := access.appendPredicates(args, actor)
 	if err != nil {
 		return nil, err
 	}

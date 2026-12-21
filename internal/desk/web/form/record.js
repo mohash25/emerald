@@ -1,6 +1,7 @@
 import { createRecord, deleteRecord, loadForm, loadRecord, updateRecord } from "../api.js";
 import { recordURL } from "../workspace/navigation.js";
 import { element, runAction } from "../workspace/shell.js";
+import { showSharing } from "./share.js";
 import { watchRecord } from "./realtime.js";
 import { bindLinkSearch, showLink } from "./link.js";
 import { editChildTable, showChildTable } from "./children.js";
@@ -32,7 +33,10 @@ export async function openForm(doctype, name, editing = false) {
     edit.hidden = false;
     showRecord(fields, childFields, record);
     watchRecord(record);
-    if (record.docstatus?.rawJSON === "0" && childFields.size === 0) bindDelete(doctype, record.name);
+    if (record.docstatus?.rawJSON === "0") {
+      if (childFields.size === 0) bindDelete(doctype, record.name);
+      await showSharing(doctype, record.name);
+    }
     return;
   }
   showEditor(doctype, fields, childFields, writeLevels);

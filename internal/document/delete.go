@@ -55,7 +55,7 @@ func (reader *Reader) Delete(ctx context.Context, site, actor, doctype, name str
 	var hasLinks bool
 	err = tx.QueryRowContext(ctx, `SELECT EXISTS (
 		SELECT 1 FROM "tabDocField" WHERE "parenttype" = 'DocType' AND "parentfield" = 'fields'
-		AND (("fieldtype" = 'Dynamic Link' AND "parent" <> 'User Permission') OR ("fieldtype" = 'Link' AND "options" = $1))
+		AND (("fieldtype" = 'Dynamic Link' AND "parent" NOT IN ('User Permission', 'DocShare')) OR ("fieldtype" = 'Link' AND "options" = $1))
 	)`, doctype).Scan(&hasLinks)
 	if err != nil {
 		return "", err
@@ -70,8 +70,8 @@ func (reader *Reader) Delete(ctx context.Context, site, actor, doctype, name str
 
 	// User Permission is a built-in Dynamic Link. Only an actual reference
 	// to this record blocks deletion, as in Frappe's dynamic-link check.
-	var userPermissionsInstalled bool
-	if err := tx.QueryRowContext(ctx, `SELECT to_regclass('"tabUser Permission"') IS NOT NULL`).Scan(&userPermissionsInstalled); err != nil {
+	var userPermissionsInstalled, shareInstalled bool
+	if err := tx.QueryRowContext(ctx, `SELECT to_regclass('"tabUser Permission"') IS NOT NULL, to_regclass('"tabDocShare"') IS NOT NULL`).Scan(&userPermissionsInstalled, &shareInstalled); err != nil {
 		return "", err
 	}
 	if userPermissionsInstalled {
@@ -87,6 +87,12 @@ func (reader *Reader) Delete(ctx context.Context, site, actor, doctype, name str
 
 	if _, err := tx.ExecContext(ctx, `DELETE FROM `+meta.Table+` WHERE "name" = $1`, name); err != nil {
 		return "", err
+	}
+	// Frappe removes DocShare references when deleting the shared record.
+	if shareInstalled {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM "tabDocShare" WHERE share_doctype = $1 AND share_name = $2`, doctype, name); err != nil {
+			return "", err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return "", err

@@ -33,6 +33,7 @@ func (syncer *Synchronizer) BootstrapPermissions(ctx context.Context, site strin
 		return err
 	}
 	installBaseRules := false
+	var changed []string
 	for _, source := range definitions {
 		def, err := parseDocTypeDefinition(source, true)
 		if err != nil {
@@ -54,6 +55,7 @@ func (syncer *Synchronizer) BootstrapPermissions(ctx context.Context, site strin
 			}
 		}
 		if previous != def.source {
+			changed = append(changed, def.name)
 			if err := storeDefinition(ctx, tx, def); err != nil {
 				return fmt.Errorf("register built-in %q: %w", def.name, err)
 			}
@@ -63,6 +65,19 @@ func (syncer *Synchronizer) BootstrapPermissions(ctx context.Context, site strin
 		if err := syncBasePermissions(ctx, tx, ""); err != nil {
 			return err
 		}
+	} else {
+		for _, name := range changed {
+			if err := syncBasePermissions(ctx, tx, name); err != nil {
+				return err
+			}
+		}
+	}
+	// These are the two indexes installed by DocShare.on_doctype_update.
+	if _, err := tx.ExecContext(ctx, `
+		CREATE INDEX IF NOT EXISTS docshare_user_doctype ON "tabDocShare" ("user", share_doctype);
+		CREATE INDEX IF NOT EXISTS docshare_doctype_name ON "tabDocShare" (share_doctype, share_name)
+	`); err != nil {
+		return fmt.Errorf("index DocShare: %w", err)
 	}
 	return tx.Commit()
 }

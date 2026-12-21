@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"strings"
@@ -49,12 +50,21 @@ func NewRealtimeHandler(resolve ResolveDocumentRequest) http.Handler {
 				// The list event envelope cannot prove which restricted Links
 				// were on a deleted record. Suppress those room subscriptions
 				// and deliveries until authorization can evaluate the event.
-				if len(access.Restrictions) > 0 {
+				checkRecord := access.SharedOnly || len(access.SharedNames) > 0
+				if len(access.Restrictions) > 0 && !checkRecord {
 					writeResourceError(w, document.ErrPermissionDenied)
 					return
 				}
+				if name := query.Get("name"); checkRecord && name != "" {
+					_, err := scope.Reader.Read(r.Context(), scope.Site, scope.Actor, query.Get("doctype"), name)
+					if err != nil && !errors.Is(err, document.ErrPermissionDenied) && !errors.Is(err, document.ErrNotFound) {
+						writeResourceError(w, err)
+						return
+					}
+					reply["deliver"] = err == nil
+				}
 				reply["actor"] = scope.Actor
-				reply["owner_only"] = access.OwnerOnly
+				reply["owner_only"] = access.OwnerOnly && !checkRecord
 			} else if query.Has("doctype") || query.Has("name") {
 				doc, err := scope.Reader.Read(r.Context(), scope.Site, scope.Actor, query.Get("doctype"), query.Get("name"))
 				if err != nil {

@@ -8,7 +8,7 @@ export function openPermissionEditor(names) {
   element("permissions-page").hidden = false;
   element("manage-permissions").setAttribute("aria-current", "page");
 
-  const { user, role, doctype, permlevel, assigned, read, select, create, write, field_write: fieldWrite } = form.elements;
+  const { user, role, doctype, permlevel, assigned, read, select, create, write, share, field_write: fieldWrite } = form.elements;
   const recordSettings = element("record-permission-settings");
   const fieldWriteSetting = element("field-write-setting");
   const remove = form.elements.delete;
@@ -33,6 +33,7 @@ export function openPermissionEditor(names) {
       read.checked = result.read;
       select.checked = result.select;
       create.checked = result.create;
+      share.checked = result.share;
       write.value = ruleOption(result.write);
       remove.value = ruleOption(result.delete);
       fieldWrite.checked = Boolean(result.write?.allowed);
@@ -48,7 +49,7 @@ export function openPermissionEditor(names) {
       const draft = { ...loaded, assigned: assigned.checked, read: read.checked };
       if (loaded.permlevel === 0) {
         Object.assign(draft, {
-          select: select.checked, create: create.checked,
+          select: select.checked, create: create.checked, share: share.checked,
           write: writeRule(write.value), delete: writeRule(remove.value),
         });
       } else {

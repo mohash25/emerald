@@ -1,0 +1,20 @@
+{
+  "doctype": "DocType",
+  "name": "DocShare",
+  "module": "Core",
+  "autoname": "hash",
+  "fields": [
+    {"fieldname":"user","fieldtype":"Link","label":"User","options":"User"},
+    {"fieldname":"share_doctype","fieldtype":"Link","label":"Document Type","options":"DocType","reqd":1},
+    {"fieldname":"share_name","fieldtype":"Dynamic Link","label":"Document Name","options":"share_doctype","reqd":1},
+    {"fieldname":"read","fieldtype":"Check","label":"Read"},
+    {"fieldname":"write","fieldtype":"Check","label":"Write"},
+    {"fieldname":"share","fieldtype":"Check","label":"Share"},
+    {"fieldname":"submit","fieldtype":"Check","label":"Submit"},
+    {"fieldname":"everyone","fieldtype":"Check","label":"Everyone"},
+    {"fieldname":"notify_by_email","fieldtype":"Check","label":"Notify by email","default":"1"}
+  ],
+  "permissions": [
+    {"role":"System Manager","create":1,"delete":1,"export":1,"import":1,"read":1,"report":1,"share":1,"write":1}
+  ]
+}

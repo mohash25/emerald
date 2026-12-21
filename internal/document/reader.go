@@ -5,8 +5,6 @@ import (
 	"database/sql"
 	"fmt"
 	"strings"
-
-	"emerald/internal/metadata"
 )
 
 // Reader binds document loading and permission evaluation to one site's database.
@@ -73,11 +71,7 @@ func (reader *Reader) readSnapshot(ctx context.Context, site, doctype, name, act
 	}
 	defer tx.Rollback()
 
-	meta, err := metadata.LoadDocType(ctx, tx, doctype)
-	if err != nil {
-		return nil, err
-	}
-	doc, childMeta, err := loadFromDB(ctx, tx, meta, name)
+	doc, meta, childMeta, err := loadNamedDocument(ctx, tx, doctype, name)
 	if err != nil {
 		return nil, err
 	}

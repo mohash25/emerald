@@ -128,7 +128,7 @@ func parseDocTypeDefinition(data []byte, builtIn bool) (definition, error) {
 		if builtIn && field.Type == "Dynamic Link" {
 			sqlType, ok = columnTypes["Link"]
 		}
-		if builtIn && header.Name == "User Permission" && field.Name == "apply_to_all_doctypes" {
+		if builtIn && field.Type == "Check" && string(field.Default) == `"1"` {
 			sqlType.constraints = " NOT NULL DEFAULT 1"
 		}
 		if !ok {
