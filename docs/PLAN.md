@@ -510,3 +510,20 @@ checks the grantor's Share and Read or Write permissions, includes
 visible rows before pagination, and leaves the same named record on a
 second site unaffected. Test realtime delivery for an active recipient
 and its revocation in the same browser session.
+
+### Delegated Share
+
+Approved authorization slice. Add the Share right to an individual
+DocShare on a regular draft. Use the existing Frappe share methods and
+the stored Share field. A recipient who receives Share can manage grants
+for that record. A new share always includes Read, and granting Write
+requires effective Write on the record. Desk derives the Share action
+from both role permissions and the current recipient's DocShare row.
+
+Replay the native Frappe cases for a recipient who starts with Read,
+gains Share, grants a second user Read and Share, and is denied when
+trying to grant Write or share another draft. Verify that revoking
+Share preserves the recipient's Read, prevents their next sharing
+request, and preserves grants that other users already received.
+Verify the same record and users on a second site remain isolated.
+Granting the Share right to Everyone is outside this individual slice.

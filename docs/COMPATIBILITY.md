@@ -789,6 +789,29 @@ and denial on the next save after Write was revoked.
 Replay with `EMERALD_EVERYONE_SHARE_ORACLE`, the two disposable DocShare
 DSNs, and `EMERALD_PERMISSION_REDIS_URL` for realtime authorization.
 
+### Delegated Share
+
+Frappe's `frappe.share` methods check the grantor's effective Share right
+on the record. The permission engine can obtain that right from a named
+DocShare, and the Core DocShare controller makes Share imply Read. Desk
+gets role permissions and share rows separately through form document
+info, then applies the row for the signed-in user. Emerald follows those
+boundaries through the site-bound share transaction, the same DocShare
+fields and the existing Desk form info endpoint.
+
+The pinned native probe confirmed that a user with Read and Share could
+grant Read and Share on the same draft. It denied a grant of Write when
+the grantor lacked Write and denied sharing another draft. Revoking
+Share preserved Read and the grants previously issued to other users.
+Revoking Read removed the selected grant and its delegated rights.
+The two-site PostgreSQL replay compared those outcomes and confirmed
+that the grant on the first site left the second site unaffected.
+Chrome verified granting Share from Desk, delegating to a second user,
+revoking Share, and denial from the recipient's already-open panel.
+
+This slice grants delegated Share to individual users. Replay with
+`EMERALD_DELEGATED_SHARE_ORACLE` alongside the Everyone share fixtures.
+
 ### Cross-domain parity audit
 
 The audit traced the implemented metadata, schema, document, API, Desk,

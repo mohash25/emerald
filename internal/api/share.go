@@ -50,10 +50,9 @@ func NewShareHandler(resolve ResolveDocumentRequest) http.Handler {
 			return
 		}
 		add := r.URL.Path == ShareAddPath
-		// This slice supports Read and Write for individual and Everyone
-		// shares. Other grant types and notification requests are rejected.
-		if draft.Write < 0 || draft.Write > 1 || draft.Share != 0 || draft.Submit != 0 || (draft.Everyone != 0 && draft.Everyone != 1) || draft.Notify != 0 ||
-			(!add && ((draft.Permission != "read" && draft.Permission != "write") || (draft.Value != 0 && draft.Value != 1))) {
+		// Read and Write can target Everyone. Delegated Share targets one user.
+		if draft.Write < 0 || draft.Write > 1 || draft.Share < 0 || draft.Share > 1 || draft.Submit != 0 || (draft.Everyone != 0 && draft.Everyone != 1) || draft.Notify != 0 ||
+			(!add && ((draft.Permission != "read" && draft.Permission != "write" && draft.Permission != "share") || (draft.Value != 0 && draft.Value != 1))) {
 			writeResourceError(w, document.ErrUnsupportedDocType)
 			return
 		}
@@ -65,7 +64,7 @@ func NewShareHandler(resolve ResolveDocumentRequest) http.Handler {
 		}
 		var share *permission.DocShare
 		if add {
-			share, err = engine.AddShare(r.Context(), scope.Actor, draft.Doctype, draft.Name, target, draft.Write == 1)
+			share, err = engine.AddShare(r.Context(), scope.Actor, draft.Doctype, draft.Name, target, permission.ShareRights{Write: draft.Write == 1, Share: draft.Share == 1})
 		} else {
 			share, err = engine.SetSharePermission(r.Context(), scope.Actor, draft.Doctype, draft.Name, target, draft.Permission, draft.Value == 1)
 		}

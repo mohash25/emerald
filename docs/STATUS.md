@@ -234,3 +234,9 @@ as `c6069e3`. The [Everyone shares plan](PLAN.md#everyone-shares) records
 the native Frappe probe and approved acceptance cases. Desk now exposes
 Everyone Read and Write on regular drafts. [Compatibility evidence](COMPATIBILITY.md#everyone-shares)
 covers two-site PostgreSQL, realtime delivery and revocation in Chrome.
+
+Everyone sharing and repository-wide function comments were committed
+as `765363a`. The [delegated Share slice](PLAN.md#delegated-share) now
+lets a recipient share the same draft with another user. The native
+Frappe replay and browser flow verified that revocation blocks the next
+sharing request and preserves individual grants already issued.

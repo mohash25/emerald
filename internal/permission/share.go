@@ -45,20 +45,21 @@ func (engine *Engine) hasRecordRead(ctx context.Context, tx *sql.Tx, actor strin
 			return err == nil, err
 		}
 	}
-	return hasShare(ctx, tx, actor, doc, false)
+	return hasShare(ctx, tx, actor, doc, "read")
 }
 
-// hasShare checks Read or Write on this exact document for an authenticated
+// hasShare checks the requested right on this exact document for an authenticated
 // actor. Its caller has already resolved the actor on the transaction's site.
-func hasShare(ctx context.Context, tx *sql.Tx, actor string, doc document.Document, write bool) (bool, error) {
+func hasShare(ctx context.Context, tx *sql.Tx, actor string, doc document.Document, right string) (bool, error) {
 	doctype, _ := doc["doctype"].(string)
 	name, _ := doc["name"].(string)
 	var allowed bool
 	err := tx.QueryRowContext(ctx, `
 		SELECT EXISTS (SELECT 1 FROM "tabDocShare"
 		  WHERE share_doctype = $2 AND share_name = $3
-		    AND ("user" = $1 OR everyone = 1) AND "read" = 1 AND (NOT $4 OR "write" = 1))
-	`, actor, doctype, name, write).Scan(&allowed)
+		    AND ("user" = $1 OR everyone = 1)
+		    AND CASE $4 WHEN 'read' THEN "read" WHEN 'write' THEN "write" WHEN 'share' THEN "share" ELSE 0 END = 1)
+	`, actor, doctype, name, right).Scan(&allowed)
 	return allowed, err
 }
 
@@ -85,16 +86,18 @@ func sharedNames(ctx context.Context, tx *sql.Tx, actor, doctype string) ([]stri
 	return result, rows.Err()
 }
 
-// canShare checks whether the actor may manage grants for this document.
-// Granting Read or Write also requires the corresponding record permission.
+// canShare checks the actor's effective Share right on this record. A
+// delegated grant is a fallback when ordinary role access does not allow it.
 func (engine *Engine) canShare(ctx context.Context, tx *sql.Tx, actor string, doc document.Document, grant rights) (bool, error) {
 	doctype, _ := doc["doctype"].(string)
 	owner, _ := doc["owner"].(string)
-	if !grant.share.permits(actor, owner) {
-		return false, nil
+	if grant.share.permits(actor, owner) {
+		restrictions, err := engine.restrictions(ctx, tx, actor, doctype, "")
+		if err != nil || restrictions.Allows(doc) {
+			return err == nil, err
+		}
 	}
-	restrictions, err := engine.restrictions(ctx, tx, actor, doctype, "")
-	return restrictions.Allows(doc), err
+	return hasShare(ctx, tx, actor, doc, "share")
 }
 
 // DocumentShareInfo carries the sharing portion of a Desk document's info.
@@ -216,25 +219,46 @@ type ShareTarget struct {
 	Everyone bool
 }
 
-// AddShare sets both rights on the selected share. Read is enabled and write
-// determines whether the share also grants Write.
-func (engine *Engine) AddShare(ctx context.Context, actor, doctype, name string, target ShareTarget, write bool) (*DocShare, error) {
-	return engine.changeShare(ctx, actor, doctype, name, target, "add", write)
+// ShareRights are the optional rights on a new or replacement share.
+// DocShare always grants Read while any supported right is enabled.
+type ShareRights struct {
+	Write bool
+	Share bool
+}
+
+// shareChange represents either a replacement or a change to one right.
+type shareChange struct {
+	permission string
+	enabled    bool
+	rights     ShareRights
+}
+
+// AddShare replaces the selected grant with Read and the requested rights.
+func (engine *Engine) AddShare(ctx context.Context, actor, doctype, name string, target ShareTarget, rights ShareRights) (*DocShare, error) {
+	if target.Everyone && rights.Share {
+		return nil, document.ErrUnsupportedDocType
+	}
+	return engine.changeShare(ctx, actor, doctype, name, target, shareChange{permission: "add", rights: rights})
 }
 
 // SetSharePermission changes one right on the selected share. Clearing Read
-// removes the row because Write depends on it.
+// removes the row because Write and Share both depend on it.
 func (engine *Engine) SetSharePermission(ctx context.Context, actor, doctype, name string, target ShareTarget, permission string, allowed bool) (*DocShare, error) {
-	if permission != "read" && permission != "write" {
+	switch permission {
+	case "read", "write":
+	case "share":
+		if target.Everyone {
+			return nil, document.ErrUnsupportedDocType
+		}
+	default:
 		return nil, ErrInvalid
 	}
-	return engine.changeShare(ctx, actor, doctype, name, target, permission, allowed)
+	return engine.changeShare(ctx, actor, doctype, name, target, shareChange{permission: permission, enabled: allowed})
 }
 
 // changeShare authorizes the requested change on the engine's site and
-// passes it to saveShare. For add, value controls Write. For read and write,
-// value enables or clears the named right.
-func (engine *Engine) changeShare(ctx context.Context, actor, doctype, name string, target ShareTarget, action string, value bool) (*DocShare, error) {
+// passes it to saveShare with the target record still locked.
+func (engine *Engine) changeShare(ctx context.Context, actor, doctype, name string, target ShareTarget, change shareChange) (*DocShare, error) {
 	if !validIdentity(actor) {
 		return nil, ErrDenied
 	}
@@ -277,7 +301,7 @@ func (engine *Engine) changeShare(ctx context.Context, actor, doctype, name stri
 	}
 	// Creating a DocShare always checks Read, including when set_permission
 	// grants Write and there is no share yet.
-	if action == "add" || (value && (action == "read" || existing == nil)) {
+	if change.permission == "add" || (change.enabled && (change.permission == "read" || existing == nil)) {
 		readable, err := engine.hasRecordRead(ctx, tx, actor, doc, grant)
 		if err != nil {
 			return nil, err
@@ -286,7 +310,7 @@ func (engine *Engine) changeShare(ctx context.Context, actor, doctype, name stri
 			return nil, ErrDenied
 		}
 	}
-	if value && (action == "add" || action == "write") {
+	if change.rights.Write || (change.permission == "write" && change.enabled) {
 		write, err := engine.recordWriteAccess(ctx, tx, actor, doc, grant)
 		if err != nil {
 			return nil, err
@@ -295,7 +319,7 @@ func (engine *Engine) changeShare(ctx context.Context, actor, doctype, name stri
 			return nil, ErrDenied
 		}
 	}
-	if (action == "add" || value) && target.User != "" {
+	if (change.permission == "add" || change.enabled) && target.User != "" {
 		// Frappe checks User Permissions when a recipient is supplied. An
 		// individual share also needs an existing User record for its Link.
 		restrictions, err := engine.restrictions(ctx, tx, actor, "User", "")
@@ -315,15 +339,15 @@ func (engine *Engine) changeShare(ctx context.Context, actor, doctype, name stri
 			}
 		}
 	}
-	return saveShare(ctx, tx, actor, doctype, name, target, action, value, existing)
+	return saveShare(ctx, tx, actor, doctype, name, target, change, existing)
 }
 
 // saveShare applies the DocShare lifecycle and commits after authorization
 // with the target record still locked.
-func saveShare(ctx context.Context, tx *sql.Tx, actor, doctype, name string, target ShareTarget, action string, value bool, existing *DocShare) (*DocShare, error) {
-	// Revoking Read removes the selected share and its Write right. Revoking
-	// Write on an absent share succeeds without creating a row.
-	if (action == "read" && !value) || (existing == nil && action == "write" && !value) {
+func saveShare(ctx context.Context, tx *sql.Tx, actor, doctype, name string, target ShareTarget, change shareChange, existing *DocShare) (*DocShare, error) {
+	// Removing Read clears the selected grant. A revocation against an
+	// absent share has no effect.
+	if change.permission != "add" && !change.enabled && (change.permission == "read" || existing == nil) {
 		if existing != nil {
 			if _, err := tx.ExecContext(ctx, `DELETE FROM "tabDocShare" WHERE name = $1`, existing.Name); err != nil {
 				return nil, err
@@ -331,18 +355,24 @@ func saveShare(ctx context.Context, tx *sql.Tx, actor, doctype, name string, tar
 		}
 		return nil, tx.Commit()
 	}
-	write := 0
-	if value && (action == "add" || action == "write") {
-		write = 1
+	// Add replaces both rights. A single-right change keeps the other
+	// right on the existing row.
+	var write, share int
+	if change.permission != "add" && existing != nil {
+		write, share = existing.Write, existing.Share
+	}
+	switch change.permission {
+	case "add":
+		write, share = shareBit(change.rights.Write), shareBit(change.rights.Share)
+	case "write":
+		write = shareBit(change.enabled)
+	case "share":
+		share = shareBit(change.enabled)
 	}
 	if existing != nil {
-		// Enabling Read on an existing share preserves its Write setting.
-		if action == "read" {
-			write = existing.Write
-		}
 		saved, err := scanShare(tx.QueryRowContext(ctx, `
-			UPDATE "tabDocShare" SET "write" = $1, modified_by = $2, modified = clock_timestamp() AT TIME ZONE 'UTC'
-			WHERE name = $3 RETURNING `+shareColumns, write, actor, existing.Name))
+			UPDATE "tabDocShare" SET "write" = $1, "share" = $2, modified_by = $3, modified = clock_timestamp() AT TIME ZONE 'UTC'
+			WHERE name = $4 RETURNING `+shareColumns, write, share, actor, existing.Name))
 		if err != nil {
 			return nil, err
 		}
@@ -357,11 +387,11 @@ func saveShare(ctx context.Context, tx *sql.Tx, actor, doctype, name string, tar
 	// Retry a hash-name collision while keeping the document locked.
 	for range 3 {
 		saved, err := scanShare(tx.QueryRowContext(ctx, `
-			INSERT INTO "tabDocShare" (name, "user", share_doctype, share_name, "read", "write", notify_by_email,
+			INSERT INTO "tabDocShare" (name, "user", share_doctype, share_name, "read", "write", "share", notify_by_email,
 			    owner, modified_by, creation, modified, everyone)
-			VALUES ($1, $2, $3, $4, 1, $5, 1, $6, $6,
-			    CURRENT_TIMESTAMP AT TIME ZONE 'UTC', CURRENT_TIMESTAMP AT TIME ZONE 'UTC', $7)
-			ON CONFLICT (name) DO NOTHING RETURNING `+shareColumns, document.NewHashName(), user, doctype, name, write, actor, everyone))
+			VALUES ($1, $2, $3, $4, 1, $5, $6, 1, $7, $7,
+			    CURRENT_TIMESTAMP AT TIME ZONE 'UTC', CURRENT_TIMESTAMP AT TIME ZONE 'UTC', $8)
+			ON CONFLICT (name) DO NOTHING RETURNING `+shareColumns, document.NewHashName(), user, doctype, name, write, share, actor, everyone))
 		if errors.Is(err, sql.ErrNoRows) {
 			continue
 		}
@@ -371,4 +401,12 @@ func saveShare(ctx context.Context, tx *sql.Tx, actor, doctype, name string, tar
 		return saved, tx.Commit()
 	}
 	return nil, errors.New("could not allocate DocShare name")
+}
+
+// shareBit converts a right to the binary value stored by the Check field.
+func shareBit(enabled bool) int {
+	if enabled {
+		return 1
+	}
+	return 0
 }

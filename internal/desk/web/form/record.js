@@ -41,7 +41,7 @@ export async function openForm(doctype, name, actor, editing = false) {
     showRecord(fields, childFields, record);
     watchRecord(record);
     if (draft && childFields.size === 0 && (!info || info.permissions.delete)) bindDelete(doctype, record.name);
-    showSharing(doctype, record.name, info, canEdit);
+    showSharing(doctype, record.name, actor, info, canEdit);
     return;
   }
   showEditor(doctype, fields, childFields, writeLevels);

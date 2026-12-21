@@ -203,7 +203,7 @@ func TestDocShareOracle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	share, err := engine.AddShare(ctx, grantor, targetType, a.a, permission.ShareTarget{User: demoReader}, false)
+	share, err := engine.AddShare(ctx, grantor, targetType, a.a, permission.ShareTarget{User: demoReader}, permission.ShareRights{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +271,7 @@ func TestDocShareOracle(t *testing.T) {
 			}
 			return 403
 		}
-		if _, err := engine.AddShare(ctx, grantor, targetType, a.a, permission.ShareTarget{User: demoReader}, true); (err == nil) != writeNative.GrantWithoutWrite.Allowed {
+		if _, err := engine.AddShare(ctx, grantor, targetType, a.a, permission.ShareTarget{User: demoReader}, permission.ShareRights{Write: true}); (err == nil) != writeNative.GrantWithoutWrite.Allowed {
 			t.Fatalf("grant without Write differs from oracle: %v", err)
 		}
 		query := "?" + url.Values{"doctype": {targetType}, "name": {a.a}}.Encode()

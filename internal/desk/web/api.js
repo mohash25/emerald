@@ -214,9 +214,9 @@ export async function loadShares(doctype, name) {
   return message;
 }
 
-// Grant an individual user Read and, when requested, Write.
-export function addShare(doctype, name, user, write) {
-  return saveShare("add", { doctype, name, user, write: Number(write) });
+// Grant an individual user Read and the requested Write and Share rights.
+export function addShare(doctype, name, user, { write, share }) {
+  return saveShare("add", { doctype, name, user, write: Number(write), share: Number(share) });
 }
 
 // Change one right for a named user or the Everyone row.

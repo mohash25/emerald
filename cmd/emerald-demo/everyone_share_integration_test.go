@@ -65,7 +65,7 @@ func TestEveryoneShareOracle(t *testing.T) {
 	if err := json.Unmarshal(raw, &native); err != nil {
 		t.Fatal(err)
 	}
-	const alice, bob, grantor = "alice@example.test", "bob@example.test", "grantor@example.test"
+	const alice, bob, charlie, grantor = "alice@example.test", "bob@example.test", "charlie@example.test", "grantor@example.test"
 	const doctype, source = "Shared Draft", "Share Reference"
 	const visible, hidden = "draft-b", "draft-a"
 	const siteA, siteB = "everyone.test", "everyone-other.test"
@@ -102,7 +102,7 @@ func TestEveryoneShareOracle(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		for _, user := range []string{demoActor, alice, bob, grantor} {
+		for _, user := range []string{demoActor, alice, bob, charlie, grantor} {
 			if _, err := db.ExecContext(ctx, `INSERT INTO "tabUser" (name,email) VALUES ($1,$1)`, user); err != nil {
 				t.Fatal(err)
 			}
@@ -121,7 +121,7 @@ func TestEveryoneShareOracle(t *testing.T) {
 	}
 	handler, err := web.NewServer(sites, func(r *http.Request, _ string) (string, error) {
 		switch actor := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "); actor {
-		case demoActor, alice, bob, grantor:
+		case demoActor, alice, bob, charlie, grantor:
 			return actor, nil
 		default:
 			return "", api.ErrUnauthenticated
@@ -275,4 +275,121 @@ func TestEveryoneShareOracle(t *testing.T) {
 	if bridge != nil {
 		request(siteA, http.MethodGet, api.RealtimeAuthorizePath+query+"&list=1", bob, "", 403, nil)
 	}
+
+	if capture := os.Getenv("EMERALD_DELEGATED_SHARE_ORACLE"); capture != "" {
+		t.Run("delegated Share", func(t *testing.T) {
+			raw, err := os.ReadFile(capture)
+			if err != nil {
+				t.Fatal(err)
+			}
+			type rights struct {
+				Read, Write, Share int
+			}
+			type outcome struct {
+				Allowed bool
+				Result  *rights
+			}
+			type access struct {
+				Read, Write, Share bool
+			}
+			var oracle struct {
+				Before, Active         access
+				BeforeGrantDenied      outcome `json:"before_grant_denied"`
+				InitialGrant           rights  `json:"initial_grant"`
+				DocInfoRoleShare       bool    `json:"docinfo_role_share"`
+				DocInfoShareRow        rights  `json:"docinfo_share_row"`
+				GrantWriteDenied       outcome `json:"grant_write_denied"`
+				OtherRecordDenied      outcome `json:"other_record_denied"`
+				GrantRead              outcome `json:"grant_read"`
+				GrantShare             outcome `json:"grant_share"`
+				DelegateCanReshare     outcome `json:"delegate_can_reshare"`
+				RevokeShare            rights  `json:"revoke_share"`
+				AfterRevoke            access  `json:"after_revoke"`
+				AfterRevokeGrantDenied outcome `json:"after_revoke_grant_denied"`
+				BobAfterRevokeAlice    access  `json:"bob_after_revoke_alice"`
+				RevokeRead             *rights `json:"revoke_read"`
+				BobAfterRevokeRead     access  `json:"bob_after_revoke_read"`
+				CharlieAfterRevokeBob  access  `json:"charlie_after_revoke_bob"`
+			}
+			if err := json.Unmarshal(raw, &oracle); err != nil {
+				t.Fatal(err)
+			}
+			const delegated, private = "delegated-draft", "private-draft"
+			for _, siteConfig := range sites {
+				if _, err := siteConfig.Database.ExecContext(ctx, `
+					INSERT INTO "tabShared Draft" (name,title,owner)
+					VALUES ($1,'Delegated draft',$3),($2,'Private draft',$3)
+				`, delegated, private, demoActor); err != nil {
+					t.Fatal(err)
+				}
+			}
+			// Decode the mutation rights or require the oracle's denial status.
+			mutate := func(host, path, actor, name, recipient string, flags map[string]any, expected outcome) {
+				t.Helper()
+				flags["doctype"], flags["name"], flags["user"] = doctype, name, recipient
+				body, err := json.Marshal(flags)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !expected.Allowed {
+					request(host, http.MethodPost, path, actor, string(body), 403, nil)
+					return
+				}
+				var reply struct{ Message *rights }
+				request(host, http.MethodPost, path, actor, string(body), 200, &reply)
+				if !reflect.DeepEqual(reply.Message, expected.Result) {
+					t.Fatalf("%s as %s got %+v, want %+v", path, actor, reply.Message, expected.Result)
+				}
+			}
+			// Compare access and the distinction between role permissions and share rows.
+			checkAccess := func(user string, expected access) {
+				t.Helper()
+				if !expected.Read {
+					request(siteA, http.MethodGet, resource+"/"+delegated, user, "", 403, nil)
+					return
+				}
+				request(siteA, http.MethodGet, resource+"/"+delegated, user, "", 200, nil)
+				var reply struct {
+					DocInfo permission.DocumentShareInfo `json:"docinfo"`
+				}
+				infoPath := api.FormDocInfoPath + "?" + url.Values{"doctype": {doctype}, "name": {delegated}}.Encode()
+				request(siteA, http.MethodGet, infoPath, user, "", 200, &reply)
+				if (reply.DocInfo.Permissions["share"] != 0) != oracle.DocInfoRoleShare {
+					t.Fatalf("a delegated share changed the recipient's role grant: %+v", reply.DocInfo)
+				}
+				var found access
+				for _, row := range reply.DocInfo.Shared {
+					if row["user"] == user {
+						found = access{row["read"] == float64(1), row["write"] == float64(1), row["share"] == float64(1)}
+						break
+					}
+				}
+				if found != expected {
+					t.Fatalf("share rights for %s: got %+v, want %+v", user, found, expected)
+				}
+			}
+			mutate(siteA, api.ShareAddPath, demoActor, delegated, alice, map[string]any{}, outcome{true, &rights{Read: 1}})
+			checkAccess(alice, oracle.Before)
+			mutate(siteA, api.ShareAddPath, alice, delegated, bob, map[string]any{}, oracle.BeforeGrantDenied)
+			mutate(siteA, api.ShareAddPath, demoActor, delegated, alice, map[string]any{"share": 1}, outcome{true, &oracle.InitialGrant})
+			checkAccess(alice, oracle.Active)
+			if oracle.DocInfoShareRow != oracle.InitialGrant {
+				t.Fatal("the native Desk share row differs from the grant")
+			}
+			mutate(siteA, api.ShareAddPath, alice, delegated, bob, map[string]any{"write": 1}, oracle.GrantWriteDenied)
+			mutate(siteA, api.ShareAddPath, alice, private, bob, map[string]any{}, oracle.OtherRecordDenied)
+			mutate(siteB, api.ShareAddPath, alice, delegated, bob, map[string]any{}, oracle.OtherRecordDenied)
+			mutate(siteA, api.ShareAddPath, alice, delegated, bob, map[string]any{}, oracle.GrantRead)
+			mutate(siteA, api.ShareSetPermissionPath, alice, delegated, bob, map[string]any{"permission_to": "share", "value": 1}, oracle.GrantShare)
+			mutate(siteA, api.ShareSetPermissionPath, bob, delegated, charlie, map[string]any{"permission_to": "share", "value": 1}, oracle.DelegateCanReshare)
+			mutate(siteA, api.ShareSetPermissionPath, demoActor, delegated, alice, map[string]any{"permission_to": "share", "value": 0}, outcome{true, &oracle.RevokeShare})
+			checkAccess(alice, oracle.AfterRevoke)
+			mutate(siteA, api.ShareAddPath, alice, delegated, bob, map[string]any{}, oracle.AfterRevokeGrantDenied)
+			checkAccess(bob, oracle.BobAfterRevokeAlice)
+			mutate(siteA, api.ShareSetPermissionPath, demoActor, delegated, bob, map[string]any{"permission_to": "read", "value": 0}, outcome{true, oracle.RevokeRead})
+			checkAccess(bob, oracle.BobAfterRevokeRead)
+			checkAccess(charlie, oracle.CharlieAfterRevokeBob)
+		})
+	}
+
 }

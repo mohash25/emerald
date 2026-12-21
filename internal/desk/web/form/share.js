@@ -13,8 +13,11 @@ export async function loadRecordInfo(doctype, name) {
 }
 
 // Bind the share controls for an actor who can administer this record's grants.
-export function showSharing(doctype, name, info, canWrite) {
-  if (!info?.permissions.share) return;
+export function showSharing(doctype, name, actor, info, canWrite) {
+  if (!info) return;
+  // Form info keeps role rights and DocShare rows separate. Only a grant
+  // addressed to this actor can add delegated Share.
+  if (!info.permissions.share && !info.shared.some(grant => grant.user === actor && grant.share)) return;
 
   const panel = element("document-sharing");
   const form = element("share-form");
@@ -24,6 +27,7 @@ export function showSharing(doctype, name, info, canWrite) {
   const everyoneWrite = everyone.querySelector("[name=write]");
   everyoneWrite.disabled = !canWrite;
   const write = form.elements.write;
+  const share = form.elements.share;
   panel.hidden = false;
   write.closest("label").hidden = !canWrite;
   write.disabled = !canWrite;
@@ -37,24 +41,32 @@ export function showSharing(doctype, name, info, canWrite) {
     for (const share of shares) {
       if (share.everyone) continue;
       const entry = document.createElement("li");
-      entry.textContent = share.user + (share.write ? " (Read and Write) " : " (Read) ");
-      if (share.write) entry.append(revokeButton(share.user, "write"));
-      entry.append(revokeButton(share.user, "read"));
+      const rights = ["Read"];
+      if (share.write) rights.push("Write");
+      if (share.share) rights.push("Share");
+      entry.textContent = share.user + " (" + rights.join(rights.length > 2 ? ", " : " and ") + ") ";
+      if (share.write) entry.append(permissionButton(share.user, "write", false));
+      entry.append(permissionButton(share.user, "share", !share.share));
+      entry.append(permissionButton(share.user, "read", false));
       list.append(entry);
     }
   };
 
-  // Build one revocation action for the named recipient and right.
-  function revokeButton(user, permission) {
+  // Change one right on an existing individual share and reload the stored row.
+  function permissionButton(user, permission, enabled) {
     const button = document.createElement("button");
-    button.textContent = "Revoke " + permission + " access";
+    button.textContent = (enabled ? "Grant " : "Revoke ") + permission + " access";
     button.type = "button";
     button.className = "secondary";
     button.setAttribute("aria-label", button.textContent + " for " + user);
     button.addEventListener("click", () => runAction(button, async () => {
-      await setSharePermission(doctype, name, { user }, permission, false);
+      await setSharePermission(doctype, name, { user }, permission, enabled);
       render(await loadShares(doctype, name));
-      showStatus(permission === "write" ? "Write access revoked." : "Share revoked.");
+      if (permission === "share") {
+        showStatus(enabled ? "Share permission granted." : "Share permission revoked.");
+      } else {
+        showStatus(permission === "write" ? "Write access revoked." : "Share revoked.");
+      }
     }));
     return button;
   }
@@ -79,7 +91,7 @@ export function showSharing(doctype, name, info, canWrite) {
     event.preventDefault();
     return runAction(form.querySelector("button[type=submit]"), async () => {
       const writable = !write.disabled && write.checked;
-      await addShare(doctype, name, form.elements.user.value.trim(), writable);
+      await addShare(doctype, name, form.elements.user.value.trim(), { write: writable, share: share.checked });
       form.reset();
       render(await loadShares(doctype, name));
       showStatus(writable ? "Record shared for reading and writing." : "Record shared for reading.");

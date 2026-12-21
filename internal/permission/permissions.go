@@ -168,7 +168,7 @@ func (engine *Engine) recordWriteAccess(ctx context.Context, tx *sql.Tx, actor s
 			return access, nil
 		}
 	}
-	allowed, err := hasShare(ctx, tx, actor, doc, true)
+	allowed, err := hasShare(ctx, tx, actor, doc, "write")
 	access.Allowed = allowed
 	return access, err
 }
