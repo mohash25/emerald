@@ -8,9 +8,12 @@ import (
 	"fmt"
 	"strings"
 
+	"emerald/internal/cache"
 	"emerald/internal/core"
 	"emerald/internal/document"
 	"emerald/internal/metadata"
+
+	"github.com/redis/go-redis/v9"
 )
 
 // ErrDenied identifies a rejected permission administration request.
@@ -23,6 +26,21 @@ var ErrInvalid = errors.New("invalid permission settings")
 type Engine struct {
 	site, administrator string
 	db                  *sql.DB
+	cache               *cache.RedisWrapper
+}
+
+// NewCachedEngine enables Redis for the same database used to check permissions.
+// The caller owns the Redis connection, which may be shared by multiple sites.
+func NewCachedEngine(ctx context.Context, site string, db *sql.DB, administrator string, client *redis.Client) (*Engine, error) {
+	engine, err := NewEngine(site, db, administrator)
+	if err != nil || client == nil {
+		return engine, err
+	}
+	engine.cache, err = cache.Bind(ctx, db, client)
+	if err != nil {
+		return nil, err
+	}
+	return engine, nil
 }
 
 // NewEngine binds the permission evaluator to an initialized site database.
@@ -240,23 +258,20 @@ func (engine *Engine) resolve(ctx context.Context, tx *sql.Tx, actor, doctype st
 	if !validIdentity(actor) {
 		return rights{}, document.ErrPermissionDenied
 	}
-	// A write transaction can use READ COMMITTED. Fetch membership and the
-	// effective rules in one statement so one decision sees one snapshot.
+	cachedRoles := cachedPermissions[string](ctx, engine, rolesHash, actor)
+	// A write transaction can use READ COMMITTED. Check the role revision
+	// alongside effective DocPerm and fetch membership only on a cache miss.
 	var raw, roleNames []byte
+	var revision string
 	if err := tx.QueryRowContext(ctx, `
-		SELECT effective.rules, COALESCE(
-			(SELECT jsonb_agg(role) FROM "tabHas Role" WHERE parent = $2 AND parenttype = 'User' AND parentfield = 'roles' ), '[]'::jsonb)
+		SELECT effective.rules, revision.roles, CASE WHEN revision.roles <> $3 AND $4 THEN COALESCE(
+			(SELECT jsonb_agg(role) FROM "tabHas Role" WHERE parent = $2 AND parenttype = 'User' AND parentfield = 'roles'), '[]'::jsonb)
+			END
 		FROM (`+effectiveRules+`) AS effective(rules)
-	`, doctype, actor).Scan(&raw, &roleNames); err != nil {
+		CROSS JOIN (SELECT $2::text AS actor) subject
+		CROSS JOIN LATERAL (`+permissionRevision+`) revision
+	`, doctype, actor, cachedRoles.Revision, actor != engine.administrator).Scan(&raw, &revision, &roleNames); err != nil {
 		return rights{}, fmt.Errorf("load role permissions for %q: %w", doctype, err)
-	}
-	var rules []rule
-	if err := json.Unmarshal(raw, &rules); err != nil {
-		return rights{}, fmt.Errorf("decode permission rules for %q: %w", doctype, err)
-	}
-	var roles []string
-	if err := json.Unmarshal(roleNames, &roles); err != nil {
-		return rights{}, err
 	}
 	result := rights{}
 	admin := actor == engine.administrator
@@ -266,6 +281,14 @@ func (engine *Engine) resolve(ctx context.Context, tx *sql.Tx, actor, doctype st
 		levels, err := administratorFieldLevels(ctx, tx, doctype)
 		result.readLevels, result.writeLevels = levels, levels
 		return result, err
+	}
+	var rules []rule
+	if err := json.Unmarshal(raw, &rules); err != nil {
+		return rights{}, fmt.Errorf("decode permission rules for %q: %w", doctype, err)
+	}
+	roles, err := permissionValues(ctx, engine, rolesHash, actor, cachedRoles, revision, roleNames)
+	if err != nil {
+		return rights{}, err
 	}
 	membership := map[string]bool{"All": true}
 	for _, role := range roles {

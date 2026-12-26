@@ -37,6 +37,7 @@ transaction receive its site from the service that opened it.
 | Permission | Authorize record operations and resolve the actor's effective role grants | [permission/permissions.go](permission/permissions.go) |
 | Permission | Grant or revoke role membership and DocType access | [permission/permission_manager.go](permission/permission_manager.go) |
 | Permission | Manage and apply User Permissions for records and Links | [permission/user_permission.go](permission/user_permission.go) |
+| Cache | Reuse site-scoped Redis hashes and verify the permission input revisions | [cache/redis_wrapper.go](cache/redis_wrapper.go) · [permission/cache.go](permission/cache.go) |
 | Permission | Grant, revoke and enforce individual document shares | [permission/share.go](permission/share.go) |
 | Session | Persist, rotate and expire browser sessions in site PostgreSQL | [session/sessions.go](session/sessions.go) |
 | Web | Compose Gin, configured sites and authentication | [web/server.go](web/server.go) |

@@ -76,6 +76,18 @@ func (syncer *Synchronizer) BootstrapPermissions(ctx context.Context) error {
 	`); err != nil {
 		return fmt.Errorf("index DocShare: %w", err)
 	}
+	// These internal revisions version cache inputs independently of DocType rows.
+	if _, err := tx.ExecContext(ctx, `
+		CREATE TABLE IF NOT EXISTS emerald_permission_cache_revision (
+		    actor text PRIMARY KEY,
+		    roles uuid NOT NULL DEFAULT gen_random_uuid(),
+		    user_permissions uuid NOT NULL DEFAULT gen_random_uuid()
+		);
+		INSERT INTO emerald_permission_cache_revision (actor) VALUES ('')
+		ON CONFLICT (actor) DO NOTHING
+	`); err != nil {
+		return fmt.Errorf("initialize permission cache revisions: %w", err)
+	}
 	return tx.Commit()
 }
 

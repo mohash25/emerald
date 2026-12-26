@@ -62,27 +62,31 @@ func saveCustomDocPerm(ctx context.Context, tx *sql.Tx, doctype, actor string, b
 
 // assignRole persists the role in the User's roles child table. The User row
 // lock serializes changes from administrators editing different DocType grants.
-func assignRole(ctx context.Context, tx *sql.Tx, settings Settings, actor string) error {
+func assignRole(ctx context.Context, tx *sql.Tx, settings Settings, actor string) (bool, error) {
 	var name string
 	err := tx.QueryRowContext(ctx, `SELECT name FROM "tabUser" WHERE name = $1 FOR UPDATE`, settings.User).Scan(&name)
 	if err == sql.ErrNoRows {
-		return ErrInvalid
+		return false, ErrInvalid
 	}
 	if err != nil {
-		return err
+		return false, err
 	}
+	var rows sql.Result
 	if !settings.Assigned {
-		_, err := tx.ExecContext(ctx, `
+		rows, err = tx.ExecContext(ctx, `
 			DELETE FROM "tabHas Role" WHERE parent = $1 AND parenttype = 'User' AND parentfield = 'roles' AND role = $2
 		`, name, settings.Role)
-		return err
-	}
-
-	_, err = tx.ExecContext(ctx, `
+	} else {
+		rows, err = tx.ExecContext(ctx, `
 		INSERT INTO "tabHas Role" (name, parent, parenttype, parentfield, idx, role, owner, modified_by, creation, modified)
 		SELECT gen_random_uuid()::text, $1::varchar, 'User', 'roles', COALESCE(MAX(idx), 0) + 1, $2::varchar, $3::varchar, $3::varchar, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM "tabHas Role" WHERE parent = $1 AND parenttype = 'User' AND parentfield = 'roles'
 		HAVING COUNT(*) FILTER (WHERE role = $2) = 0
 	`, name, settings.Role, actor)
-	return err
+	}
+	if err != nil {
+		return false, err
+	}
+	count, err := rows.RowsAffected()
+	return count > 0, err
 }

@@ -527,3 +527,33 @@ Share preserves the recipient's Read, prevents their next sharing
 request, and preserves grants that other users already received.
 Verify the same record and users on a second site remain isolated.
 Granting the Share right to Everyone is outside this individual slice.
+
+### Permission cache infrastructure
+
+Approved authorization slice. Follow Frappe's cache ownership and
+configuration. Initialize Redis cache independently of realtime. The
+demo reads `EMERALD_CACHE_REDIS_URL` as its equivalent of Frappe's
+`redis_cache` setting. Use site database namespaces,
+request-local reuse and Redis hashes for `roles` and `user_permissions`.
+Populate cache misses from PostgreSQL. Evaluate effective DocPerm rules
+within the request and resolve ownership and shares for the named record.
+
+The native oracle confirmed cross-process cache reuse, actor eviction
+on User and User Permission changes, rollback behavior, and isolation
+between sites. A controlled concurrent reader also repopulated both
+hashes before the native writer committed. Its old Write decision then
+survived the commit until the fixture's cache entries were cleared.
+
+Approved deliberate behavior difference. Give each
+actor's cached permission inputs a committed PostgreSQL revision. Change
+the revision in the same transaction as a role membership or User
+Permission update. Accept a cache entry only when its revision matches
+the revision seen by the authorization query. Evict affected entries
+after commit and fall back to PostgreSQL when Redis is unavailable.
+Keep record share decisions on the database path so revocation applies
+on the next operation.
+
+Compare cold and warm reads, role updates, User Permission updates,
+rollback and two-site isolation. Exercise a concurrent cache fill,
+verify that it cannot preserve a revoked grant after commit, and check
+the PostgreSQL fallback when Redis is unavailable.

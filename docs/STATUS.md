@@ -240,3 +240,9 @@ as `765363a`. The [delegated Share slice](PLAN.md#delegated-share) now
 lets a recipient share the same draft with another user. The native
 Frappe replay and browser flow verified that revocation blocks the next
 sharing request and preserves individual grants already issued.
+
+Delegated Share was committed as `bd01f36`. The
+[permission cache plan](PLAN.md#permission-cache-infrastructure) records
+the pinned cache behavior and the native concurrent revocation finding.
+Emerald now caches role membership and User Permissions in Redis and
+uses the approved PostgreSQL revision check to reject stale grants.

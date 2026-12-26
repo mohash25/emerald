@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"emerald/internal/api"
+	"emerald/internal/cache"
 	"emerald/internal/document"
 	"emerald/internal/metadata"
 	"emerald/internal/permission"
@@ -126,6 +127,10 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 		return scope, nil
 	}
 	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Request = c.Request.WithContext(cache.WithRequestCache(c.Request.Context()))
+		c.Next()
+	})
 	if err := router.SetTrustedProxies(nil); err != nil {
 		return nil, fmt.Errorf("configure trusted proxies: %w", err)
 	}

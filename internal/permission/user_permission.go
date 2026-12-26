@@ -19,6 +19,37 @@ type UserPermission struct {
 	ApplicableFor string `json:"applicable_for"`
 }
 
+// storedUserPermission carries the scope flag used by the permission query.
+type storedUserPermission struct {
+	Allow         string `json:"allow"`
+	ForValue      string `json:"for_value"`
+	ApplicableFor string `json:"applicable_for"`
+	AllDocTypes   bool   `json:"all_doctypes"`
+}
+
+// userPermissionRules loads the user's rules only when Redis lacks the current revision.
+func (engine *Engine) userPermissionRules(ctx context.Context, tx *sql.Tx, actor string) ([]storedUserPermission, error) {
+	entry := cachedPermissions[storedUserPermission](ctx, engine, userPermissionsHash, actor)
+	var revision string
+	var rows []byte
+	err := tx.QueryRowContext(ctx, `
+		SELECT revision.user_permissions, CASE WHEN revision.user_permissions <> $2 THEN (
+			SELECT COALESCE(jsonb_agg(to_jsonb(rules) ORDER BY "allow", applicable_for, for_value), '[]'::jsonb)
+			FROM (
+				SELECT "allow", for_value, COALESCE(applicable_for, '') AS applicable_for,
+				       (apply_to_all_doctypes = 1) IS TRUE AS all_doctypes
+				FROM "tabUser Permission" WHERE "user" = $1
+			) rules
+		) END
+		FROM (SELECT $1::text AS actor) subject
+		CROSS JOIN LATERAL (`+permissionRevision+`) revision
+	`, actor, entry.Revision).Scan(&revision, &rows)
+	if err != nil {
+		return nil, err
+	}
+	return permissionValues(ctx, engine, userPermissionsHash, actor, entry, revision, rows)
+}
+
 // restrictions resolves the applicable User Permission rules for a DocType and its query context.
 func (engine *Engine) restrictions(ctx context.Context, tx *sql.Tx, actor, doctype, reference string) (document.RecordRestrictions, error) {
 	if actor == engine.administrator {
@@ -30,31 +61,23 @@ func (engine *Engine) restrictions(ctx context.Context, tx *sql.Tx, actor, docty
 	if reference == "" {
 		reference = doctype
 	}
-	rows, err := tx.QueryContext(ctx, `
-		SELECT "allow", for_value, COALESCE(applicable_for, '') FROM "tabUser Permission"
-		WHERE "user" = $1 AND (apply_to_all_doctypes = 1 OR applicable_for IN ($2, $3))
-		ORDER BY "allow", applicable_for, for_value
-	`, actor, doctype, reference)
+	rules, err := engine.userPermissionRules(ctx, tx, actor)
 	if err != nil {
 		return nil, fmt.Errorf("load User Permissions for %q: %w", doctype, err)
 	}
-	defer rows.Close()
 	var allowedNames []string
 	allowedLinks := map[string][]string{}
-	for rows.Next() {
-		var allow, value, applies string
-		if err := rows.Scan(&allow, &value, &applies); err != nil {
-			return nil, err
+	for _, rule := range rules {
+		applies := rule.ApplicableFor
+		if !rule.AllDocTypes && applies != doctype && applies != reference {
+			continue
 		}
-		if allow == doctype && (applies == "" || applies == reference) {
-			allowedNames = append(allowedNames, value)
+		if rule.Allow == doctype && (applies == "" || applies == reference) {
+			allowedNames = append(allowedNames, rule.ForValue)
 		}
 		if applies == "" || applies == doctype {
-			allowedLinks[allow] = append(allowedLinks[allow], value)
+			allowedLinks[rule.Allow] = append(allowedLinks[rule.Allow], rule.ForValue)
 		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	var restrictions document.RecordRestrictions
 	if len(allowedNames) > 0 {
@@ -162,12 +185,13 @@ func (engine *Engine) SetUserPermission(ctx context.Context, actor string, rule 
 		return err
 	}
 	if !allowed {
-		if savedName != "" {
-			if _, err := tx.ExecContext(ctx, `DELETE FROM "tabUser Permission" WHERE name = $1`, savedName); err != nil {
-				return err
-			}
+		if savedName == "" {
+			return tx.Commit()
 		}
-		return tx.Commit()
+		if _, err := tx.ExecContext(ctx, `DELETE FROM "tabUser Permission" WHERE name = $1`, savedName); err != nil {
+			return err
+		}
+		return engine.commitUserPermission(ctx, tx, rule.User)
 	}
 	if savedName != "" {
 		return tx.Commit()
@@ -180,7 +204,19 @@ func (engine *Engine) SetUserPermission(ctx context.Context, actor string, rule 
 	`, rule.User, rule.Allow, rule.ForValue, rule.ApplicableFor, actor); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return engine.commitUserPermission(ctx, tx, rule.User)
+}
+
+// commitUserPermission publishes the restriction revision with the changed document.
+func (engine *Engine) commitUserPermission(ctx context.Context, tx *sql.Tx, user string) error {
+	if err := revisePermissionCache(ctx, tx, user, false); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	engine.evictPermissionCache(ctx, user, false)
+	return nil
 }
 
 // regularDocType resolves a stored parent DocType that can be targeted by a User Permission.

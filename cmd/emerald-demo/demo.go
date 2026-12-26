@@ -13,6 +13,8 @@ import (
 	"emerald/internal/schema"
 	"emerald/internal/session"
 	"emerald/internal/web"
+
+	"github.com/redis/go-redis/v9"
 )
 
 const demoActor = "demo@example.test"
@@ -23,8 +25,13 @@ func newDemo(ctx context.Context, db *sql.DB, site, token string, bridge *realti
 	return buildDemo(ctx, db, site, token, "", bridge, definitions...)
 }
 
-// buildDemo synchronizes one site's definitions and wires authentication, permissions, and Desk to its database.
+// buildDemo builds the demo with PostgreSQL permission reads for fixtures that have no Redis cache.
 func buildDemo(ctx context.Context, db *sql.DB, site, token, readerToken string, bridge *realtime.Bridge, definitions ...[]byte) (http.Handler, error) {
+	return buildDemoWithCache(ctx, db, site, token, readerToken, bridge, nil, definitions...)
+}
+
+// buildDemoWithCache synchronizes the site and wires its authentication, permissions, and Desk.
+func buildDemoWithCache(ctx context.Context, db *sql.DB, site, token, readerToken string, bridge *realtime.Bridge, client *redis.Client, definitions ...[]byte) (http.Handler, error) {
 	if token == "" || len(definitions) == 0 {
 		return nil, errors.New("the demo requires a bearer token and at least one DocType definition")
 	}
@@ -46,7 +53,7 @@ func buildDemo(ctx context.Context, db *sql.DB, site, token, readerToken string,
 		`, demoActor, demoReader); err != nil {
 			return nil, err
 		}
-		permissions, err = permission.NewEngine(site, db, demoActor)
+		permissions, err = permission.NewCachedEngine(ctx, site, db, demoActor, client)
 		if err != nil {
 			return nil, err
 		}

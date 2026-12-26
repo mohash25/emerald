@@ -14,7 +14,10 @@ import (
 	"time"
 
 	"emerald/internal/api"
+	"emerald/internal/cache"
 	"emerald/internal/realtime"
+
+	"github.com/redis/go-redis/v9"
 )
 
 // TestUserPermissionsOracle compares scoped and global linked-record restrictions with the pinned runtime.
@@ -48,6 +51,14 @@ func TestUserPermissionsOracle(t *testing.T) {
 	}
 	if err := json.Unmarshal(raw, &oracle); err != nil {
 		t.Fatal(err)
+	}
+	var redisCache *redis.Client
+	if redisURL := os.Getenv("EMERALD_CACHE_TEST_REDIS_URL"); redisURL != "" {
+		redisCache, err = cache.Open(redisURL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { redisCache.Close() })
 	}
 	const realtimeKey = "user-permission-fixture-realtime-key"
 	var bridge *realtime.Bridge
@@ -84,7 +95,7 @@ func TestUserPermissionsOracle(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { db.Close() })
-		router, err := buildDemo(ctx, db, host, admin, buyer, bridge,
+		router, err := buildDemoWithCache(ctx, db, host, admin, buyer, bridge, redisCache,
 			[]byte(`{"doctype":"DocType","name":"Scope Company","title_field":"title","show_title_field_in_link":1,"fields":[{"fieldname":"title","fieldtype":"Data"}]}`),
 			[]byte(`{"doctype":"DocType","name":"Scope Purchase","fields":[{"fieldname":"title","fieldtype":"Data"},{"fieldname":"company","fieldtype":"Link","options":"Scope Company"}]}`),
 			[]byte(`{"doctype":"DocType","name":"Scope Other","fields":[{"fieldname":"title","fieldtype":"Data"},{"fieldname":"company","fieldtype":"Link","options":"Scope Company"}]}`))

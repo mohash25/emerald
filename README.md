@@ -60,6 +60,11 @@ window, sign in as `purchaser@example.test` with the reader token and open
 the saved URL. Clear Read and Select as the administrator, then reload
 the reader's tab to verify revocation.
 
+Set `EMERALD_CACHE_REDIS_URL` to enable the Redis permission cache, for
+example `redis://127.0.0.1:6379/0`. The demo configures this connection
+independently of realtime. Permission checks read PostgreSQL whenever
+the cache is unavailable.
+
 Use your own PostgreSQL DSN if you connect over TCP. To try the same workflow
 through the API, create a record in the same shell once the server starts.
 

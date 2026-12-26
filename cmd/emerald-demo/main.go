@@ -17,7 +17,10 @@ import (
 	"syscall"
 	"time"
 
+	"emerald/internal/cache"
+
 	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/redis/go-redis/v9"
 )
 
 const definitionRoot = "internal/schema/testdata/apps/demo/demo/tasks/doctype"
@@ -77,7 +80,15 @@ func run(address string) error {
 	if bridge != nil {
 		defer bridge.Close()
 	}
-	handler, err := buildDemo(startup, db, host, token, os.Getenv("EMERALD_DEMO_READER_TOKEN"), bridge, definitions...)
+	var redisCache *redis.Client
+	if redisURL := os.Getenv("EMERALD_CACHE_REDIS_URL"); redisURL != "" {
+		redisCache, err = cache.Open(redisURL)
+		if err != nil {
+			return err
+		}
+		defer redisCache.Close()
+	}
+	handler, err := buildDemoWithCache(startup, db, host, token, os.Getenv("EMERALD_DEMO_READER_TOKEN"), bridge, redisCache, definitions...)
 	if err != nil {
 		return err
 	}

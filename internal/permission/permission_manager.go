@@ -115,8 +115,14 @@ func (engine *Engine) settings(ctx context.Context, actor string, key Settings, 
 	if _, err := tx.ExecContext(ctx, `INSERT INTO "tabRole" (name, role_name) VALUES ($1, $1) ON CONFLICT (name) DO NOTHING`, key.Role); err != nil {
 		return Settings{}, err
 	}
-	if err := assignRole(ctx, tx, key, actor); err != nil {
+	rolesChanged, err := assignRole(ctx, tx, key, actor)
+	if err != nil {
 		return Settings{}, err
+	}
+	if rolesChanged {
+		if err := revisePermissionCache(ctx, tx, key.User, true); err != nil {
+			return Settings{}, err
+		}
 	}
 	if err := saveCustomDocPerm(ctx, tx, key.DocType, actor, original, rules); err != nil {
 		return Settings{}, err
@@ -125,7 +131,13 @@ func (engine *Engine) settings(ctx context.Context, actor string, key Settings, 
 	if err != nil {
 		return Settings{}, err
 	}
-	return matching.settings(key), tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return Settings{}, err
+	}
+	if rolesChanged {
+		engine.evictPermissionCache(ctx, key.User, true)
+	}
+	return matching.settings(key), nil
 }
 
 // WriteRule grants Write or Delete for all records or only the owner's records.

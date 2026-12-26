@@ -12,6 +12,7 @@ Navigation aids only; inspect imports and upstream tests before implementation.
 | Naming | frappe/model/naming.py |
 | Queries | frappe/model/db_query.py |
 | Permissions | frappe/permissions.py |
+| Cache | frappe/utils/redis_wrapper.py; frappe/cache_manager.py |
 | Requests | frappe/app.py; frappe/auth.py; frappe/handler.py |
 | APIs | frappe/api/__init__.py; frappe/api/v1.py; frappe/api/v2.py |
 | Database/schema | frappe/database/; frappe/database/postgres/database.py; frappe/database/postgres/schema.py |
@@ -37,6 +38,7 @@ Add task-specific behavior notes with functions, edge cases, and tests.
 | `frappe/model/db_query.py`, `frappe/desk/search.py` | `internal/document/list.go`, `internal/document/links.go` | Apply access and field rules before paginating. |
 | `frappe/core/doctype/doctype/doctype.py`, `frappe/model/sync.py` | `internal/schema/doctype.go`, `internal/schema/sync.go` | Validate DocType definitions and synchronize PostgreSQL storage. |
 | `frappe/permissions.py`, `frappe/share.py`, Core permission DocTypes | `internal/permission/permissions.go`, `internal/permission/share.go`, `internal/core/doctype/` | Resolve role rules, linked-record restrictions and named grants. |
+| `frappe/utils/redis_wrapper.py`, `frappe/cache_manager.py`, User and User Permission controllers | `internal/cache/redis_wrapper.go`, `internal/permission/cache.go`, `permission_manager.go`, `user_permission.go` | Use request-local and site Redis hashes. Role and User Permission writes update PostgreSQL revisions, then evict the actor's stale cache entries after commit. |
 | `frappe/desk/form/load.py`, Desk ListView | `internal/api/form_load.go`, `internal/desk/web/list/records.js` | Serve form metadata and document info, and apply the configured list order. |
 | `frappe/realtime/`, `realtime/index.js` | `internal/realtime/bridge.go`, `realtime/server.cjs` | Route committed events through Redis to the Socket.IO sidecar. |
 
