@@ -1,7 +1,26 @@
+# Local reference source, oracle state, and build output
 /reference/frappe/
 /reference/frappe.tar.gz
 /.cache/
 /bin/
-/.env
+/emerald-demo
+/tools/refcheck/refcheck
+coverage.out
+*.test
+node_modules/
 __pycache__/
 *.pyc
+
+# Developer-local settings and credentials
+/.vscode/
+/.aws/
+.env
+.env.*
+!.env.example
+!.env.sample
+*.pem
+*.key
+*.p12
+*.pfx
+*.pgdump
+*.dump

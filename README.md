@@ -8,21 +8,37 @@ stack are in [SPEC.md](SPEC.md).
 Find the entry points for reading, listing and creating documents in
 [Emerald internals](internal/README.md#document-operations).
 
-Current phase is M3. The Go prototype includes named document reads, Gin site
-routing, and regular DocType schema sync. Runtime scripting uses JavaScript
-through Goja, with SDK and execution design tracked in [SCRIPTING](docs/SCRIPTING.md).
+## Continue development
 
-Read [STATUS](docs/STATUS.md) for handoff, [PLAN](docs/PLAN.md) for draft
-milestones, [ARCHITECTURE](docs/ARCHITECTURE.md) for internal proposals,
-[FRAPPE_CONVENTIONS](docs/FRAPPE_CONVENTIONS.md) and
-[SOURCE_MAP](docs/SOURCE_MAP.md) for source notes, and
-[AGENT_WORKFLOW](docs/AGENT_WORKFLOW.md) for task/commit controls.
-The user authorized one complete bootstrap cleanup/setup candidate as a
-coherent first commit, conditional on checks and review. The coordinator stages
-and commits it; future commits require separate explicit approval.
+Open Codex at the repository root and start with [AGENTS.md](AGENTS.md)
+and [STATUS](docs/STATUS.md). They carry the project rules, current
+milestone, and handoff across sessions and clones. Use
+[PLAN](docs/PLAN.md) for approved and proposed slices,
+[SOURCE_MAP](docs/SOURCE_MAP.md) to locate the pinned Frappe behavior
+owner, and [COMPATIBILITY](docs/COMPATIBILITY.md) for existing evidence.
+[AGENT_WORKFLOW](docs/AGENT_WORKFLOW.md) describes candidate verification
+and the required approval before each commit.
 
-The original bench remains untouched. Source artifacts are local; see
-[reference README](reference/README.md) for preservation instructions.
+From a fresh clone with Go 1.25 and Python 3, run the baseline checks:
+
+```sh
+go test ./...
+go vet ./...
+go -C tools/refcheck test ./...
+python3 -m unittest discover -s tools -p 'test_*.py'
+```
+
+PostgreSQL, Redis, Socket.IO, and the native Frappe oracle are used by
+specific integration checks. Tests that depend on disposable services
+and oracle captures skip until their fixture environment is supplied.
+Use the [local demo](#run-the-local-doctype-demo) and
+[realtime setup](realtime/README.md) for development. Restore the pinned
+reference and configure the isolated native oracle using the
+[reference setup](reference/README.md). Reference source, local runtime
+data, credentials, and oracle captures live outside Git.
+
+See [third-party notices](THIRD_PARTY_NOTICES.md) for the bundled
+Frappe-derived DocType definitions.
 
 ## Run the local DocType demo
 

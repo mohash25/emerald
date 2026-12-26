@@ -246,3 +246,9 @@ Delegated Share was committed as `bd01f36`. The
 the pinned cache behavior and the native concurrent revocation finding.
 Emerald now caches role membership and User Permissions in Redis and
 uses the approved PostgreSQL revision check to reject stale grants.
+
+The permission cache was committed as `26689a7`. The next Gate 1
+check replayed a committed role revocation with an open Socket.IO
+connection on both runtimes. Emerald applied the approved
+delivery-time check with the cache enabled. See
+[realtime revocation evidence](COMPATIBILITY.md#realtime-delivery-after-role-revocation).

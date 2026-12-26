@@ -65,10 +65,12 @@ results for the behavior check.
 
 Verify the frozen reference once per session before first source inspection;
 reuse that result unless the archive, lock or extracted source changes.
-Use python3 tools/check_reference.py. The approved native oracle may read the
-installed interpreter, dependencies and pinned Frappe checkout under
-/home/frappe/frappe-bench-v16. Keep its sites, processes and data under Emerald's
-.cache/reference and leave the original bench's sites, services and data alone.
+Use python3 tools/check_reference.py. On a fresh clone, restore the archive
+and configure the native runtime using reference/README.md. The approved
+native oracle may read the installed interpreter, dependencies and pinned
+Frappe checkout from the configured bench. Keep its sites, processes and
+data under Emerald's .cache/reference and leave the original bench's
+sites, services and data alone.
 The oracle is framework-only; source review is not runtime parity.
 Preserve unknown metadata, raw/effective distinctions, Frappe paths and patches.
 During development, verify model changes on a fresh site. Add compatibility

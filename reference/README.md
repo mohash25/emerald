@@ -11,33 +11,42 @@ updates to the original bench. Verify with:
 python3 tools/check_reference.py
 ```
 
-Keep reference/frappe.tar.gz in durable artifact storage when sharing the
-repository, or retain access to the exact commit. It contains tracked framework
-source and its notices, without sites, credentials or user databases.
+The archive contains tracked framework source and notices. Restore the
+archive from a trusted Frappe Git clone using these commands from the
+Emerald root:
 
-To restore from a trusted clone:
-git -C /path/to/frappe archive --format=tar.gz --output=/home/frappe/emerald/reference/frappe.tar.gz 8b19f8c8e334b48e14ecee7231a1a98774c2ebd5
-Then run python3 tools/check_reference.py --extract from the Emerald root.
+```sh
+frappe_checkout=/path/to/frappe
+frappe_commit=$(python3 -c 'import json; print(json.load(open("reference/frappe.lock.json"))["framework"]["commit"])')
+git -C "$frappe_checkout" archive --format=tar.gz \
+  --output="$PWD/reference/frappe.tar.gz" "$frappe_commit"
+python3 tools/check_reference.py --extract
+```
 
 The archive must match its locked hash. Git archive tooling differences may
-affect compressed bytes; retain the captured archive instead of changing its
-hash casually. Investigate tooling and commit/tree identity if reproduction
-differs. Source repinning requires a separate review.
+affect compressed bytes. Git 2.43.0 reproduced the current locked archive.
+If your tooling produces different bytes, obtain the exact verified archive
+from the maintainer or investigate the tool and commit/tree identity.
+Source repinning requires a separate review.
 
 This freezes source only. Dependency manifest hashes describe source inputs.
 Go/PostgreSQL and runtime choices are tracked in the design documents.
 
 ## M1-B native reference
 
-Run from the repository root as an unprivileged user with access to the installed
-Frappe environment. The launcher uses the existing Frappe interpreter and
-checkout under `/home/frappe/frappe-bench-v16`, PostgreSQL 16 tools under
-`/usr/lib/postgresql/16/bin` and `/usr/bin/redis-server`.
+Run from the repository root as an unprivileged Linux user. Use a prepared
+Frappe v16 bench with `env/bin/python`, installed dependencies, and a
+clean `apps/frappe` checkout at the locked commit. The source archive
+alone supports source inspection. The native oracle also needs
+PostgreSQL 16 tools, `/usr/bin/redis-server`, and local socket access.
+Set the following paths if your machine differs from the defaults
+`/home/frappe/frappe-bench-v16` and `/usr/lib/postgresql/16/bin`.
+Use the same paths for the lifetime of an oracle runtime.
 
 ```sh
+export EMERALD_REFERENCE_BENCH=/path/to/frappe-bench-v16
+export EMERALD_REFERENCE_PG_BIN=/usr/lib/postgresql/16/bin
 python3 tools/reference.py up
-python3 tools/reference.py check
-python3 tools/reference.py reset
 python3 tools/reference.py check
 python3 tools/reference.py down
 ```
