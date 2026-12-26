@@ -57,7 +57,8 @@ CREATE TABLE IF NOT EXISTS "tabSessions" (
 	"lastupdate" timestamptz NOT NULL,
 	"expires_at" timestamptz NOT NULL
 );
-CREATE INDEX IF NOT EXISTS "tabSessions_expires_at_idx" ON "tabSessions" ("expires_at")`); err != nil {
+CREATE INDEX IF NOT EXISTS "tabSessions_expires_at_idx" ON "tabSessions" ("expires_at");
+CREATE INDEX IF NOT EXISTS "tabSessions_user_idx" ON "tabSessions" ("user")`); err != nil {
 		return nil, fmt.Errorf("bootstrap site sessions: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -66,18 +67,34 @@ CREATE INDEX IF NOT EXISTS "tabSessions_expires_at_idx" ON "tabSessions" ("expir
 	return &Store{db: db, lifetime: lifetime}, nil
 }
 
+// BoundTo verifies the auth boundary and session store use the same site database.
+func (store *Store) BoundTo(db *sql.DB) bool {
+	return store.db == db
+}
+
 // Start creates a fresh session after authentication. In the same
 // transaction, it revokes the previous session and prunes expired rows.
 func (store *Store) Start(ctx context.Context, actor, previousID string) (string, Grant, error) {
-	if strings.TrimSpace(actor) == "" || actor == "Guest" {
-		return "", Grant{}, errors.New("session requires an authenticated actor")
-	}
 	tx, err := store.db.BeginTx(ctx, nil)
 	if err != nil {
 		return "", Grant{}, fmt.Errorf("start session transaction: %w", err)
 	}
 	defer tx.Rollback()
+	id, grant, err := store.StartInTransaction(ctx, tx, actor, previousID)
+	if err != nil {
+		return "", Grant{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return "", Grant{}, fmt.Errorf("commit session: %w", err)
+	}
+	return id, grant, nil
+}
 
+// StartInTransaction starts a session while the authenticated User row remains locked.
+func (store *Store) StartInTransaction(ctx context.Context, tx *sql.Tx, actor, previousID string) (string, Grant, error) {
+	if strings.TrimSpace(actor) == "" || actor == "Guest" {
+		return "", Grant{}, errors.New("session requires an authenticated actor")
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM "tabSessions"
 WHERE "sid" = $1 OR "expires_at" <= statement_timestamp()`, hashID(previousID)); err != nil {
 		return "", Grant{}, fmt.Errorf("revoke previous and expired sessions: %w", err)
@@ -86,7 +103,7 @@ WHERE "sid" = $1 OR "expires_at" <= statement_timestamp()`, hashID(previousID));
 	id := rand.Text()
 	grant := Grant{Actor: actor, CSRFToken: rand.Text()}
 	// Use the database clock so independent web processes agree on expiry.
-	err = tx.QueryRowContext(ctx, `
+	err := tx.QueryRowContext(ctx, `
 INSERT INTO "tabSessions" ("sid", "user", "sessiondata", "lastupdate", "expires_at")
 VALUES ($1, $2, jsonb_build_object('csrf_token', $3::text), statement_timestamp(),
         statement_timestamp() + $4::bigint * interval '1 microsecond')
@@ -94,10 +111,13 @@ RETURNING "expires_at"`, hashID(id), actor, grant.CSRFToken, store.lifetime.Micr
 	if err != nil {
 		return "", Grant{}, fmt.Errorf("insert session: %w", err)
 	}
-	if err := tx.Commit(); err != nil {
-		return "", Grant{}, fmt.Errorf("commit session: %w", err)
-	}
 	return id, grant, nil
+}
+
+// RevokeUser removes the User's sessions in the transaction that disables the account.
+func RevokeUser(ctx context.Context, tx *sql.Tx, user string) error {
+	_, err := tx.ExecContext(ctx, `DELETE FROM "tabSessions" WHERE "user" = $1`, user)
+	return err
 }
 
 // Lookup resolves an active session on its configured site.

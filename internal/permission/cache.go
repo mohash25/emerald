@@ -9,6 +9,16 @@ import (
 const rolesHash = "roles"
 const userPermissionsHash = "user_permissions"
 
+// ReviseUser invalidates permission inputs alongside a saved User document.
+func (engine *Engine) ReviseUser(ctx context.Context, tx *sql.Tx, user string) error {
+	return revisePermissionCache(ctx, tx, user, true)
+}
+
+// EvictUser clears the committed User's superseded cache entries.
+func (engine *Engine) EvictUser(ctx context.Context, user string) {
+	engine.evictPermissionCache(ctx, user, true)
+}
+
 type cacheEntry[T any] struct {
 	Revision string `json:"revision"`
 	Values   []T    `json:"values"`

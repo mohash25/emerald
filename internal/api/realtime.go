@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	"emerald/internal/document"
@@ -61,6 +62,9 @@ func NewRealtimeHandler(resolve ResolveDocumentRequest) http.Handler {
 						return
 					}
 					reply["deliver"] = err == nil
+				}
+				if slices.Contains(access.ExcludedNames, query.Get("name")) {
+					reply["deliver"] = false
 				}
 				reply["actor"] = scope.Actor
 				reply["owner_only"] = access.OwnerOnly && !checkRecord

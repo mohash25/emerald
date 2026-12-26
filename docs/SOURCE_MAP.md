@@ -14,6 +14,8 @@ Navigation aids only; inspect imports and upstream tests before implementation.
 | Permissions | frappe/permissions.py |
 | Cache | frappe/utils/redis_wrapper.py; frappe/cache_manager.py |
 | Requests | frappe/app.py; frappe/auth.py; frappe/handler.py |
+| User lifecycle | frappe/core/doctype/user/user.json; user.py; frappe/core/doctype/has_role/has_role.json |
+| Credential storage and sessions | frappe/installer.py; frappe/database/postgres/database.py; frappe/utils/password.py; frappe/auth.py; frappe/sessions.py |
 | APIs | frappe/api/__init__.py; frappe/api/v1.py; frappe/api/v2.py |
 | Database/schema | frappe/database/; frappe/database/postgres/database.py; frappe/database/postgres/schema.py |
 | Sync/migrations | frappe/model/sync.py; frappe/migrate.py |
@@ -33,6 +35,8 @@ Add task-specific behavior notes with functions, edge cases, and tests.
 | Frappe owner | Emerald owner | What to trace |
 | --- | --- | --- |
 | `frappe/app.py`, `frappe/auth.py` | `internal/web/server.go`, demo auth adapter | Select the site and authenticate before dispatch. |
+| `frappe/auth.py`, `frappe/utils/password.py`, `frappe/installer.py` | `internal/auth/auth.go`, `internal/auth/password.go`, `internal/schema/site_users.go` | Resolve User credentials and lock the User while issuing a site session. Create reserved users and keep credential hashes in `__Auth`. |
+| `frappe/core/doctype/user/user.py`, `frappe/model/document.py` | `internal/core/doctype/user/user.go`, `internal/document/controller.go` | Validate Core User documents through regular saves. Commit session revocation with disable and publish permission revisions with User writes. |
 | `frappe/sessions.py` | `internal/session/sessions.go` | Start, resolve, rotate and revoke sessions in the selected site. |
 | `frappe/model/document.py`, `frappe/model/naming.py` | `internal/document/load_from_db.go`, `internal/document/naming.go`, `internal/document/notify_update.go` | Hydrate metadata-driven records, allocate names and notify after a successful write. |
 | `frappe/model/db_query.py`, `frappe/desk/search.py` | `internal/document/list.go`, `internal/document/links.go` | Apply access and field rules before paginating. |

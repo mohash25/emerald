@@ -9,10 +9,11 @@ import (
 
 // Reader binds document loading and permission evaluation to one site's database.
 type Reader struct {
-	site   string
-	db     *sql.DB
-	policy ReadPolicy
-	notify NotifyUpdate
+	site        string
+	db          *sql.DB
+	policy      ReadPolicy
+	notify      NotifyUpdate
+	controllers map[string]Controller
 }
 
 // Document is a Frappe document with native Go values, including a doctype,
@@ -22,11 +23,15 @@ type Document map[string]any
 
 // NewReader binds a trusted site database and read policy. DocTypes are
 // resolved from the database at read time.
-func NewReader(site string, db *sql.DB, policy ReadPolicy, notify NotifyUpdate) (*Reader, error) {
+func NewReader(site string, db *sql.DB, policy ReadPolicy, notify NotifyUpdate, controllers ...Controller) (*Reader, error) {
 	if strings.TrimSpace(site) == "" || db == nil || policy == nil {
 		return nil, &ReadError{Site: site, Cause: ErrReaderUnavailable}
 	}
-	return &Reader{site: site, db: db, policy: policy, notify: notify}, nil
+	registry := make(map[string]Controller, len(controllers))
+	for _, controller := range controllers {
+		registry[controller.DocType()] = controller
+	}
+	return &Reader{site: site, db: db, policy: policy, notify: notify, controllers: registry}, nil
 }
 
 // GetDoc loads a complete document for trusted server code. Use Read at

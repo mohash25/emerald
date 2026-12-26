@@ -52,6 +52,16 @@ func (restrictions RecordRestrictions) appendPredicates(conditions []string, arg
 // appendPredicates groups the normal visibility predicates before OR-ing in
 // explicit shares. Callers still AND the result with their search conditions.
 func (access ListAccess) appendPredicates(args []any, actor string) ([]string, []any, error) {
+	conditions, args, err := access.visibilityPredicates(args, actor)
+	if err == nil && len(access.ExcludedNames) > 0 {
+		args = append(args, access.ExcludedNames)
+		conditions = append(conditions, fmt.Sprintf(`NOT ("name" = ANY($%d::text[]))`, len(args)))
+	}
+	return conditions, args, err
+}
+
+// visibilityPredicates builds the ordinary record and share predicates.
+func (access ListAccess) visibilityPredicates(args []any, actor string) ([]string, []any, error) {
 	if access.SharedOnly {
 		// With no ordinary query grant, only documents named by a share
 		// enter the result set.

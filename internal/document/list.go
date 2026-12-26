@@ -30,8 +30,9 @@ type ListAccess struct {
 	Restrictions RecordRestrictions
 
 	// SharedNames adds named read shares to the regular query scope.
-	SharedNames []string
-	SharedOnly  bool
+	SharedNames   []string
+	SharedOnly    bool
+	ExcludedNames []string
 }
 
 // ListPolicy evaluates query access independently of named-record reads.
@@ -198,7 +199,7 @@ func listColumns(meta metadata.StoredDocType, access ListAccess, fields []string
 	allowed := map[string]bool{"name": true, "owner": true, "creation": true, "modified": true, "modified_by": true, "docstatus": true, "idx": true}
 	for _, field := range meta.Fields {
 		if !field.IsTable() && !field.IsLayout() {
-			allowed[field.Name] = levels[field.PermLevel] && !field.Virtual && !field.Masked &&
+			allowed[field.Name] = levels[field.PermLevel] && !field.Virtual && !field.Masked && field.Type != "Password" &&
 				(access.SelectFields == nil || slices.Contains(access.SelectFields, field.Name))
 		}
 	}

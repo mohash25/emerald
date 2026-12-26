@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -20,6 +21,10 @@ var (
 	ErrMandatoryField = errors.New("required document field is missing")
 	// ErrInvalidSelect identifies a nonempty value absent from a Select field's options.
 	ErrInvalidSelect = errors.New("invalid document select value")
+	// ErrDuplicateName identifies an existing record with the controller's chosen name.
+	ErrDuplicateName = errors.New("document name already exists")
+	// ErrValidation identifies a rejected DocType lifecycle rule.
+	ErrValidation = errors.New("document validation failed")
 )
 
 // CreateAccess grants permission to create a record. Level zero is implicit.
@@ -98,11 +103,16 @@ func (creator *Creator) insert(ctx context.Context, actor, doctype string, input
 	if !access.Allowed {
 		return nil, ErrCreatePermissionDenied
 	}
+	input = maps.Clone(input)
+	hooks, err := creator.reader.prepareSave(ctx, tx, doctype, nil, access.PermLevels, input)
+	if err != nil {
+		return nil, err
+	}
 	properties, err := metadata.LoadInsertProperties(ctx, tx, doctype)
 	if err != nil {
 		return nil, err
 	}
-	if properties.Autoname != "" && properties.Autoname != "hash" {
+	if hooks.Name == "" && properties.Autoname != "" && properties.Autoname != "hash" {
 		return nil, fmt.Errorf("%w: naming rule %q", ErrUnsupportedDocType, properties.Autoname)
 	}
 
@@ -110,7 +120,7 @@ func (creator *Creator) insert(ctx context.Context, actor, doctype string, input
 	if err != nil {
 		return nil, err
 	}
-	doc, err := insertDocument(ctx, tx, meta, actor, columns, values, nil)
+	doc, err := insertDocument(ctx, tx, meta, actor, columns, values, nil, hooks.Name)
 	if err != nil {
 		return nil, err
 	}
@@ -132,6 +142,11 @@ func (creator *Creator) insert(ctx context.Context, actor, doctype string, input
 	if err := validateLinks(ctx, tx, meta, doc, children); err != nil {
 		return nil, err
 	}
+	if hooks.AfterSave != nil {
+		if err := hooks.AfterSave(doc); err != nil {
+			return nil, err
+		}
+	}
 	visible, err := creator.reader.applyReadPermissions(ctx, tx, actor, doc, meta, children)
 	if errors.Is(err, ErrPermissionDenied) {
 		visible = Document{"doctype": doc["doctype"], "name": doc["name"]}
@@ -141,12 +156,15 @@ func (creator *Creator) insert(ctx context.Context, actor, doctype string, input
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
+	if hooks.AfterCommit != nil {
+		hooks.AfterCommit()
+	}
 	creator.reader.notifyUpdate(ctx, actor, doc, properties.ReadOnly)
 	return visible, nil
 }
 
-// insertDocument inserts a parent or child row, allocating a fresh hash name on collision.
-func insertDocument(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType, actor string, columns []string, values []any, link *childLink) (Document, error) {
+// insertDocument honors a controller name or allocates a fresh hash name on collision.
+func insertDocument(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType, actor string, columns []string, values []any, link *childLink, name string) (Document, error) {
 	columnNames := []string{`"name"`, `"owner"`, `"modified_by"`, `"creation"`, `"modified"`}
 	const utcNow = "CURRENT_TIMESTAMP AT TIME ZONE 'UTC'"
 	bindings := []string{"$1", "$2", "$2", utcNow, utcNow}
@@ -164,13 +182,19 @@ func insertDocument(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType
 	query := "INSERT INTO " + meta.Table + " (" + strings.Join(columnNames, ", ") + ") VALUES (" +
 		strings.Join(bindings, ", ") + `) ON CONFLICT ("name") DO NOTHING RETURNING *`
 	for range 3 {
-		args[0] = NewHashName()
+		args[0] = name
+		if name == "" {
+			args[0] = NewHashName()
+		}
 		rows, err := queryDocuments(ctx, tx, meta.Name, query, args...)
 		if err != nil {
 			return nil, fmt.Errorf("insert document: %w", err)
 		}
 		if len(rows) == 1 {
 			return rows[0], nil
+		}
+		if name != "" {
+			return nil, ErrDuplicateName
 		}
 	}
 	return nil, errors.New("could not allocate document name")

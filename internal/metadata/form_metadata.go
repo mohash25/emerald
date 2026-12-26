@@ -50,17 +50,19 @@ type FormChild struct {
 // FormField contains a DocField's supported presentation and input properties.
 type FormField struct {
 	FormChild
-	FieldName   string `json:"fieldname"`
-	FieldType   string `json:"fieldtype"`
-	Label       string `json:"label"`
-	Description string `json:"description,omitempty"`
-	Options     string `json:"options,omitempty"`
-	Required    int    `json:"reqd"`
-	ReadOnly    int    `json:"read_only"`
-	Hidden      int    `json:"hidden"`
-	InListView  int    `json:"in_list_view"`
-	PermLevel   int    `json:"permlevel"`
-	Mask        int    `json:"mask"`
+	FieldName   string          `json:"fieldname"`
+	FieldType   string          `json:"fieldtype"`
+	Label       string          `json:"label"`
+	Description string          `json:"description,omitempty"`
+	Options     string          `json:"options,omitempty"`
+	Default     json.RawMessage `json:"default,omitempty"`
+	Required    int             `json:"reqd"`
+	ReadOnly    int             `json:"read_only"`
+	SetOnlyOnce int             `json:"set_only_once,omitempty"`
+	Hidden      int             `json:"hidden"`
+	InListView  int             `json:"in_list_view"`
+	PermLevel   int             `json:"permlevel"`
+	Mask        int             `json:"mask"`
 }
 
 // FormPermission describes the base role entries used as form metadata.

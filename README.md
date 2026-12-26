@@ -57,7 +57,10 @@ demo_pid=$!
 ```
 
 Open [Emerald Desk](http://127.0.0.1:8080/desk) and sign in as
-`demo@example.test` with the value of `EMERALD_DEMO_TOKEN`. Choose Demo Task
+`Administrator` with the value of `EMERALD_DEMO_TOKEN`. Emerald uses
+that value to set the initial password on a fresh site. Use the stored
+password on later restarts.
+Choose Demo Task
 or Demo Note, fill out the generated form, and select **Create record**. The
 result opens at a record URL you can reload or bookmark. You can also open an
 existing record by its ID.
@@ -67,22 +70,24 @@ add fields and choose their types, then select **Create DocType**. Desk opens
 the generated form immediately. Create a record there and use its URL to reopen
 it. Custom DocTypes and records stay in the demo database across restarts.
 
-To try stored permissions, also set a separate `EMERALD_DEMO_READER_TOKEN`
-before starting the demo. As `demo@example.test`, create a Demo Task and
-keep its URL. In **Role Permissions**, choose `purchaser@example.test`,
-a role such as `Purchasing User`, and **Demo Task**. Load the settings,
-assign the role, enable **Read records and lists**, and save. In a private
-window, sign in as `purchaser@example.test` with the reader token and open
-the saved URL. Clear Read and Select as the administrator, then reload
-the reader's tab to verify revocation.
+To try managed users, first create a Demo Task and keep its URL. In
+**Role Permissions**, select `Administrator`, enter a role such as
+`Task Reader`, and choose **Demo Task**. Enable **Read records and lists**
+and save the rule. In **User**, create a record with an email, first
+name, initial password, and the `Task Reader` role. Open the saved task
+in a private browser window and sign in with the new user's email and
+password. Edit the User from the administrator window and clear
+**Enabled**. The private window's existing session loses access.
 
 Set `EMERALD_CACHE_REDIS_URL` to enable the Redis permission cache, for
 example `redis://127.0.0.1:6379/0`. The demo configures this connection
 independently of realtime. Permission checks read PostgreSQL whenever
 the cache is unavailable.
 
-Use your own PostgreSQL DSN if you connect over TCP. To try the same workflow
-through the API, create a record in the same shell once the server starts.
+Use your own PostgreSQL DSN if you connect over TCP. The following bearer
+examples use the earlier two-account fixture mode. Set a separate
+`EMERALD_DEMO_READER_TOKEN` before starting the demo to run that mode.
+For managed users, use the [cookie session example](#try-the-cookie-session).
 
 ```sh
 curl -fsS http://127.0.0.1:8080/api/resource/Demo%20Task \
@@ -122,8 +127,9 @@ curl -fsS 'http://127.0.0.1:8080/api/method/frappe.desk.form.load.getdoctype?doc
 
 ### Try the cookie session
 
-While the demo is running, sign in as the demo user. Use the demo token
-as the password. The session lives in the site's PostgreSQL database. The
+While the managed-user demo is running, sign in as Administrator. Use
+the configured initial password on a fresh site. The session lives in
+the site's PostgreSQL database. The
 same cookie works after restarting the demo against that database until the
 session expires or you log out.
 
@@ -131,7 +137,7 @@ session expires or you log out.
 login_state=$(mktemp -d)
 curl -fsS http://127.0.0.1:8080/api/method/login \
   -c "$login_state/cookies" -D "$login_state/headers" \
-  --data-urlencode 'usr=demo@example.test' \
+  --data-urlencode 'usr=Administrator' \
   --data-urlencode "pwd=$EMERALD_DEMO_TOKEN"
 csrf=$(awk 'tolower($1) == "x-frappe-csrf-token:" { sub(/\r$/, "", $2); print $2 }' "$login_state/headers")
 

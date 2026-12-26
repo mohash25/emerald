@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"time"
 
+	"emerald/internal/auth"
+	"emerald/internal/core/doctype/user"
 	"emerald/internal/document"
 	"emerald/internal/permission"
 	"emerald/internal/realtime"
@@ -32,30 +34,55 @@ func buildDemo(ctx context.Context, db *sql.DB, site, token, readerToken string,
 
 // buildDemoWithCache synchronizes the site and wires its authentication, permissions, and Desk.
 func buildDemoWithCache(ctx context.Context, db *sql.DB, site, token, readerToken string, bridge *realtime.Bridge, client *redis.Client, definitions ...[]byte) (http.Handler, error) {
+	return buildSite(ctx, db, site, token, readerToken, false, bridge, client, definitions...)
+}
+
+// buildSite installs the managed User login for regular runs and retains fixture credentials for existing demo tests.
+func buildSite(ctx context.Context, db *sql.DB, site, token, readerToken string, managed bool, bridge *realtime.Bridge, client *redis.Client, definitions ...[]byte) (http.Handler, error) {
 	if token == "" || len(definitions) == 0 {
-		return nil, errors.New("the demo requires a bearer token and at least one DocType definition")
+		return nil, errors.New("the demo requires an administrator credential and at least one DocType definition")
+	}
+	if managed && len(token) > auth.MaxPasswordBytes {
+		return nil, errors.New("administrator credential exceeds the password size limit")
 	}
 	syncer, err := schema.NewSynchronizer(site, db)
 	if err != nil {
 		return nil, err
 	}
 	var permissions *permission.Engine
-	if readerToken != "" {
+	adminActor := demoActor
+	var controllers []document.Controller
+	if managed {
+		adminActor = "Administrator"
+	}
+	if managed || readerToken != "" {
 		if readerToken == token {
 			return nil, errors.New("the permission demo requires a separate reader token")
 		}
 		if err := syncer.BootstrapPermissions(ctx); err != nil {
 			return nil, err
 		}
-		if _, err := db.ExecContext(ctx, `
+		if managed {
+			hash, err := auth.HashPassword(token)
+			if err != nil {
+				return nil, err
+			}
+			if err := syncer.BootstrapSiteUsers(ctx, hash); err != nil {
+				return nil, err
+			}
+		} else if _, err := db.ExecContext(ctx, `
 			INSERT INTO "tabUser" (name, email) VALUES ($1, $1), ($2, $2)
 			ON CONFLICT (name) DO NOTHING
 		`, demoActor, demoReader); err != nil {
 			return nil, err
 		}
-		permissions, err = permission.NewCachedEngine(ctx, site, db, demoActor, client)
+		permissions, err = permission.NewCachedEngine(ctx, site, db, adminActor, client)
 		if err != nil {
 			return nil, err
+		}
+		if managed {
+			permissions.EnableUserDocuments()
+			controllers = []document.Controller{user.Controller{Permissions: permissions}}
 		}
 	}
 	for _, definition := range definitions {
@@ -68,12 +95,19 @@ func buildDemoWithCache(ctx context.Context, db *sql.DB, site, token, readerToke
 	if err != nil {
 		return nil, err
 	}
-	browser := &demoBrowserSessions{site: site, token: token, readerToken: readerToken, store: store}
+	browser := &demoBrowserSessions{site: site, token: token, readerToken: readerToken, administrator: adminActor, store: store}
+	if managed {
+		browser.logins, err = auth.NewLoginManager(db, store)
+		if err != nil {
+			return nil, err
+		}
+	}
 	router, err := web.NewServer(map[string]web.Site{
 		site: {
 			Database:    db,
 			Realtime:    bridge,
 			Permissions: permissions,
+			Controllers: controllers,
 			ReadPolicy: func(_ context.Context, _ *sql.Tx, _, actor string, doc document.Document) (document.ReadAccess, error) {
 				return document.ReadAccess{Allowed: doc["owner"] == actor}, nil
 			},
@@ -93,7 +127,7 @@ func buildDemoWithCache(ctx context.Context, db *sql.DB, site, token, readerToke
 				return actor == demoActor, nil
 			},
 			AuthorPolicy: func(_ context.Context, _ *sql.Tx, _, actor string) (bool, error) {
-				return actor == demoActor, nil
+				return actor == adminActor, nil
 			},
 		},
 	}, browser.authenticate)

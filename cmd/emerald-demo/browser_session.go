@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"emerald/internal/api"
+	"emerald/internal/auth"
+	"emerald/internal/document"
 	"emerald/internal/session"
 )
 
@@ -19,10 +21,12 @@ const (
 )
 
 type demoBrowserSessions struct {
-	site        string
-	token       string
-	readerToken string
-	store       *session.Store
+	site          string
+	token         string
+	readerToken   string
+	administrator string
+	store         *session.Store
+	logins        *auth.LoginManager
 }
 
 // routes installs the demo login, logout, session identity, and Desk routes before delegating framework requests.
@@ -46,14 +50,18 @@ func (browser *demoBrowserSessions) authenticate(r *http.Request, site string) (
 		return "", api.ErrUnknownSite
 	}
 	grant, err := browser.requestGrant(r)
+	if browser.logins != nil && errors.Is(err, api.ErrSessionExpired) && strings.HasPrefix(r.URL.Path, "/api/resource/") {
+		// A stale Frappe cookie becomes Guest for resource authorization.
+		return "", document.ErrPermissionDenied
+	}
 	return grant.Actor, err
 }
 
 // requestGrant resolves a trusted actor and validates CSRF for cookie-authenticated mutations.
 func (browser *demoBrowserSessions) requestGrant(r *http.Request) (session.Grant, error) {
 	if supplied := r.Header.Get("Authorization"); supplied != "" {
-		if subtle.ConstantTimeCompare([]byte(supplied), []byte("Bearer "+browser.token)) == 1 {
-			return session.Grant{Actor: demoActor}, nil
+		if browser.logins == nil && subtle.ConstantTimeCompare([]byte(supplied), []byte("Bearer "+browser.token)) == 1 {
+			return session.Grant{Actor: browser.administrator}, nil
 		}
 		if browser.readerToken != "" && subtle.ConstantTimeCompare([]byte(supplied), []byte("Bearer "+browser.readerToken)) == 1 {
 			return session.Grant{Actor: demoReader}, nil
@@ -88,17 +96,12 @@ func (browser *demoBrowserSessions) login(w http.ResponseWriter, r *http.Request
 		writeSessionJSON(w, http.StatusBadRequest, map[string]string{"exc_type": "ValidationError"})
 		return
 	}
-	token := browser.token
-	if user == demoReader {
-		token = browser.readerToken
-	}
-	if token == "" || (user != demoActor && user != demoReader) ||
-		subtle.ConstantTimeCompare([]byte(password), []byte(token)) != 1 {
+	id, grant, fullName, err := browser.startSession(r, user, password)
+	if errors.Is(err, auth.ErrLoginDenied) {
 		writeSessionJSON(w, http.StatusUnauthorized, map[string]string{"exc_type": "AuthenticationError"})
 		return
 	}
 
-	id, grant, err := browser.store.Start(r.Context(), user, sessionID(r))
 	if err != nil {
 		writeSessionStoreError(w)
 		return
@@ -108,9 +111,30 @@ func (browser *demoBrowserSessions) login(w http.ResponseWriter, r *http.Request
 		HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode,
 	})
 	w.Header().Set(demoCSRFHeader, grant.CSRFToken)
+	homePage := "desk"
+	if browser.logins != nil {
+		homePage = "/desk"
+	}
 	writeSessionJSON(w, http.StatusOK, map[string]string{
-		"message": "Logged In", "home_page": "desk", "full_name": "Emerald Demo",
+		"message": "Logged In", "home_page": homePage, "full_name": fullName,
 	})
+}
+
+// startSession authenticates managed logins or the legacy loopback test fixtures.
+func (browser *demoBrowserSessions) startSession(r *http.Request, user, password string) (string, session.Grant, string, error) {
+	if browser.logins != nil {
+		return browser.logins.Login(r.Context(), user, password, sessionID(r))
+	}
+	token := browser.token
+	if user == demoReader {
+		token = browser.readerToken
+	}
+	if token == "" || (user != demoActor && user != demoReader) ||
+		subtle.ConstantTimeCompare([]byte(password), []byte(token)) != 1 {
+		return "", session.Grant{}, "", auth.ErrLoginDenied
+	}
+	id, grant, err := browser.store.Start(r.Context(), user, sessionID(r))
+	return id, grant, "Emerald Demo", err
 }
 
 // loggedUser returns the signed-in actor and refreshes the browser's copy of the CSRF token.

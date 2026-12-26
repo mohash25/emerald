@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -73,8 +74,13 @@ func (reader *Reader) Update(ctx context.Context, actor, doctype, name string, p
 	if err != nil {
 		return nil, err
 	}
-	if properties.Autoname != "" && properties.Autoname != "hash" {
+	if reader.controllers[doctype] == nil && properties.Autoname != "" && properties.Autoname != "hash" {
 		return nil, ErrUnsupportedDocType
+	}
+	input = maps.Clone(input)
+	hooks, err := reader.prepareSave(ctx, tx, doctype, current, access.PermLevels, input)
+	if err != nil {
+		return nil, err
 	}
 	updated, err := saveDocumentFields(ctx, tx, meta, properties, current, access, actor, name, input)
 	if err != nil {
@@ -98,6 +104,11 @@ func (reader *Reader) Update(ctx context.Context, actor, doctype, name string, p
 	if err := validateLinks(ctx, tx, meta, updated, children); err != nil {
 		return nil, err
 	}
+	if hooks.AfterSave != nil {
+		if err := hooks.AfterSave(updated); err != nil {
+			return nil, err
+		}
+	}
 	visible, err := reader.applyReadPermissions(ctx, tx, actor, updated, meta, children)
 	if errors.Is(err, ErrPermissionDenied) {
 		visible = Document{"doctype": doctype, "name": name}
@@ -106,6 +117,9 @@ func (reader *Reader) Update(ctx context.Context, actor, doctype, name string, p
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
+	}
+	if hooks.AfterCommit != nil {
+		hooks.AfterCommit()
 	}
 	reader.notifyUpdate(ctx, actor, updated, properties.ReadOnly)
 	return visible, nil

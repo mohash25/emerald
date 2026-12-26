@@ -88,6 +88,19 @@ func (syncer *Synchronizer) BootstrapPermissions(ctx context.Context) error {
 	`); err != nil {
 		return fmt.Errorf("initialize permission cache revisions: %w", err)
 	}
+	// Frappe's installer creates __Auth separately from the DocType tables.
+	if _, err := tx.ExecContext(ctx, `
+		CREATE TABLE IF NOT EXISTS "__Auth" (
+			doctype varchar(140) NOT NULL,
+			name varchar(255) NOT NULL,
+			fieldname varchar(140) NOT NULL,
+			password text NOT NULL,
+			encrypted integer NOT NULL DEFAULT 0,
+			PRIMARY KEY (doctype, name, fieldname)
+		)
+	`); err != nil {
+		return fmt.Errorf("initialize site credentials: %w", err)
+	}
 	return tx.Commit()
 }
 

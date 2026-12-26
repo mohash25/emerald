@@ -252,3 +252,12 @@ check replayed a committed role revocation with an open Socket.IO
 connection on both runtimes. Emerald applied the approved
 delivery-time check with the cache enabled. See
 [realtime revocation evidence](COMPATIBILITY.md#realtime-delivery-after-role-revocation).
+
+Gate 1 remains active. The
+[site-managed User plan](PLAN.md#gate-1-site-managed-users-and-session-revocation)
+records the source trace and two-site native results for User creation,
+password login, and session revocation. The managed loopback site now
+supports that flow, including the approved atomic disable and session
+revocation. See [Emerald replay evidence](COMPATIBILITY.md#emerald-managed-user-and-session-revocation)
+for PostgreSQL, Redis, race detector, and Chrome results. The remaining
+password and session policies are still open in Gate 1.

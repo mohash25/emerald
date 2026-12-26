@@ -32,6 +32,7 @@ type Site struct {
 	FormPolicy   metadata.FormPolicy
 	Permissions  *permission.Engine
 	AuthorPolicy schema.AuthorPolicy
+	Controllers  []document.Controller
 }
 
 // AuthenticateRequest establishes the actor for a request on the selected
@@ -73,7 +74,7 @@ func NewServer(sites map[string]Site, authenticate AuthenticateRequest) (*gin.En
 		if config.Realtime != nil {
 			notify = config.Realtime.DocumentNotifier(site, config.ListPolicy != nil)
 		}
-		reader, err := document.NewReader(site, config.Database, config.ReadPolicy, notify)
+		reader, err := document.NewReader(site, config.Database, config.ReadPolicy, notify, config.Controllers...)
 		if err != nil {
 			return nil, err
 		}

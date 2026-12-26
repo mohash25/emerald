@@ -121,7 +121,8 @@ func parseDocTypeDefinition(data []byte, builtIn bool) (definition, error) {
 			field.Length != 0 || isConfigured(field.Precision) || (!builtIn && isConfigured(field.Default)) {
 			return definition{}, fmt.Errorf("%w: options on field %q", ErrUnsupportedSchema, field.Name)
 		}
-		if storedField.IsLayout() || (field.Type == "Table" && !result.child && field.Options != "") {
+		if storedField.IsLayout() || (field.Type == "Table" && !result.child && field.Options != "") ||
+			(builtIn && header.Name == "User" && field.Name == "new_password" && field.Type == "Password") {
 			continue
 		}
 		if field.Type == "Link" && strings.TrimSpace(field.Options) == "" {

@@ -27,6 +27,7 @@ type Engine struct {
 	site, administrator string
 	db                  *sql.DB
 	cache               *cache.RedisWrapper
+	userDocuments       bool
 }
 
 // NewCachedEngine enables Redis for the same database used to check permissions.
@@ -62,6 +63,22 @@ func (engine *Engine) CanManage(actor string) bool {
 	return actor == engine.administrator
 }
 
+// EnableUserDocuments enables the User save policies after the site wires its controller.
+func (engine *Engine) EnableUserDocuments() {
+	engine.userDocuments = true
+}
+
+// protectedUser applies the User controller's reserved-user access rule.
+func (engine *Engine) protectedUser(actor string, doc document.Document) bool {
+	return engine.userDocuments && doc["doctype"] == "User" && actor != engine.administrator &&
+		(doc["name"] == "Administrator" || doc["name"] == "Guest")
+}
+
+// managedUserDocument reports whether normal User authoring is configured on this site.
+func (engine *Engine) managedUserDocument(doctype string) bool {
+	return engine.userDocuments && doctype == "User"
+}
+
 // validIdentity rejects Guest and identity strings outside the site's supported shape.
 func validIdentity(value string) bool {
 	return value != "" && value != "Guest" && strings.TrimSpace(value) == value &&
@@ -70,6 +87,9 @@ func validIdentity(value string) bool {
 
 // Read evaluates Read on the loaded record. Select alone permits queries.
 func (engine *Engine) Read(ctx context.Context, tx *sql.Tx, site, actor string, doc document.Document) (document.ReadAccess, error) {
+	if engine.protectedUser(actor, doc) {
+		return document.ReadAccess{}, nil
+	}
 	doctype, _ := doc["doctype"].(string)
 	grant, err := engine.resolveForSite(ctx, tx, site, actor, doctype)
 	if err != nil {
@@ -90,7 +110,10 @@ func (engine *Engine) LinkList(ctx context.Context, tx *sql.Tx, site, actor, doc
 }
 
 // list combines role access, linked-record restrictions, and named shares for list and Link queries.
-func (engine *Engine) list(ctx context.Context, tx *sql.Tx, site, actor, doctype, reference string) (document.ListAccess, error) {
+func (engine *Engine) list(ctx context.Context, tx *sql.Tx, site, actor, doctype, reference string) (access document.ListAccess, err error) {
+	if engine.managedUserDocument(doctype) && actor != engine.administrator {
+		defer func() { access.ExcludedNames = []string{"Administrator", "Guest"} }()
+	}
 	if doctype == "DocType" || doctype == "DocField" {
 		return document.ListAccess{}, document.ErrUnsupportedDocType
 	}
@@ -108,7 +131,7 @@ func (engine *Engine) list(ctx context.Context, tx *sql.Tx, site, actor, doctype
 	if err != nil {
 		return document.ListAccess{}, err
 	}
-	access := document.ListAccess{Allowed: true, OwnerOnly: !grant.readAll, PermLevels: grant.readLevels, Restrictions: restrictions}
+	access = document.ListAccess{Allowed: true, OwnerOnly: !grant.readAll, PermLevels: grant.readLevels, Restrictions: restrictions}
 	if !grant.read {
 		access.OwnerOnly = !grant.selectAll
 		access.SelectFields, err = metadata.LoadSelectFieldNames(ctx, tx, doctype)
@@ -130,7 +153,7 @@ func (engine *Engine) Form(ctx context.Context, tx *sql.Tx, site, actor, doctype
 
 // FormFieldAccess returns the actor's write levels in the form snapshot.
 func (engine *Engine) FormFieldAccess(ctx context.Context, tx *sql.Tx, site, actor, doctype string) (bool, []int, error) {
-	if core.IsPermissionDocType(doctype) {
+	if core.IsPermissionDocType(doctype) && !engine.managedUserDocument(doctype) {
 		return false, nil, nil
 	}
 	grant, err := engine.resolveForSite(ctx, tx, site, actor, doctype)
@@ -146,7 +169,7 @@ func (engine *Engine) FormFieldAccess(ctx context.Context, tx *sql.Tx, site, act
 
 // Create evaluates the DocType grant before a record exists.
 func (engine *Engine) Create(ctx context.Context, tx *sql.Tx, site, actor, doctype string) (document.CreateAccess, error) {
-	if core.IsPermissionDocType(doctype) {
+	if core.IsPermissionDocType(doctype) && !engine.managedUserDocument(doctype) {
 		return document.CreateAccess{}, nil
 	}
 	grant, err := engine.resolveForSite(ctx, tx, site, actor, doctype)
@@ -160,7 +183,7 @@ func (engine *Engine) Create(ctx context.Context, tx *sql.Tx, site, actor, docty
 // Update evaluates Write using the saved owner in the caller's transaction.
 func (engine *Engine) Update(ctx context.Context, tx *sql.Tx, site, actor string, doc document.Document) (document.UpdateAccess, error) {
 	doctype, _ := doc["doctype"].(string)
-	if core.IsPermissionDocType(doctype) {
+	if (core.IsPermissionDocType(doctype) && !engine.managedUserDocument(doctype)) || engine.protectedUser(actor, doc) {
 		return document.UpdateAccess{}, nil
 	}
 	grant, err := engine.resolveForSite(ctx, tx, site, actor, doctype)

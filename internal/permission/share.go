@@ -127,7 +127,8 @@ func (engine *Engine) documentShareInfo(ctx context.Context, actor, doctype, nam
 	if !validIdentity(actor) {
 		return info, ErrDenied
 	}
-	if !validIdentity(doctype) || !validIdentity(name) || core.IsPermissionDocType(doctype) {
+	if !validIdentity(doctype) || !validIdentity(name) ||
+		(core.IsPermissionDocType(doctype) && !(forDesk && engine.managedUserDocument(doctype))) {
 		return info, ErrInvalid
 	}
 	tx, err := engine.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true, Isolation: sql.LevelRepeatableRead})
@@ -138,6 +139,9 @@ func (engine *Engine) documentShareInfo(ctx context.Context, actor, doctype, nam
 	doc, err := document.GetDocInTransaction(ctx, tx, doctype, name, false)
 	if err != nil {
 		return info, err
+	}
+	if engine.protectedUser(actor, doc) {
+		return info, document.ErrPermissionDenied
 	}
 	grant, err := engine.resolve(ctx, tx, actor, doctype)
 	if err != nil {
@@ -174,6 +178,11 @@ func (engine *Engine) documentShareInfo(ctx context.Context, actor, doctype, nam
 				}
 			}
 		}
+	}
+	if engine.managedUserDocument(doctype) {
+		info.Permissions["share"] = 0
+		info.Permissions["delete"] = 0
+		return info, tx.Commit()
 	}
 	info.Shared, err = postgres.QueryRows(ctx, tx, "DocShare", `
 		SELECT * FROM "tabDocShare" WHERE share_doctype = $1 AND share_name = $2

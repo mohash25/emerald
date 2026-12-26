@@ -79,7 +79,7 @@ func writeResourceError(w http.ResponseWriter, err error) {
 	case errors.Is(err, document.ErrPermissionDenied), errors.Is(err, document.ErrWritePermissionDenied), errors.Is(err, document.ErrCreatePermissionDenied),
 		errors.Is(err, metadata.ErrFormPermissionDenied), errors.Is(err, schema.ErrAuthoringDenied), errors.Is(err, permission.ErrDenied):
 		status, kind = http.StatusForbidden, "PermissionError"
-	case errors.Is(err, schema.ErrDocTypeExists):
+	case errors.Is(err, schema.ErrDocTypeExists), errors.Is(err, document.ErrDuplicateName):
 		status, kind = http.StatusConflict, "DuplicateEntryError"
 	case errors.Is(err, schema.ErrRepeatedField):
 		status, kind = http.StatusExpectationFailed, "UniqueFieldnameError"
@@ -91,7 +91,7 @@ func writeResourceError(w http.ResponseWriter, err error) {
 		status, kind = http.StatusExpectationFailed, "LinkExistsError"
 	case errors.Is(err, document.ErrInvalidLink):
 		status, kind = http.StatusExpectationFailed, "LinkValidationError"
-	case errors.Is(err, document.ErrInvalidSelect), errors.Is(err, schema.ErrInvalidTableTarget), errors.Is(err, schema.ErrInvalidLinkTarget):
+	case errors.Is(err, document.ErrValidation), errors.Is(err, document.ErrInvalidSelect), errors.Is(err, schema.ErrInvalidTableTarget), errors.Is(err, schema.ErrInvalidLinkTarget):
 		status, kind = http.StatusExpectationFailed, "ValidationError"
 	case errors.Is(err, document.ErrInvalidRequest), errors.Is(err, metadata.ErrInvalidFormRequest), errors.Is(err, schema.ErrInvalidDraft), errors.Is(err, permission.ErrInvalid):
 		status, kind = http.StatusBadRequest, "ValidationError"

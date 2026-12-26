@@ -29,10 +29,11 @@ export function fieldLabel(field) {
 
 // Create the input control that matches the field metadata.
 export function renderControl(field, container) {
-  const control = controls.get(field.fieldtype);
+  const control = field.fieldtype === "Password" ? { tag: "input", type: "password" } : controls.get(field.fieldtype);
   if (!control) return null;
   const input = document.createElement(control.tag);
   if (control.type) input.type = control.type;
+  if (field.fieldtype === "Password") input.autocomplete = "new-password";
   if (control.inputMode) input.inputMode = control.inputMode;
   if (control.tag === "textarea") input.rows = 3;
   if (control.tag === "select") {
@@ -66,7 +67,7 @@ export function canWriteField(field, writeLevels) {
 
 // Render an editable field and record its starting value for change tracking.
 export function fieldInput(field, container, record, writeLevels) {
-  const editable = canWriteField(field, writeLevels);
+  const editable = canWriteField(field, writeLevels) && !(record && field.set_only_once);
   const stored = record?.[field.fieldname];
   if (!editable && (field.hidden || field.mask || !field.permlevel || stored == null)) return null;
   const input = renderControl(field, container);
@@ -75,6 +76,7 @@ export function fieldInput(field, container, record, writeLevels) {
     if (input.type === "checkbox") input.checked = displayValue(field, stored) === "Yes";
     else input.value = stored === "" ? "" : displayValue(field, stored);
   }
+  if (!record && input.type === "checkbox") input.checked = String(field.default) === "1";
   if (!editable) {
     input.disabled = true;
     return null;

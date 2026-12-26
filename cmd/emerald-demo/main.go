@@ -88,7 +88,8 @@ func run(address string) error {
 		}
 		defer redisCache.Close()
 	}
-	handler, err := buildDemoWithCache(startup, db, host, token, os.Getenv("EMERALD_DEMO_READER_TOKEN"), bridge, redisCache, definitions...)
+	readerToken := os.Getenv("EMERALD_DEMO_READER_TOKEN")
+	handler, err := buildSite(startup, db, host, token, readerToken, readerToken == "", bridge, redisCache, definitions...)
 	if err != nil {
 		return err
 	}

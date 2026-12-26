@@ -8,7 +8,10 @@
       "fieldtype": "Data",
       "label": "Role Name",
       "reqd": 1
-    }
+    },
+    {"fieldname": "disabled", "fieldtype": "Check", "label": "Disabled"},
+    {"fieldname": "desk_access", "fieldtype": "Check", "label": "Desk Access", "default": "1"}
   ],
-  "autoname": "field:role_name"
+  "autoname": "field:role_name",
+  "permissions": [{"role": "System Manager", "read": 1}]
 }

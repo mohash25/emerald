@@ -106,7 +106,7 @@ func saveChildTable(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType
 			if err != nil {
 				return err
 			}
-			if _, err := insertDocument(ctx, tx, meta, actor, columns, values, &link); err != nil {
+			if _, err := insertDocument(ctx, tx, meta, actor, columns, values, &link, ""); err != nil {
 				return err
 			}
 			continue

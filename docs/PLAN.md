@@ -557,3 +557,46 @@ Compare cold and warm reads, role updates, User Permission updates,
 rollback and two-site isolation. Exercise a concurrent cache fill,
 verify that it cannot preserve a revoked grant after commit, and check
 the PostgreSQL fallback when Redis is unavailable.
+
+### Gate 1 site-managed users and session revocation
+
+Approved slice. On a fresh site, a
+System Manager creates an enabled User in Desk, supplies an initial
+password, and assigns an existing desk role. The User signs in with
+their email and opens a document permitted by that role. The manager
+then disables the User. Existing sessions lose access and new login
+attempts are rejected. Re-enabling the User permits a fresh login.
+
+Follow Frappe's ownership of the flow. Sync the Core User and Has Role
+definitions through the existing DocType path. Use the regular document
+save boundary with a User controller for identity normalization, role
+validation, reserved-user rules, and enable/disable behavior. Apply
+stored System Manager grants through the permission engine. Reuse
+the existing role revision and eviction path when the User's roles
+change. Keep DocType rules, shares, and record access in their existing
+owners.
+
+The site installer creates the internal credential store corresponding
+to Frappe's `__Auth`. User lifecycle code hands the initial password to
+the credential store for salted hashing. The projected User document
+and diagnostic output must exclude the password. The auth boundary
+binds the site first, resolves email credentials and enabled status,
+then starts a session in the site store. Use the authority from that
+same site when resuming sessions and authorizing realtime delivery.
+
+Approved deliberate difference. Commit successful
+disable and session revocation together in PostgreSQL. A failed disable
+leaves both the User and existing sessions in effect. Serialize session
+issuance against disable on the User row. Frappe's validation-time
+logout commits session deletion before later mandatory-field validation,
+which can revoke sessions on a save that ultimately fails.
+
+Replay the native create, login, role-authorized read, manager permission,
+reserved-user protection, disable, failed disable, and re-enable cases.
+Check two existing cookies on the changed site, the same user on a
+second site, an already-connected socket, and concurrent login and
+disable. Check that the role revision changes with a saved membership
+edit. Keep password reset, password-strength scoring and attempt
+tracking, invitation mail, alternative login
+identifiers, 2FA, Role Profiles, idle refresh, and Redis session-cache
+parity explicitly open for their own slices.
