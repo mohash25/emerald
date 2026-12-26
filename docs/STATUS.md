@@ -1,9 +1,10 @@
 # Handoff
 
-The coordinator implements directly using GPT-6.2 Sol, with medium effort or
-lower by default. Sub-agents are disabled. Independent review is user-requested.
-Reuse unchanged contracts and test evidence. Each commit still requires approval
-for its exact candidate.
+GPT-6.2 Sol at medium effort owns the Frappe source trace, native oracle,
+plan, and final parity checks. GPT-6 Luna at low effort implements
+approved slices from a short brief. See [agent workflow](AGENT_WORKFLOW.md)
+for the sequential handoff. Independent review is user-requested.
+Each commit still requires approval for its exact candidate.
 
 M1-A was committed as `0e25ce9` after nine black-box tests, offline lock
 validation and live read-only Docker preflight passed with Compose 5.0.0 on

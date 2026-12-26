@@ -14,14 +14,14 @@ dependency adoption, deployment, destructive action, remote or branch change.
 
 ## Minimal workflow
 
-Follow docs/AGENT_WORKFLOW.md. The coordinator implements directly using
-GPT-6.2 Sol. Keep sub-agents disabled. Perform independent review only when
-the user requests it. The coordinator verifies changed Frappe behavior or
-parity contracts and records NOT_APPLICABLE for workflow/docs/setup with no
-such behavior. Reuse source contracts and check results when their inputs
-remain identical. Default effort is medium or lower. Announce high effort only
-for a demonstrated blocker where the expected benefit warrants the cost.
-Never silently change models.
+Follow docs/AGENT_WORKFLOW.md. GPT-6.2 Sol at medium effort owns the Frappe
+source trace, native oracle, plan and evidence updates, and final parity
+verification. GPT-6 Luna at low effort implements approved slices using
+the coordinator's short brief. Run the phases sequentially with one
+writer. Keep built-in sub-agents disabled. Independent review remains
+user-requested. Record NOT_APPLICABLE for workflow/docs/setup with no
+changed Frappe behavior or parity contract. Reuse source contracts and
+checks when their inputs remain identical. Never silently change models.
 
 Run required checks once per exact candidate. A complete intended working tree
 may be tested directly; isolate partial candidates or conflicting workspace

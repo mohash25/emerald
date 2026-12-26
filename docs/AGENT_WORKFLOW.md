@@ -5,12 +5,33 @@ Use approved task scope and existing decisions. Commit approval remains separate
 
 ## Implementation and review
 
-The coordinator implements directly using GPT-6.2 Sol, with medium effort or
-lower by default. Keep sub-agents disabled. Perform independent review only when
-the user requests it. The coordinator verifies changed Frappe behavior or
-parity contracts, including changes in documentation or test tooling.
-Announce higher effort only for a demonstrated blocker with clear expected
-benefit. Never silently change models or automatically escalate effort.
+The coordinator uses GPT-6.2 Sol at medium effort for the pinned Frappe
+trace, native oracle, implementation plan, and final architecture and
+runtime parity checks. Sol owns updates to STATUS, PLAN, and COMPATIBILITY.
+Obtain any required slice or difference approvals before implementation.
+
+Use GPT-6 Luna at low effort for implementation in a separate Codex
+session. Give it one brief with the approved scope, base, source entry
+points, relevant oracle observations, accepted differences, files or
+domains in scope, and the required checks. Include any fixture paths
+needed to reproduce results. Keep the handoff short and reuse evidence
+from the oracle phase. Luna makes the implementation edits and runs
+the assigned checks. It reports changes, results, and blockers to Sol.
+Sol uses those results for the candidate when the tested inputs match.
+
+Keep one writer active at a time and built-in sub-agents disabled.
+The coordinator can start the implementation session from the repo root
+with the Codex CLI and pass the brief on standard input:
+
+```sh
+codex exec --ephemeral --sandbox workspace-write -m gpt-6-luna \
+  -c 'model_reasoning_effort="low"' - < "$brief"
+```
+
+If the session or model is unavailable, report the blocker. Announce
+and get approval for a model change before using it. Independent review
+remains user-requested, and only the coordinator stages and commits
+after candidate-specific approval.
 
 ## Cost controls
 
