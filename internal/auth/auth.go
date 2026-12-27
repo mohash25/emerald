@@ -5,12 +5,17 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"net"
+	"strings"
 
 	"emerald/internal/session"
 )
 
 // ErrLoginDenied reports a rejected credential without disclosing account state.
 var ErrLoginDenied = errors.New("invalid login credentials")
+
+// ErrLoginLocked reports an account or source address blocked by repeated failures.
+var ErrLoginLocked = errors.New("login temporarily blocked")
 
 // MaxPasswordBytes bounds password input before it reaches the credential store.
 const MaxPasswordBytes = 512
@@ -20,6 +25,12 @@ type LoginManager struct {
 	db        *sql.DB
 	sessions  *session.Store
 	dummyHash string
+	attempts  *LoginAttemptTracker
+}
+
+// SetLoginAttemptTracker enables site-bound Redis lockout tracking.
+func (manager *LoginManager) SetLoginAttemptTracker(tracker *LoginAttemptTracker) {
+	manager.attempts = tracker
 }
 
 // NewLoginManager binds credential and session operations to the site's database.
@@ -35,8 +46,12 @@ func NewLoginManager(db *sql.DB, sessions *session.Store) (*LoginManager, error)
 }
 
 // Login verifies a password, then locks and rechecks the User before issuing a session.
-func (manager *LoginManager) Login(ctx context.Context, user, password, previousID string) (string, session.Grant, string, error) {
+func (manager *LoginManager) Login(ctx context.Context, user, password, previousID string, remoteAddress ...string) (string, session.Grant, string, error) {
 	var empty session.Grant
+	address := ""
+	if len(remoteAddress) > 0 {
+		address = normalizeRemoteAddress(remoteAddress[0])
+	}
 	if user == "" || user == "Guest" || len(user) > 140 || password == "" || len(password) > MaxPasswordBytes {
 		return "", empty, "", ErrLoginDenied
 	}
@@ -47,15 +62,22 @@ func (manager *LoginManager) Login(ctx context.Context, user, password, previous
 	`, user).Scan(&hash)
 	if errors.Is(err, sql.ErrNoRows) {
 		matchesPassword(password, manager.dummyHash)
-		return "", empty, "", ErrLoginDenied
+		var known bool
+		if queryErr := manager.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM "tabUser" WHERE name = $1)`, user).Scan(&known); queryErr != nil {
+			return "", empty, "", queryErr
+		}
+		account := ""
+		if known {
+			account = user
+		}
+		return manager.loginFailure(ctx, address, account, ErrLoginDenied)
 	}
 	if err != nil {
 		return "", empty, "", err
 	}
 	if !matchesPassword(password, hash) {
-		return "", empty, "", ErrLoginDenied
+		return manager.loginFailure(ctx, address, user, ErrLoginDenied)
 	}
-
 	tx, err := manager.db.BeginTx(ctx, nil)
 	if err != nil {
 		return "", empty, "", err
@@ -68,13 +90,13 @@ func (manager *LoginManager) Login(ctx context.Context, user, password, previous
 		FROM "tabUser" WHERE name = $1 FOR UPDATE
 	`, user).Scan(&enabled, &fullName, &userType)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", empty, "", ErrLoginDenied
+		return manager.loginFailure(ctx, address, user, ErrLoginDenied)
 	}
 	if err != nil {
 		return "", empty, "", err
 	}
 	if !enabled || userType != "System User" {
-		return "", empty, "", ErrLoginDenied
+		return manager.loginFailure(ctx, address, user, ErrLoginDenied)
 	}
 	var unchanged bool
 	if err := tx.QueryRowContext(ctx, `
@@ -84,7 +106,14 @@ func (manager *LoginManager) Login(ctx context.Context, user, password, previous
 		return "", empty, "", err
 	}
 	if !unchanged {
-		return "", empty, "", ErrLoginDenied
+		return manager.loginFailure(ctx, address, user, ErrLoginDenied)
+	}
+	blocked, err := manager.attempts.apply(ctx, address, user, false)
+	if err != nil {
+		return "", empty, "", err
+	}
+	if blocked {
+		return "", empty, "", ErrLoginLocked
 	}
 	id, grant, err := manager.sessions.StartInTransaction(ctx, tx, user, previousID)
 	if err != nil {
@@ -94,4 +123,24 @@ func (manager *LoginManager) Login(ctx context.Context, user, password, previous
 		return "", empty, "", err
 	}
 	return id, grant, fullName, nil
+}
+
+// loginFailure records independently applicable address and verified-account failures.
+func (manager *LoginManager) loginFailure(ctx context.Context, address, account string, cause error) (string, session.Grant, string, error) {
+	var empty session.Grant
+	blocked, err := manager.attempts.apply(ctx, address, account, true)
+	if err != nil {
+		return "", empty, "", err
+	}
+	if blocked {
+		return "", empty, "", ErrLoginLocked
+	}
+	return "", empty, "", cause
+}
+
+func normalizeRemoteAddress(value string) string {
+	if host, _, err := net.SplitHostPort(value); err == nil {
+		value = host
+	}
+	return strings.Trim(value, "[]")
 }

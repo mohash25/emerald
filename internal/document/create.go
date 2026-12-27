@@ -25,6 +25,8 @@ var (
 	ErrDuplicateName = errors.New("document name already exists")
 	// ErrValidation identifies a rejected DocType lifecycle rule.
 	ErrValidation = errors.New("document validation failed")
+	// ErrPasswordRequirements identifies an initial User password rejected by strength policy.
+	ErrPasswordRequirements = errors.New("password requirements not met")
 )
 
 // CreateAccess grants permission to create a record. Level zero is implicit.

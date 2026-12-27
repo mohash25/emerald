@@ -33,11 +33,33 @@ type RedisWrapper struct {
 
 // Bind reads the namespace from the same database the service authorizes against.
 func Bind(ctx context.Context, db *sql.DB, client *redis.Client) (*RedisWrapper, error) {
+	if db == nil || client == nil {
+		return nil, errors.New("Redis cache requires a database and client")
+	}
 	var database string
 	if err := db.QueryRowContext(ctx, "SELECT current_database()").Scan(&database); err != nil {
 		return nil, err
 	}
 	return &RedisWrapper{client: client, prefix: database + "|"}, nil
+}
+
+// RunSiteScript runs a caller-owned atomic script with site-prefixed hash names.
+func (cache *RedisWrapper) RunSiteScript(ctx context.Context, script *redis.Script, hashes []string, args ...any) (int, error) {
+	if cache == nil || cache.client == nil || script == nil || len(hashes) == 0 {
+		return 0, errors.New("invalid site cache script")
+	}
+	keys := make([]string, len(hashes))
+	for i, hash := range hashes {
+		keys[i] = cache.prefix + hash
+	}
+	lookup, cancel := context.WithTimeout(ctx, 150*time.Millisecond)
+	defer cancel()
+	result, err := script.Run(lookup, cache.client, keys, args...).Int()
+	if err != nil {
+		// Existing cache wrappers treat unavailable Redis as a cache miss.
+		return 0, nil
+	}
+	return result, nil
 }
 
 type requestKey struct{}

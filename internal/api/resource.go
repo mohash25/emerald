@@ -63,6 +63,11 @@ type resourceError struct {
 	Type string `json:"exc_type"`
 }
 
+type resourceMessage struct {
+	Type    string `json:"exc_type"`
+	Message string `json:"message"`
+}
+
 // writeResourceError maps internal failures to HTTP status and the public Frappe exception type.
 func writeResourceError(w http.ResponseWriter, err error) {
 	status, kind := http.StatusInternalServerError, "InternalServerError"
@@ -93,6 +98,8 @@ func writeResourceError(w http.ResponseWriter, err error) {
 		status, kind = http.StatusExpectationFailed, "LinkValidationError"
 	case errors.Is(err, document.ErrValidation), errors.Is(err, document.ErrInvalidSelect), errors.Is(err, schema.ErrInvalidTableTarget), errors.Is(err, schema.ErrInvalidLinkTarget):
 		status, kind = http.StatusExpectationFailed, "ValidationError"
+	case errors.Is(err, document.ErrPasswordRequirements):
+		status, kind = http.StatusExpectationFailed, "ValidationError"
 	case errors.Is(err, document.ErrInvalidRequest), errors.Is(err, metadata.ErrInvalidFormRequest), errors.Is(err, schema.ErrInvalidDraft), errors.Is(err, permission.ErrInvalid):
 		status, kind = http.StatusBadRequest, "ValidationError"
 	case errors.Is(err, document.ErrUnsupportedDocType), errors.Is(err, errUnsupportedReadOption),
@@ -101,6 +108,9 @@ func writeResourceError(w http.ResponseWriter, err error) {
 	}
 	// Only the public exception type crosses the HTTP boundary.
 	body, _ := json.Marshal(resourceError{Type: kind})
+	if errors.Is(err, document.ErrPasswordRequirements) {
+		body, _ = json.Marshal(resourceMessage{Type: kind, Message: "Password requirements not met"})
+	}
 	writeJSON(w, status, body)
 }
 

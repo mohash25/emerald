@@ -260,5 +260,10 @@ records the source trace and two-site native results for User creation,
 password login, and session revocation. The managed loopback site now
 supports that flow, including the approved atomic disable and session
 revocation. See [Emerald replay evidence](COMPATIBILITY.md#emerald-managed-user-and-session-revocation)
-for PostgreSQL, Redis, race detector, and Chrome results. The remaining
-password and session policies are still open in Gate 1.
+for PostgreSQL, Redis, race detector, and Chrome results.
+
+The [default credential safeguards slice](COMPATIBILITY.md#default-password-policy-and-redis-login-lockout)
+adds initial password validation and Redis login lockout. The pinned
+oracle, two-site HTTP replay, and Chrome verified the covered cases.
+System Settings administration and remaining session policies are open
+in Gate 1.

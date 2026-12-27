@@ -97,6 +97,10 @@ func (browser *demoBrowserSessions) login(w http.ResponseWriter, r *http.Request
 		return
 	}
 	id, grant, fullName, err := browser.startSession(r, user, password)
+	if errors.Is(err, auth.ErrLoginLocked) {
+		writeSessionJSON(w, http.StatusInternalServerError, map[string]string{"exc_type": "SecurityException"})
+		return
+	}
 	if errors.Is(err, auth.ErrLoginDenied) {
 		writeSessionJSON(w, http.StatusUnauthorized, map[string]string{"exc_type": "AuthenticationError"})
 		return
@@ -123,7 +127,7 @@ func (browser *demoBrowserSessions) login(w http.ResponseWriter, r *http.Request
 // startSession authenticates managed logins or the legacy loopback test fixtures.
 func (browser *demoBrowserSessions) startSession(r *http.Request, user, password string) (string, session.Grant, string, error) {
 	if browser.logins != nil {
-		return browser.logins.Login(r.Context(), user, password, sessionID(r))
+		return browser.logins.Login(r.Context(), user, password, sessionID(r), r.RemoteAddr)
 	}
 	token := browser.token
 	if user == demoReader {

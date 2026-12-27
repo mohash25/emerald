@@ -2,7 +2,7 @@ const csrfHeader = "X-Frappe-CSRF-Token";
 let csrfToken = "";
 
 const errors = new Map(Object.entries({
-  AuthenticationError: "Check your email and demo token.",
+  AuthenticationError: "Check your username and password.",
   CSRFTokenError: "Refresh the page before trying again.",
   DoesNotExistError: "The requested DocType or record could not be found.",
   DuplicateEntryError: "A DocType with this name already exists.",
@@ -12,6 +12,7 @@ const errors = new Map(Object.entries({
   NotImplementedError: "This form is unavailable in the demo.",
   PermissionError: "You do not have permission for this action.",
   SessionExpired: "Your session expired. Sign in again.",
+  SecurityException: "Too many failed sign-in attempts. Try again in 60 seconds.",
   TimestampMismatchError: "This record changed. Reopen it before saving your changes.",
   UniqueFieldnameError: "Give each field a different name.",
   ValidationError: "Check the values you entered.",
@@ -22,7 +23,7 @@ async function request(path, options = {}, reviver) {
   const response = await fetch(path, { credentials: "same-origin", ...options });
   const body = JSON.parse(await response.text(), reviver);
   if (!response.ok) {
-    const error = new Error(errors.get(body.exc_type) || "Emerald could not complete the request.");
+    const error = new Error(body.message || errors.get(body.exc_type) || "Emerald could not complete the request.");
     error.type = body.exc_type;
     throw error;
   }

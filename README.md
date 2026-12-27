@@ -79,10 +79,10 @@ in a private browser window and sign in with the new user's email and
 password. Edit the User from the administrator window and clear
 **Enabled**. The private window's existing session loses access.
 
-Set `EMERALD_CACHE_REDIS_URL` to enable the Redis permission cache, for
-example `redis://127.0.0.1:6379/0`. The demo configures this connection
-independently of realtime. Permission checks read PostgreSQL whenever
-the cache is unavailable.
+Set `EMERALD_CACHE_REDIS_URL` to enable the Redis permission cache and
+managed-login attempt tracking, for example `redis://127.0.0.1:6379/0`.
+The demo configures this connection independently of realtime.
+Permission checks fall back to PostgreSQL when the cache is unavailable.
 
 Use your own PostgreSQL DSN if you connect over TCP. The following bearer
 examples use the earlier two-account fixture mode. Set a separate

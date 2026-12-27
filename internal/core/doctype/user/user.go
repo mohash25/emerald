@@ -75,6 +75,14 @@ func (controller Controller) PrepareSave(ctx context.Context, tx *sql.Tx, curren
 		firstName = plainName(firstName)
 		input["first_name"], _ = json.Marshal(firstName)
 	}
+	if password != "" {
+		var firstName, email string
+		_ = json.Unmarshal(input["first_name"], &firstName)
+		_ = json.Unmarshal(input["email"], &email)
+		if !auth.PasswordMeetsRequirements(password, firstName, email) {
+			return document.SaveHooks{}, document.ErrPasswordRequirements
+		}
+	}
 	// These values are derived by the controller, never by the request.
 	delete(input, "full_name")
 	delete(input, "user_type")

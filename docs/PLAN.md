@@ -600,3 +600,30 @@ edit. Keep password reset, password-strength scoring and attempt
 tracking, invitation mail, alternative login
 identifiers, 2FA, Role Profiles, idle refresh, and Redis session-cache
 parity explicitly open for their own slices.
+
+### Gate 1 password policy and login lockout
+
+Use the pinned Frappe defaults for the managed site. The User controller
+validates initial passwords before saving the User or writing `__Auth`.
+Frappe delegates scoring to zxcvbn, passes identity context, and enforces
+the System Settings minimum score of 2. Verify rejected weak and accepted
+strong passwords at User create, including that a rejection leaves no
+User or credential row. Use the evaluated Go zxcvbn port
+`github.com/trustelem/zxcvbn` v1.0.1. Compare its decisions to the
+native fixtures before using it in the User controller.
+
+The existing login manager owns attempt tracking. In a Redis-enabled
+site, use the cache connection and Frappe's site-scoped
+`login_failed_count` and `login_failed_time` hashes. Count the client
+address for failed authentication and also the confirmed User for a
+known account. Use the connection address on the loopback server.
+After the eleventh failure within the default 60-second window, reject
+the next request with the native HTTP status and exception type,
+without issuing a cookie. Successful authentication clears the matching
+counters, and a blocked request does not extend the window.
+
+Replay account and IP locks independently, expiry, a successful reset,
+and isolation between two sites using a shared Redis server. Keep
+System Settings administration and Redis-free lockout outside this
+bounded slice. Preserve the prior contract for the User row lock during
+session issuance and disable.

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"emerald/internal/auth"
+	"emerald/internal/cache"
 	"emerald/internal/core/doctype/user"
 	"emerald/internal/document"
 	"emerald/internal/permission"
@@ -100,6 +101,13 @@ func buildSite(ctx context.Context, db *sql.DB, site, token, readerToken string,
 		browser.logins, err = auth.NewLoginManager(db, store)
 		if err != nil {
 			return nil, err
+		}
+		if client != nil {
+			bound, bindErr := cache.Bind(ctx, db, client)
+			if bindErr != nil {
+				return nil, bindErr
+			}
+			browser.logins.SetLoginAttemptTracker(auth.NewLoginAttemptTracker(bound))
 		}
 	}
 	router, err := web.NewServer(map[string]web.Site{
