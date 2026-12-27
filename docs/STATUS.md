@@ -1,10 +1,18 @@
 # Handoff
 
-GPT-6.3 Astra at medium effort owns the Frappe source trace, native oracle,
-plan, and final parity checks. GPT-6 Luna at low effort implements
-approved slices from a short brief. See [agent workflow](AGENT_WORKFLOW.md)
-for the sequential handoff. Independent review is user-requested.
-Each commit still requires approval for its exact candidate.
+## Current state
+
+Gate 1 remains active. Managed sessions now support idle expiry and
+refresh. See [verified behavior](COMPATIBILITY.md#browser-idle-expiry-and-session-cache-observations).
+System Settings administration and other authentication policies remain
+open. Consult [the roadmap](PLAN.md#release-gates-in-dependency-order)
+before choosing the next slice.
+
+Follow the [agent workflow](AGENT_WORKFLOW.md) for complexity selection,
+explicit model and effort approval, sequential implementation, local usage
+measurement and candidate-specific commit approval.
+
+## History
 
 M1-A was committed as `0e25ce9` after nine black-box tests, offline lock
 validation and live read-only Docker preflight passed with Compose 5.0.0 on

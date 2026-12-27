@@ -14,14 +14,23 @@ dependency adoption, deployment, destructive action, remote or branch change.
 
 ## Minimal workflow
 
-Follow docs/AGENT_WORKFLOW.md. GPT-6.3 Astra at medium effort owns the Frappe
-source trace, native oracle, plan and evidence updates, and final parity
-verification. GPT-6 Luna at low effort implements approved slices using
-the coordinator's short brief. Run the phases sequentially with one
-writer. Keep built-in sub-agents disabled. Independent review remains
-user-requested. Record NOT_APPLICABLE for workflow/docs/setup with no
+Follow docs/AGENT_WORKFLOW.md. Read the current handoff at the start of
+STATUS and only the relevant historical sections. GPT-6.3 Astra Medium
+coordinates, plans, traces Frappe, manages evidence and verifies parity.
+Independent review uses Astra Medium only on request. Git coordination
+uses Astra Low. Only the coordinator may stage or commit.
+
+Classify implementation during planning. Use GPT-6 Luna Low for simple
+work, Luna Medium for complex work and GPT-6.2 Sol Medium for difficult
+work. Run one separate Codex CLI implementation session at a time via
+tools/agent_run.py. No parallel agents or built-in sub-agents. Keep one
+writer. Obtain explicit user approval before changing model or effort,
+including for Git. Never switch automatically. Diagnose repeated failures
+before retrying. Reuse an existing approval for the exact authorized work.
+
+Record NOT_APPLICABLE for workflow/docs/setup with no
 changed Frappe behavior or parity contract. Reuse source contracts and
-checks when their inputs remain identical. Never silently change models.
+checks when their inputs remain identical.
 
 Run required checks once per exact candidate. A complete intended working tree
 may be tested directly; isolate partial candidates or conflicting workspace

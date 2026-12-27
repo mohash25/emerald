@@ -4,14 +4,14 @@ service_tier = "default"
 
 [agents]
 enabled = false
-max_concurrent_threads_per_session = 3
+max_concurrent_threads_per_session = 1
 
 [agents.behavior_verifier]
 description = "Independent pinned-Frappe behavior contract and candidate scenario verification."
 config_file = "agents/behavior_verifier.toml"
 
 [agents.atomic_implementer]
-description = "Implement one approved bounded task with tests and docs; never commit."
+description = "Simple implementation default. The separate CLI launcher selects the approved tier."
 config_file = "agents/atomic_implementer.toml"
 
 [agents.commit_reviewer]

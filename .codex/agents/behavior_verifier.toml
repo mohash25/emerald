@@ -7,5 +7,5 @@ Read AGENTS.md and supplied task/contract references; follow docs/AGENT_WORKFLOW
 Independently derive expectations from pinned source/tests before implementation. Reuse an unchanged contract and session integrity result; reverify source after reference changes. Never infer expected behavior from the implementation.
 Record source pin, actor/site, scenarios, outputs/state/order and permitted normalizations. Final verification uses the exact candidate and declared fixtures. Consume recorded test evidence; independently reproduce critical/suspicious cases, not every routine check.
 Batch concrete findings in one concise report bound to candidate fingerprint. For revisions check affected behavior/delta and confirm unchanged inputs, without restarting broad analysis. Source review is not runtime parity; unavailable required oracle is BLOCKED.
-Read-only: no edits, staging, commits, installs, original-bench access or nested agents. Use GPT-6.3 Astra. Medium or lower by default. Announced Astra/high requires a demonstrated blocker and clear expected benefit under the workflow; risk labels alone do not justify it. No silent fallback.
+Read-only: no edits, staging, commits, installs, original-bench access or nested agents. Use GPT-6.3 Astra at medium effort. Any model or effort change requires explicit user approval.
 """

@@ -1,57 +1,113 @@
 # Agent workflow
 
-User priority: a large project needs short feedback loops and controlled usage.
-Use approved task scope and existing decisions. Commit approval remains separate.
+## Execution and approvals
 
-## Implementation and review
+Use the model allocation in [AGENTS.md](../AGENTS.md). The coordinator
+does the source trace, planning, native oracle and final verification in
+one session. Keep parallel and built-in agents disabled. Use one writer
+at a time. A requested independent review runs separately, read-only.
 
-The coordinator uses GPT-6.3 Astra at medium effort for the pinned Frappe
-trace, native oracle, implementation plan, and final architecture and
-runtime parity checks. Astra owns updates to STATUS, PLAN, and COMPATIBILITY.
-Obtain any required slice or difference approvals before implementation.
+Classify the feature before implementation. Propose the exact model and
+effort with scope and acceptance criteria. Obtain explicit user approval
+before any change, including a different effort on the same model.
+A previous approval applies only within its authorized scope. Record the
+decision in the brief. If unavailable, report the blocker. Never fall back
+or escalate automatically.
 
-Use GPT-6 Luna at low effort for implementation in a separate Codex
-session. Give it one brief with the approved scope, base, source entry
-points, relevant oracle observations, accepted differences, files or
-domains in scope, and the required checks. Include any fixture paths
-needed to reproduce results. Keep the handoff short and reuse evidence
-from the oracle phase. Luna makes the implementation edits and runs
-the assigned checks. It reports changes, results, and blockers to Astra.
-Astra uses those results for the candidate when the tested inputs match.
+| Tier | Selection guide |
+| --- | --- |
+| simple | Local change following an established pattern with clear tests |
+| complex | Multiple layers, transactions, hooks, permissions, cache invalidation or concurrency |
+| difficult | Unresolved interacting invariants or repeated implementation failures after diagnosis |
 
-Keep one writer active at a time and built-in sub-agents disabled.
-The coordinator can start the implementation session from the repo root
-with the Codex CLI and pass the brief on standard input:
+After a failed attempt, batch concrete findings into one focused correction
+brief. If the problem recurs, stop the retry loop. Check the contract,
+fixture, skipped tests, environment and task decomposition. Fix the cause.
+When the implementation itself is the blocker, propose Luna Medium or
+Sol Medium with the evidence, remaining work and expected benefit.
+Wait for approval. Keep the same feature ID across attempts.
+
+## Implementation handoff
+
+Use a short brief with the base commit, approved scope and tier, relevant
+paths and contract sections, native observations and approved differences,
+fixture paths, required checks and exclusions. Include setup for live
+acceptance tests early. Reuse unchanged evidence. Avoid full history,
+repeated source dumps and routine progress summaries. The coordinator
+owns PLAN, STATUS, COMPATIBILITY and final evidence.
+
+From the repo root, start a feature once at planning time. Run the
+implementation command only for the approved tier. This example assumes
+explicit approval for complex implementation.
 
 ```sh
-codex exec --ephemeral --sandbox workspace-write -m gpt-6-luna \
-  -c 'model_reasoning_effort="low"' - < "$brief"
+python3 tools/agent_usage.py "$feature" start
+python3 tools/agent_run.py "$feature" --approved-tier complex < "$brief"
 ```
 
-If the session or model is unavailable, report the blocker. Announce
-and get approval for a model change before using it. Independent review
-remains user-requested, and only the coordinator stages and commits
-after candidate-specific approval.
+The launcher maps tiers to exact CLI settings, supplies the implementer
+instructions from the role file, and runs a single ephemeral workspace
+session. The tier flag records the coordinator's selection. It cannot
+establish user consent. The local lock serializes launcher invocations
+in this checkout. Other sessions must respect the same one-writer rule.
+An exit code alone never establishes feature acceptance.
 
-## Cost controls
+Use focused checks during implementation, exercise risky boundaries
+early and recheck affected behavior after fixes. Preserve the final
+mandatory checks and source and runtime verification below. Never count
+skipped integration tests as coverage. Run independent review only when
+requested. Bring concrete failures back to the same reviewer as a delta.
 
-- Keep the task scope and acceptance checks concise. Reuse the existing
-  Frappe contract at the same source pin when behavior is unchanged.
-- One writer at a time. Avoid speculative research, extra engines,
-  generalized tooling or tests beyond the approved acceptance needs.
-- Verify source integrity once per session before upstream inspection. Recheck
-  after reference changes; do not repeatedly scan the same frozen 5,777 files.
-- Run required checks once per candidate. Only missing or invalidated checks run
-  again. A requested review uses recorded evidence and independently reproduces
-  concrete cases where needed.
-- Batch all review findings into one response. After fixes, the same reviewer
-  checks the correction delta and affected tests, confirms other candidate
-  content is unchanged, and binds a new verdict to the new fingerprint.
-  Do not restart broad reviews or rediscover the unchanged source contract.
-- After one correction round, diagnose recurring failures and check scope. Fix
-  required defects and report failed checks accurately.
-- Aim for a reviewable routine candidate in a few minutes. At five minutes,
-  report a concrete blocker or reduce optional scope.
+## Git coordination
+
+After the user approves the exact candidate, use the same coordinator
+identity at the approved Git effort. If a change to Astra Low needs
+approval, request it alongside candidate approval. Verify the selected
+effort before staging. Do not start a parallel Git agent or silently
+change the current conversation. Use deterministic Git and hash checks
+for step 7 below. Resume Medium only with authorization.
+
+## Feature measurements
+
+Use a unique, non-sensitive feature ID. The standard-library tools require
+Python 3.11+ and POSIX file locking. They keep only selected metadata in
+the ignored `.cache/agent-usage/features.jsonl`. No raw CLI output or
+brief is saved by these tools. A started implementation counts even if
+the process fails. A verification pass is a coordinator verdict on one
+candidate, including a failed or blocked verdict. Record it once.
+
+```sh
+python3 tools/agent_usage.py "$feature" verify PASS "$fingerprint"
+python3 tools/agent_usage.py "$feature" report
+python3 tools/agent_usage.py "$feature" complete "$fingerprint"
+```
+
+Use FAIL, BLOCKED or NOT_APPLICABLE as defined below. Record completion
+only for the verified candidate. Use `abandon` for discontinued work.
+Elapsed time runs from planning start to recorded completion, including
+waits. Keep independent Git approval separate. These records never
+authorize staging, commits, model changes or parity exceptions.
+
+When attributable JSONL exists, import it before completion.
+
+```sh
+python3 tools/agent_usage.py "$feature" import-run coordinator "$run_id" \
+  --model gpt-6.3-astra --effort medium < "$run_jsonl"
+```
+
+The other import roles are reviewer and git. Confirm
+the actual model and effort. Import distinct, non-overlapping runs once,
+never an entire shared conversation. Implementation attempts are automatic.
+Use `complete ... --full-coverage` only when every run through completion
+is accounted for. Otherwise totals remain partial. Unknown counters stay
+null. Uncached input subtracts cached input. Total tokens add input and
+output once. Reasoning and cached tokens are already included.
+
+Compare completed features of similar complexity by attempts, verification
+passes, elapsed time and measured usage. Include corrections and track
+abandoned work separately. Review the first ten comparable features before
+tuning tiers. Keep observed Plus allowance information separate from token
+counts. Never infer subscription cost or savings from raw tokens.
 
 ## Commit lifecycle
 
