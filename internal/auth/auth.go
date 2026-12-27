@@ -115,13 +115,14 @@ func (manager *LoginManager) Login(ctx context.Context, user, password, previous
 	if blocked {
 		return "", empty, "", ErrLoginLocked
 	}
-	id, grant, err := manager.sessions.StartInTransaction(ctx, tx, user, previousID)
+	id, grant, pruned, err := manager.sessions.StartInTransaction(ctx, tx, user, previousID)
 	if err != nil {
 		return "", empty, "", err
 	}
 	if err := tx.Commit(); err != nil {
 		return "", empty, "", err
 	}
+	manager.sessions.PublishStarted(ctx, id, pruned, grant)
 	return id, grant, fullName, nil
 }
 

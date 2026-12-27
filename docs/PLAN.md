@@ -627,3 +627,26 @@ and isolation between two sites using a shared Redis server. Keep
 System Settings administration and Redis-free lockout outside this
 bounded slice. Preserve the prior contract for the User row lock during
 session issuance and disable.
+
+### Gate 1 browser session idle expiry and refresh
+
+Follow the installed System Settings default of 170 hours for managed
+browser sessions. Issue and renew the HttpOnly sid cookie with a
+612000-second Max-Age. Keep the same sid and CSRF token on resume.
+Bind the session store and cache at site setup. Use the site-prefixed
+Redis hash `session` with the same SHA-256 sid digest as PostgreSQL.
+Keep Redis optional for Emerald's existing PostgreSQL-only setup.
+
+Follow Session.resume and Session.update separately. Resolve identity
+before dispatch. On a successful browser request, refresh an active
+session after the handler when the elapsed time exceeds the smaller
+of half its lifetime and 600 seconds, or after a cache miss. Exclude
+logout, failed requests, bearer credentials and background realtime
+authorization from idle renewal. Expired sessions must be rejected
+and cleaned up. Preserve atomic User disable, login rotation, and
+logout across workers. Test cold and warm resume, elapsed thresholds,
+expiry, cookie renewal, site isolation and delayed cache writes.
+
+For the user-delegated revocation decision, require a live PostgreSQL
+session on cache hits. A delayed refill cannot authorize a deleted
+session. Associate cached data with its durable version and identity.

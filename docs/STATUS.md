@@ -267,3 +267,9 @@ adds initial password validation and Redis login lockout. The pinned
 oracle, two-site HTTP replay, and Chrome verified the covered cases.
 System Settings administration and remaining session policies are open
 in Gate 1.
+
+Gate 1 now covers [managed browser idle expiry and refresh](COMPATIBILITY.md#browser-idle-expiry-and-session-cache-observations).
+The two-site HTTP replay and PostgreSQL/Redis race checks passed.
+PostgreSQL verifies Redis hits to preserve revocation after delayed
+refills. System Settings administration and other authentication
+policies remain open.

@@ -3,10 +3,14 @@ package session
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"os"
 	"testing"
 	"time"
+
+	"emerald/internal/cache"
+	"github.com/redis/go-redis/v9"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
@@ -28,6 +32,9 @@ func TestStorePersistenceIsolationAndExpiry(t *testing.T) {
 	store, err := NewStore(ctx, primaryDB, time.Hour)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if _, _, err := store.Start(ctx, "   ", ""); err == nil {
+		t.Fatal("blank actor started a session")
 	}
 	worker, err := NewStore(ctx, workerDB, time.Hour)
 	if err != nil {
@@ -89,6 +96,83 @@ SET "expires_at" = statement_timestamp() WHERE "sid" = $1`, hashID(second)); err
 	}
 	if _, err := store.Lookup(ctx, third); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("worker logout did not revoke the shared session: %v", err)
+	}
+}
+
+// TestStoreRedisCacheUsesDurableVersion validates the optional cache contract using only the opt-in Redis fixture.
+func TestStoreRedisCacheUsesDurableVersion(t *testing.T) {
+	dsn, redisURL := os.Getenv("EMERALD_M5_SESSION_DSN"), os.Getenv("EMERALD_CACHE_TEST_REDIS_URL")
+	if dsn == "" || redisURL == "" {
+		t.Skip("set EMERALD_M5_SESSION_DSN and EMERALD_CACHE_TEST_REDIS_URL to disposable fixtures")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	db := openSessionDB(t, dsn)
+	store, err := NewStore(ctx, db, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	options, err := redis.ParseURL(redisURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := redis.NewClient(options)
+	t.Cleanup(func() { _ = client.Close() })
+	bound, err := cache.Bind(ctx, db, client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.SetCache(bound)
+	id, started, err := store.Start(ctx, "cache@example.test", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	field := hashID(id)
+	key := databaseName(t, ctx, db) + "|session"
+	if exists, err := client.HExists(ctx, key, field).Result(); err != nil || !exists {
+		t.Fatalf("committed start did not publish cache: %v", err)
+	}
+	var payload cachedGrant
+	value, err := client.HGet(ctx, key, field).Result()
+	if err != nil || json.Unmarshal([]byte(value), &payload) != nil || payload.Actor != started.Actor || payload.CSRFToken != started.CSRFToken {
+		t.Fatalf("invalid cache payload: %v", err)
+	}
+	got, err := store.Lookup(ctx, id)
+	if err != nil || got != started {
+		t.Fatalf("cached lookup differs from Start: %v", err)
+	}
+	if _, err := client.HDel(ctx, key, field).Result(); err != nil {
+		t.Fatal(err)
+	}
+	got, err = store.Lookup(ctx, id)
+	if err != nil || got.Actor != started.Actor || got.CSRFToken != started.CSRFToken || got.LastUpdate != started.LastUpdate || !got.Refresh {
+		t.Fatalf("uncached lookup differs from Start: %v", err)
+	}
+	if exists, _ := client.HExists(ctx, key, field).Result(); exists {
+		t.Fatal("Lookup filled Redis cache")
+	}
+	refilled, err := store.Refresh(ctx, id, got)
+	if err != nil || refilled.LastUpdate.Equal(started.LastUpdate) {
+		t.Fatalf("cache miss did not refresh session: %v", err)
+	}
+	if exists, _ := client.HExists(ctx, key, field).Result(); !exists {
+		t.Fatal("Refresh did not repopulate Redis cache")
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE "tabSessions" SET "sessiondata" = jsonb_set("sessiondata", '{csrf_token}', '"changed"') WHERE "sid"=$1`, field); err != nil {
+		t.Fatal(err)
+	}
+	got, err = store.Lookup(ctx, id)
+	if err != nil || got.CSRFToken != "changed" || !got.Refresh {
+		t.Fatalf("lookup trusted stale cached CSRF token: %v", err)
+	}
+	stale := started
+	stale.Refresh = true
+	if _, err := store.Refresh(ctx, id, stale); err != nil {
+		t.Fatalf("stale refresh should be rejected without error: %v", err)
+	}
+	var last time.Time
+	if err := db.QueryRowContext(ctx, `SELECT "lastupdate" FROM "tabSessions" WHERE "sid"=$1`, field).Scan(&last); err != nil || !last.Equal(refilled.LastUpdate) {
+		t.Fatalf("competing refresh changed session version: %v", err)
 	}
 }
 

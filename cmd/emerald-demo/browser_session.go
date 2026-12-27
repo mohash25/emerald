@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -29,6 +30,13 @@ type demoBrowserSessions struct {
 	logins        *auth.LoginManager
 }
 
+// requestGrantState carries the resolved grant from authentication to response completion.
+type requestGrantState struct {
+	grant *session.Grant
+	stale bool
+}
+type grantContextKey struct{}
+
 // routes installs the demo login, logout, session identity, and Desk routes before delegating framework requests.
 func (browser *demoBrowserSessions) routes(handler http.Handler) http.Handler {
 	mux := http.NewServeMux()
@@ -37,11 +45,68 @@ func (browser *demoBrowserSessions) routes(handler http.Handler) http.Handler {
 		writeSessionJSON(w, http.StatusBadRequest, map[string]string{"exc_type": "CSRFTokenError"})
 	}))
 	mux.Handle("POST /api/method/login", origins.Handler(http.HandlerFunc(browser.login)))
-	mux.HandleFunc("GET /api/method/frappe.auth.get_logged_user", browser.loggedUser)
+	mux.Handle("GET /api/method/frappe.auth.get_logged_user", browser.refreshAfterSuccess(http.HandlerFunc(browser.loggedUser)))
 	mux.HandleFunc("POST /api/method/logout", browser.logout)
 	browser.mountDesk(mux)
-	mux.Handle("/", handler)
+	mux.Handle("/", browser.refreshAfterSuccess(handler))
 	return mux
+}
+
+// refreshAfterSuccess renews an active browser session after a successful framework response.
+func (browser *demoBrowserSessions) refreshAfterSuccess(handler http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodOptions || r.URL.Path == api.RealtimeAuthorizePath || r.Header.Get("Authorization") != "" {
+			handler.ServeHTTP(w, r)
+			return
+		}
+		id := sessionID(r)
+		if id == "" || id == "Guest" {
+			handler.ServeHTTP(w, r)
+			return
+		}
+		state := &requestGrantState{}
+		ctx := context.WithValue(r.Context(), grantContextKey{}, state)
+		writer := &sessionResponseWriter{ResponseWriter: w, id: id, store: browser.store, state: state, secure: r.TLS != nil, managed: browser.logins != nil}
+		handler.ServeHTTP(writer, r.WithContext(ctx))
+		// Persist only after dispatch succeeds; the cookie is set at WriteHeader before headers are sent.
+		if writer.status >= 200 && writer.status < 300 && state.grant != nil && state.grant.Refresh {
+			_, _ = browser.store.Refresh(r.Context(), id, *state.grant)
+		}
+	})
+}
+
+// sessionResponseWriter records the response status before forwarding it.
+type sessionResponseWriter struct {
+	http.ResponseWriter
+	status          int
+	id              string
+	store           *session.Store
+	state           *requestGrantState
+	secure, managed bool
+}
+
+// WriteHeader records the first status written by the wrapped handler.
+func (writer *sessionResponseWriter) WriteHeader(status int) {
+	if writer.status != 0 {
+		return
+	}
+	writer.status = status
+	if writer.managed && (writer.state.stale || writer.state.grant != nil && status >= 200 && status < 300) {
+		value := writer.id
+		if writer.state.stale {
+			value = "Guest"
+		}
+		http.SetCookie(writer.ResponseWriter, &http.Cookie{Name: demoSessionCookie, Value: value, Path: "/", MaxAge: int(writer.store.Lifetime().Seconds()), HttpOnly: true, Secure: writer.secure, SameSite: http.SameSiteLaxMode})
+	}
+	writer.ResponseWriter.WriteHeader(status)
+}
+
+// Write records the implicit 200 response before forwarding its body.
+func (writer *sessionResponseWriter) Write(body []byte) (int, error) {
+	if writer.status == 0 {
+		writer.WriteHeader(http.StatusOK)
+	}
+	return writer.ResponseWriter.Write(body)
 }
 
 // authenticate checks the router's site binding before resolving a bearer token or browser session.
@@ -59,6 +124,7 @@ func (browser *demoBrowserSessions) authenticate(r *http.Request, site string) (
 
 // requestGrant resolves a trusted actor and validates CSRF for cookie-authenticated mutations.
 func (browser *demoBrowserSessions) requestGrant(r *http.Request) (session.Grant, error) {
+	state, _ := r.Context().Value(grantContextKey{}).(*requestGrantState)
 	if supplied := r.Header.Get("Authorization"); supplied != "" {
 		if browser.logins == nil && subtle.ConstantTimeCompare([]byte(supplied), []byte("Bearer "+browser.token)) == 1 {
 			return session.Grant{Actor: browser.administrator}, nil
@@ -74,6 +140,9 @@ func (browser *demoBrowserSessions) requestGrant(r *http.Request) (session.Grant
 	}
 	grant, err := browser.store.Lookup(r.Context(), id)
 	if errors.Is(err, session.ErrNotFound) {
+		if state != nil {
+			state.stale = true
+		}
 		return session.Grant{}, api.ErrSessionExpired
 	}
 	if err != nil {
@@ -81,6 +150,9 @@ func (browser *demoBrowserSessions) requestGrant(r *http.Request) (session.Grant
 	}
 	if err := checkSessionCSRF(r, grant); err != nil {
 		return session.Grant{}, err
+	}
+	if state != nil {
+		state.grant = &grant
 	}
 	return grant, nil
 }
@@ -112,6 +184,7 @@ func (browser *demoBrowserSessions) login(w http.ResponseWriter, r *http.Request
 	}
 	http.SetCookie(w, &http.Cookie{
 		Name: demoSessionCookie, Value: id, Path: "/", Expires: grant.ExpiresAt,
+		MaxAge:   int(browser.store.Lifetime().Seconds()),
 		HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode,
 	})
 	w.Header().Set(demoCSRFHeader, grant.CSRFToken)

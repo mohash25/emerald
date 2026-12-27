@@ -83,7 +83,6 @@ func buildSite(ctx context.Context, db *sql.DB, site, token, readerToken string,
 		}
 		if managed {
 			permissions.EnableUserDocuments()
-			controllers = []document.Controller{user.Controller{Permissions: permissions}}
 		}
 	}
 	for _, definition := range definitions {
@@ -92,9 +91,25 @@ func buildSite(ctx context.Context, db *sql.DB, site, token, readerToken string,
 		}
 	}
 
-	store, err := session.NewStore(ctx, db, time.Hour)
+	lifetime := time.Hour
+	if managed {
+		lifetime = 170 * time.Hour
+	}
+	store, err := session.NewStore(ctx, db, lifetime)
 	if err != nil {
 		return nil, err
+	}
+	var bound *cache.RedisWrapper
+	if client != nil {
+		var bindErr error
+		bound, bindErr = cache.Bind(ctx, db, client)
+		if bindErr != nil {
+			return nil, bindErr
+		}
+		store.SetCache(bound)
+	}
+	if managed {
+		controllers = []document.Controller{user.Controller{Permissions: permissions, Sessions: store}}
 	}
 	browser := &demoBrowserSessions{site: site, token: token, readerToken: readerToken, administrator: adminActor, store: store}
 	if managed {
@@ -102,11 +117,7 @@ func buildSite(ctx context.Context, db *sql.DB, site, token, readerToken string,
 		if err != nil {
 			return nil, err
 		}
-		if client != nil {
-			bound, bindErr := cache.Bind(ctx, db, client)
-			if bindErr != nil {
-				return nil, bindErr
-			}
+		if bound != nil {
 			browser.logins.SetLoginAttemptTracker(auth.NewLoginAttemptTracker(bound))
 		}
 	}

@@ -128,10 +128,13 @@ curl -fsS 'http://127.0.0.1:8080/api/method/frappe.desk.form.load.getdoctype?doc
 ### Try the cookie session
 
 While the managed-user demo is running, sign in as Administrator. Use
-the configured initial password on a fresh site. The session lives in
-the site's PostgreSQL database. The
-same cookie works after restarting the demo against that database until the
-session expires or you log out.
+the configured initial password on a fresh site. Managed sessions have a
+170-hour idle timeout. A successful authenticated browser request renews
+the sid cookie. The server updates the session after ten minutes of
+elapsed time or when the configured Redis cache misses. The same cookie
+works across restarts against the same PostgreSQL database until expiry,
+logout, rotation or User revocation. PostgreSQL verifies every resume,
+including Redis hits.
 
 ```sh
 login_state=$(mktemp -d)

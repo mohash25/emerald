@@ -22,6 +22,7 @@ import (
 // Controller owns account fields, role normalization, and disable side effects.
 type Controller struct {
 	Permissions *permission.Engine
+	Sessions    *session.Store
 }
 
 // DocType identifies the controller's Core document.
@@ -98,12 +99,18 @@ func (controller Controller) PrepareSave(ctx context.Context, tx *sql.Tx, curren
 		}
 	}
 
+	var revoked []string
 	return document.SaveHooks{
 		Name: name,
 		AfterSave: func(doc document.Document) error {
-			return controller.afterSave(ctx, tx, name, current, doc, passwordHash)
+			return controller.afterSave(ctx, tx, name, current, doc, passwordHash, &revoked)
 		},
-		AfterCommit: func() { controller.Permissions.EvictUser(ctx, name) },
+		AfterCommit: func() {
+			controller.Permissions.EvictUser(ctx, name)
+			if controller.Sessions != nil {
+				controller.Sessions.PublishRevoked(ctx, revoked)
+			}
+		},
 	}, nil
 }
 
@@ -166,7 +173,7 @@ func normalizeRoles(ctx context.Context, tx *sql.Tx, name string, input map[stri
 }
 
 // afterSave completes the credential, User and session writes before the shared commit.
-func (controller Controller) afterSave(ctx context.Context, tx *sql.Tx, name string, current, saved document.Document, passwordHash string) error {
+func (controller Controller) afterSave(ctx context.Context, tx *sql.Tx, name string, current, saved document.Document, passwordHash string, revoked *[]string) error {
 	enabled := fmt.Sprint(saved["enabled"]) == "1"
 	if !enabled && (name == "Administrator" || name == "Guest") {
 		return document.ErrValidation
@@ -202,8 +209,12 @@ func (controller Controller) afterSave(ctx context.Context, tx *sql.Tx, name str
 		}
 	}
 	if !enabled || (current != nil && current["user_type"] != userType) {
-		if err := session.RevokeUser(ctx, tx, name); err != nil {
+		fields, err := session.RevokeUser(ctx, tx, name)
+		if err != nil {
 			return err
+		}
+		if revoked != nil {
+			*revoked = fields
 		}
 	}
 	return controller.Permissions.ReviseUser(ctx, tx, name)
