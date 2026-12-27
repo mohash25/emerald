@@ -53,9 +53,12 @@ func (reader *Reader) Update(ctx context.Context, actor, doctype, name string, p
 	}
 	defer tx.Rollback()
 
-	meta, current, err := loadLockedRecord(ctx, tx, doctype, name)
+	meta, current, err := loadLockedRecord(ctx, tx, doctype, name, actor)
 	if err != nil {
 		return nil, err
+	}
+	if meta.Single {
+		return nil, ErrUnsupportedDocType
 	}
 	access, err := policy(ctx, tx, reader.site, actor, current)
 	if err != nil {
@@ -95,7 +98,7 @@ func (reader *Reader) Update(ctx context.Context, actor, doctype, name string, p
 		if err := saveChildren(ctx, tx, meta, name, actor, properties.Required, childAccess, input, false); err != nil {
 			return nil, err
 		}
-		updated, children, err = loadFromDB(ctx, tx, meta, name)
+		updated, children, err = loadFromDB(ctx, tx, meta, name, actor)
 		if err != nil {
 			return nil, err
 		}

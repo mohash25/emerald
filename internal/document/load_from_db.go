@@ -13,29 +13,33 @@ import (
 // the site transaction. With forUpdate it locks the parent before reading.
 func GetDocInTransaction(ctx context.Context, tx *sql.Tx, doctype, name string, forUpdate bool) (Document, error) {
 	if forUpdate {
-		_, doc, err := loadLockedRecord(ctx, tx, doctype, name)
+		_, doc, err := loadLockedRecord(ctx, tx, doctype, name, "")
 		return doc, err
 	}
-	doc, _, _, err := loadNamedDocument(ctx, tx, doctype, name)
+	doc, _, _, err := loadNamedDocument(ctx, tx, doctype, name, "")
 	return doc, err
 }
 
 // loadNamedDocument resolves stored metadata and hydrates the named record through the same transaction.
-func loadNamedDocument(ctx context.Context, tx *sql.Tx, doctype, name string) (Document, metadata.StoredDocType, map[string]metadata.StoredDocType, error) {
+func loadNamedDocument(ctx context.Context, tx *sql.Tx, doctype, name, actor string) (Document, metadata.StoredDocType, map[string]metadata.StoredDocType, error) {
 	meta, err := metadata.LoadDocType(ctx, tx, doctype)
 	if err != nil {
 		return nil, meta, nil, err
 	}
-	doc, children, err := loadFromDB(ctx, tx, meta, name)
+	doc, children, err := loadFromDB(ctx, tx, meta, name, actor)
 	return doc, meta, children, err
 }
 
 // loadFromDB follows the named-record path in Frappe's Document.load_from_db.
 // The returned child metadata is reused during filtering so permissions use
 // the same field definitions that guided loading.
-func loadFromDB(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType, name string) (Document, map[string]metadata.StoredDocType, error) {
-	if meta.Virtual || meta.Single {
+func loadFromDB(ctx context.Context, tx *sql.Tx, meta metadata.StoredDocType, name, actor string) (Document, map[string]metadata.StoredDocType, error) {
+	if meta.Virtual {
 		return nil, nil, ErrUnsupportedDocType
+	}
+	if meta.Single {
+		doc, err := loadSingle(ctx, tx, meta, false, actor, name)
+		return doc, nil, err
 	}
 	docs, err := queryDocuments(ctx, tx, meta.Name, `SELECT * FROM `+meta.Table+` WHERE "name" = $1`, name)
 	if err != nil {

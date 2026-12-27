@@ -650,3 +650,46 @@ expiry, cookie renewal, site isolation and delayed cache writes.
 For the user-delegated revocation decision, require a live PostgreSQL
 session on cache hits. A delayed refill cannot authorize a deleted
 session. Associate cached data with its durable version and identity.
+
+### Gate 1 System Settings and authentication policies
+
+The pinned [System Settings observations](COMPATIBILITY.md#system-settings-single-and-authentication-policies)
+establish a prerequisite. Emerald records the Single flag in its catalog,
+but schema sync rejects it and the ORM and Desk assume an ordinary table.
+Deliver the following slices in order. Gate 1 stays active.
+
+1. **Single DocType storage and loading.** Extend trusted definition sync
+   and installation for scalar Singles. Store the source and effective
+   metadata including issingle, skip per-type DDL, and initialize absent
+   settings from metadata defaults in the site's shared tabSingles.
+   Reject unsupported combinations and changes between regular and Single
+   storage. Do not overwrite saved values on repeat sync. Branch inside
+   the existing document loader and locked loader. Load field/value rows
+   by bound DocType, restore typed fields and canonical name, and fall
+   back to new-document defaults when empty. Use the same permission
+   engine and field filtering for exposed reads. Keep list, creation,
+   deletion and updates unavailable until their contracts are supported.
+   Test two fresh databases, a second Single, a missing row set, repeat
+   sync, typed defaults, aliases, denied reads, field filtering, locked
+   reads and regular document regressions. Use the native System Settings
+   scalar observations as the comparison. No settings-specific repository.
+2. **Single saves and System Settings administration.** Trace and replay
+   Desk form loading and saving before exposing the UI. Use the ordinary
+   form, controller hooks, permissions and transaction. Open a Single
+   directly without a list. Follow update_single for atomic replacement
+   and preserve fields outside the edited subset. Include the required
+   locale fields and the password policy toggle alongside expiry, score,
+   failure threshold and delay. Compare System Manager and denied actors,
+   invalid saves, concurrent edits, rollback and isolation. Verify the
+   actual Desk flow in a browser.
+3. **Policy consumers.** Bind settings to the selected site. Follow the
+   source owners for cached reads, invalidation, login attempts, password
+   scoring and session expiry. Replay custom and default settings across
+   workers and sites. Before coding, extend observations to User password
+   acceptance, cache eviction and active sessions after an expiry change.
+   Preserve the approved PostgreSQL session revocation guarantee.
+
+The first slice is complex because it crosses schema sync, metadata,
+ORM locking and permissions. Proposed implementation uses Luna Medium
+after scope and tier approval. Keep the existing final parity and test
+requirements for each slice.

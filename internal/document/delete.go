@@ -32,9 +32,12 @@ func (reader *Reader) Delete(ctx context.Context, actor, doctype, name string, p
 	}
 	defer tx.Rollback()
 
-	meta, current, err := loadLockedRecord(ctx, tx, doctype, name)
+	meta, current, err := loadLockedRecord(ctx, tx, doctype, name, actor)
 	if err != nil {
 		return err
+	}
+	if meta.Single {
+		return ErrUnsupportedDocType
 	}
 	allowed, err := policy(ctx, tx, reader.site, actor, current)
 	if err != nil {

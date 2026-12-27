@@ -35,9 +35,9 @@ func NewSynchronizer(site string, db *sql.DB) (*Synchronizer, error) {
 	return &Synchronizer{site: site, db: db}, nil
 }
 
-// SyncDocType imports one regular DocType JSON definition and synchronizes its
-// table. Existing data and columns are preserved. Catalog and DDL changes
-// become visible in a single commit.
+// SyncDocType imports one regular or Single DocType JSON definition and
+// synchronizes its storage. Existing data and columns are preserved. Catalog
+// and DDL changes become visible in a single commit.
 func (syncer *Synchronizer) SyncDocType(ctx context.Context, data []byte) error {
 	if syncer == nil || syncer.db == nil || ctx == nil {
 		return errors.New("schema sync requires a configured synchronizer and context")
@@ -77,8 +77,8 @@ func (syncer *Synchronizer) sync(ctx context.Context, def definition, authorizeC
 	}
 
 	var previous string
-	var previousChild bool
-	err = tx.QueryRowContext(ctx, `SELECT "source_json"::text, "istable" <> 0 FROM "tabDocType" WHERE "name" = $1`, def.name).Scan(&previous, &previousChild)
+	var previousChild, previousSingle bool
+	err = tx.QueryRowContext(ctx, `SELECT "source_json"::text, COALESCE("istable", 0) <> 0, COALESCE("issingle", 0) <> 0 FROM "tabDocType" WHERE "name" = $1`, def.name).Scan(&previous, &previousChild, &previousSingle)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("read registered definition: %w", err)
 	}
@@ -86,34 +86,39 @@ func (syncer *Synchronizer) sync(ctx context.Context, def definition, authorizeC
 		return ErrDocTypeExists
 	}
 	exists := err == nil
-	if exists && previousChild != def.child {
+	if exists && (previousChild != def.child || previousSingle != def.single) {
 		return ErrUnsupportedSchema
 	}
-	// Resolve Link and Table targets in this site's catalog before creating
-	// or changing storage for the definition.
-	for _, field := range def.fields {
-		if field.Type == "Link" && !def.child && field.Options == def.name {
-			continue
-		}
-		if !field.IsTable() && field.Type != "Link" {
-			continue
-		}
-		target, err := metadata.LoadDocType(ctx, tx, field.Options)
-		if err != nil {
-			return err
-		}
-		if field.Type == "Link" {
-			if target.IsChild || target.Single || target.Virtual {
-				return fmt.Errorf("%w: %w for field %q", ErrUnsupportedSchema, ErrInvalidLinkTarget, field.Name)
+	// Resolve regular Link and Table targets in this site's catalog before
+	// creating or changing storage. Singles store scalar text rows and do not
+	// own related tables, so their links do not require local target tables.
+	if !def.single {
+		for _, field := range def.fields {
+			if field.Type == "Link" && !def.child && field.Options == def.name {
+				continue
 			}
-			continue
-		}
-		if !target.IsChild || target.Single || target.Virtual {
-			return fmt.Errorf("%w: %w for field %q", ErrUnsupportedSchema, ErrInvalidTableTarget, field.Name)
+			if !field.IsTable() && field.Type != "Link" {
+				continue
+			}
+			target, err := metadata.LoadDocType(ctx, tx, field.Options)
+			if err != nil {
+				return err
+			}
+			if field.Type == "Link" {
+				if target.IsChild || target.Single || target.Virtual {
+					return fmt.Errorf("%w: %w for field %q", ErrUnsupportedSchema, ErrInvalidLinkTarget, field.Name)
+				}
+				continue
+			}
+			if !target.IsChild || target.Single || target.Virtual {
+				return fmt.Errorf("%w: %w for field %q", ErrUnsupportedSchema, ErrInvalidTableTarget, field.Name)
+			}
 		}
 	}
-	if err := syncTable(ctx, tx, def, exists); err != nil {
-		return fmt.Errorf("synchronize table: %w", err)
+	if !def.single {
+		if err := syncTable(ctx, tx, def, exists); err != nil {
+			return fmt.Errorf("synchronize table: %w", err)
+		}
 	}
 	if previous != def.source {
 		if err := storeDefinition(ctx, tx, def); err != nil {
@@ -121,6 +126,11 @@ func (syncer *Synchronizer) sync(ctx context.Context, def definition, authorizeC
 		}
 		if err := syncBasePermissions(ctx, tx, def.name); err != nil {
 			return err
+		}
+	}
+	if def.single {
+		if err := initializeSingle(ctx, tx, def); err != nil {
+			return fmt.Errorf("initialize Single: %w", err)
 		}
 	}
 	return tx.Commit()

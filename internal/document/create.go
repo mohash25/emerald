@@ -135,7 +135,7 @@ func (creator *Creator) insert(ctx context.Context, actor, doctype string, input
 		if err := saveChildren(ctx, tx, meta, name, actor, properties.Required, access, input, true); err != nil {
 			return nil, err
 		}
-		doc, children, err = loadFromDB(ctx, tx, meta, name)
+		doc, children, err = loadFromDB(ctx, tx, meta, name, actor)
 		if err != nil {
 			return nil, err
 		}

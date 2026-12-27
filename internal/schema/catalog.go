@@ -15,6 +15,12 @@ CREATE TABLE IF NOT EXISTS "tabDocType" (
 	"issingle" smallint NOT NULL DEFAULT 0,
 	"source_json" json NOT NULL
 );
+CREATE TABLE IF NOT EXISTS "tabSingles" (
+	"doctype" character varying(255),
+	"field" character varying(255),
+	"value" text
+);
+CREATE INDEX IF NOT EXISTS "tabSingles_doctype_field_index" ON "tabSingles" ("doctype", "field");
 CREATE TABLE IF NOT EXISTS "tabDocField" (
 	"parent" character varying(140) NOT NULL REFERENCES "tabDocType" ("name"),
 	"parenttype" character varying(140) NOT NULL,
@@ -35,9 +41,14 @@ func storeDefinition(ctx context.Context, tx *sql.Tx, def definition) error {
 	if def.child {
 		childFlag = 1
 	}
+	singleFlag := 0
+	if def.single {
+		singleFlag = 1
+	}
 	if _, err := tx.ExecContext(ctx, `
-INSERT INTO "tabDocType" ("name", "source_json", "istable") VALUES ($1, $2::json, $3)
-ON CONFLICT ("name") DO UPDATE SET "source_json" = EXCLUDED."source_json"`, def.name, def.source, childFlag); err != nil {
+INSERT INTO "tabDocType" ("name", "source_json", "istable", "issingle") VALUES ($1, $2::json, $3, $4)
+ON CONFLICT ("name") DO UPDATE SET "source_json" = EXCLUDED."source_json",
+    "istable" = EXCLUDED."istable", "issingle" = EXCLUDED."issingle"`, def.name, def.source, childFlag, singleFlag); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `

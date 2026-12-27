@@ -10,7 +10,7 @@ import (
 
 // loadLockedRecord keeps the site schema and the current record stable until
 // the mutation's transaction finishes.
-func loadLockedRecord(ctx context.Context, tx *sql.Tx, doctype, name string) (metadata.StoredDocType, Document, error) {
+func loadLockedRecord(ctx context.Context, tx *sql.Tx, doctype, name, actor string) (metadata.StoredDocType, Document, error) {
 	if _, err := tx.ExecContext(ctx, "SELECT pg_catalog.pg_advisory_xact_lock_shared($1)", postgres.ModelSyncLock); err != nil {
 		return metadata.StoredDocType{}, nil, err
 	}
@@ -18,8 +18,12 @@ func loadLockedRecord(ctx context.Context, tx *sql.Tx, doctype, name string) (me
 	if err != nil {
 		return metadata.StoredDocType{}, nil, err
 	}
-	if meta.IsChild || meta.Virtual || meta.Single {
+	if meta.IsChild || meta.Virtual {
 		return metadata.StoredDocType{}, nil, ErrUnsupportedDocType
+	}
+	if meta.Single {
+		doc, err := loadSingle(ctx, tx, meta, true, actor, name)
+		return meta, doc, err
 	}
 	rows, err := queryDocuments(ctx, tx, doctype, `SELECT * FROM `+meta.Table+` WHERE "name" = $1 FOR UPDATE`, name)
 	if err != nil {

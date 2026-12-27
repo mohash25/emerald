@@ -46,7 +46,7 @@ func (syncer *Synchronizer) BootstrapPermissions(ctx context.Context) error {
 			installBaseRules = !exists
 		}
 		// DocType is the catalog itself. Its storage must precede model sync.
-		if def.name != "DocType" {
+		if def.name != "DocType" && !def.single {
 			if err := syncTable(ctx, tx, def, exists); err != nil {
 				return fmt.Errorf("synchronize built-in %q: %w", def.name, err)
 			}
@@ -55,6 +55,11 @@ func (syncer *Synchronizer) BootstrapPermissions(ctx context.Context) error {
 			changed = append(changed, def.name)
 			if err := storeDefinition(ctx, tx, def); err != nil {
 				return fmt.Errorf("register built-in %q: %w", def.name, err)
+			}
+		}
+		if def.single {
+			if err := initializeSingle(ctx, tx, def); err != nil {
+				return fmt.Errorf("initialize built-in Single %q: %w", def.name, err)
 			}
 		}
 	}

@@ -11,24 +11,28 @@ import (
 )
 
 type definition struct {
-	name    string
-	table   string
-	source  string
-	fields  []metadata.StoredField
-	columns []column
-	indexes []fieldIndex
-	child   bool
+	name       string
+	table      string
+	source     string
+	fields     []metadata.StoredField
+	columns    []column
+	indexes    []fieldIndex
+	child      bool
+	single     bool
+	titleField string
 }
 
 type sourceDocType struct {
-	Doctype   string `json:"doctype"`
-	Name      string `json:"name"`
-	Autoname  string `json:"autoname"`
-	IsChild   int    `json:"istable"`
-	Single    int    `json:"issingle"`
-	Virtual   int    `json:"is_virtual"`
-	IsTree    int    `json:"is_tree"`
-	TrackSeen int    `json:"track_seen"`
+	Doctype       string `json:"doctype"`
+	Name          string `json:"name"`
+	Autoname      string `json:"autoname"`
+	IsChild       int    `json:"istable"`
+	Single        int    `json:"issingle"`
+	Virtual       int    `json:"is_virtual"`
+	IsTree        int    `json:"is_tree"`
+	TrackSeen     int    `json:"track_seen"`
+	IsSubmittable int    `json:"is_submittable"`
+	TitleField    string `json:"title_field"`
 }
 
 type sourceField struct {
@@ -73,7 +77,17 @@ func parseDocTypeDefinition(data []byte, builtIn bool) (definition, error) {
 	if header.Doctype != "DocType" || header.Name == "" || strings.TrimSpace(header.Name) != header.Name {
 		return definition{}, fmt.Errorf("%w: expected a named DocType", metadata.ErrInvalidMetadata)
 	}
-	if header.Single != 0 || header.Virtual != 0 || header.IsTree != 0 || header.TrackSeen != 0 ||
+	if header.Name == "Singles" && header.Single == 0 {
+		return definition{}, fmt.Errorf("%w: %q is reserved for Single storage", ErrUnsupportedSchema, header.Name)
+	}
+	if header.Single != 0 {
+		if header.Single != 1 || header.IsChild != 0 || header.Virtual != 0 || header.IsTree != 0 ||
+			header.TrackSeen != 0 || header.IsSubmittable != 0 ||
+			header.Autoname == "UUID" || header.Autoname == "autoincrement" ||
+			(!builtIn && core.IsPermissionDocType(header.Name)) {
+			return definition{}, fmt.Errorf("%w: unsupported Single configuration for %q", ErrUnsupportedSchema, header.Name)
+		}
+	} else if header.Virtual != 0 || header.IsTree != 0 || header.TrackSeen != 0 ||
 		header.Autoname == "UUID" || header.Autoname == "autoincrement" ||
 		(!builtIn && core.IsPermissionDocType(header.Name)) {
 		return definition{}, fmt.Errorf("%w: unsupported table configuration for %q", ErrUnsupportedSchema, header.Name)
@@ -83,11 +97,16 @@ func parseDocTypeDefinition(data []byte, builtIn bool) (definition, error) {
 		return definition{}, fmt.Errorf("%w: DocType %q: %v", metadata.ErrInvalidMetadata, header.Name, err)
 	}
 
-	result := definition{name: header.Name, table: table, source: string(source), child: header.IsChild == 1}
-	result.columns = append(result.columns, defaultColumns[:]...)
-	if result.child {
-		for _, name := range []string{"parent", "parenttype", "parentfield"} {
-			result.columns = append(result.columns, column{name: name, identifier: `"` + name + `"`, columnType: columnType{sqlType: "character varying(140)"}})
+	result := definition{
+		name: header.Name, table: table, source: string(source), child: header.IsChild == 1,
+		single: header.Single == 1, titleField: header.TitleField,
+	}
+	if !result.single {
+		result.columns = append(result.columns, defaultColumns[:]...)
+		if result.child {
+			for _, name := range []string{"parent", "parenttype", "parentfield"} {
+				result.columns = append(result.columns, column{name: name, identifier: `"` + name + `"`, columnType: columnType{sqlType: "character varying(140)"}})
+			}
 		}
 	}
 	// A source field must have its own name so it cannot override a standard
@@ -115,11 +134,29 @@ func parseDocTypeDefinition(data []byte, builtIn bool) (definition, error) {
 		storedField := metadata.StoredField{
 			Name: field.Name, Type: field.Type, Options: field.Options, PermLevel: field.PermLevel, Masked: field.Masked != 0,
 		}
+		if result.single && len(field.Default) > 0 {
+			storedField.Default = append(json.RawMessage(nil), field.Default...)
+		}
 		result.fields = append(result.fields, storedField)
 
-		if field.Virtual != 0 || field.Unique != 0 || (!builtIn && field.Indexed != 0) || field.NotNullable != 0 ||
-			field.Length != 0 || isConfigured(field.Precision) || (!builtIn && isConfigured(field.Default)) {
+		if field.Virtual != 0 || field.NotNullable != 0 || field.Length != 0 || isConfigured(field.Precision) ||
+			(!result.single && (field.Unique != 0 || (!builtIn && field.Indexed != 0) || (!builtIn && isConfigured(field.Default)))) {
 			return definition{}, fmt.Errorf("%w: options on field %q", ErrUnsupportedSchema, field.Name)
+		}
+		if result.single {
+			if storedField.IsTable() {
+				return definition{}, fmt.Errorf("%w: Single field %q cannot be a table", ErrUnsupportedSchema, field.Name)
+			}
+			if storedField.IsLayout() || storedField.IsNoValueField() {
+				continue
+			}
+			if field.Type == "Link" && strings.TrimSpace(field.Options) == "" {
+				return definition{}, fmt.Errorf("%w: Link field %q requires a target DocType", ErrUnsupportedSchema, field.Name)
+			}
+			if !storedField.IsDataField() {
+				return definition{}, fmt.Errorf("%w: field %q has type %q", ErrUnsupportedSchema, field.Name, field.Type)
+			}
+			continue
 		}
 		if storedField.IsLayout() || (field.Type == "Table" && !result.child && field.Options != "") ||
 			(builtIn && header.Name == "User" && field.Name == "new_password" && field.Type == "Password") {

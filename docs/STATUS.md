@@ -4,9 +4,13 @@
 
 Gate 1 remains active. Managed sessions now support idle expiry and
 refresh. See [verified behavior](COMPATIBILITY.md#browser-idle-expiry-and-session-cache-observations).
-System Settings administration and other authentication policies remain
-open. Consult [the roadmap](PLAN.md#release-gates-in-dependency-order)
-before choosing the next slice.
+The [System Settings plan](PLAN.md#gate-1-system-settings-and-authentication-policies)
+and [Single DocType evidence](COMPATIBILITY.md#system-settings-single-and-authentication-policies)
+cover scalar Single storage, initialization, typed reads, locked reads and
+permission filtering. This slice keeps list and mutation paths unavailable.
+Administration and configurable authentication policies remain open. Consult
+[the roadmap](PLAN.md#release-gates-in-dependency-order) before choosing the
+next slice.
 
 Follow the [agent workflow](AGENT_WORKFLOW.md) for complexity selection,
 explicit model and effort approval, sequential implementation, local usage

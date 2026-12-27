@@ -80,7 +80,7 @@ func (reader *Reader) readSnapshot(ctx context.Context, doctype, name, actor str
 	}
 	defer tx.Rollback()
 
-	doc, meta, childMeta, err := loadNamedDocument(ctx, tx, doctype, name)
+	doc, meta, childMeta, err := loadNamedDocument(ctx, tx, doctype, name, actor)
 	if err != nil {
 		return nil, err
 	}

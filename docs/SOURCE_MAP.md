@@ -20,6 +20,7 @@ Navigation aids only; inspect imports and upstream tests before implementation.
 | APIs | frappe/api/__init__.py; frappe/api/v1.py; frappe/api/v2.py |
 | Database/schema | frappe/database/; frappe/database/postgres/database.py; frappe/database/postgres/schema.py |
 | Sync/migrations | frappe/model/sync.py; frappe/migrate.py |
+| Single DocTypes | frappe/database/postgres/framework_postgres.sql; frappe/database/postgres/database.py; frappe/database/database.py; frappe/model/document.py; frappe/model/create_new.py; frappe/model/meta.py; frappe/installer.py; frappe/core/doctype/doctype/doctype.py |
 | Jobs/realtime | frappe/utils/background_jobs.py; frappe/realtime/; realtime/ |
 | Desk | frappe/boot.py; frappe/public/js/frappe/; frappe/desk/ |
 | Starter reading fixtures | frappe/desk/doctype/todo/todo.json; frappe/core/doctype/docfield/docfield.json |

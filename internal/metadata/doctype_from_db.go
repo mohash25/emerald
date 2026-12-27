@@ -3,6 +3,7 @@ package metadata
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -22,10 +23,11 @@ type StoredDocType struct {
 	Name  string
 	Table string // Validated and quoted for direct use as a SQL identifier.
 
-	IsChild bool
-	Virtual bool
-	Single  bool
-	Fields  []StoredField // Stored DocField rows in idx order.
+	IsChild    bool
+	Virtual    bool
+	Single     bool
+	TitleField string
+	Fields     []StoredField // Stored DocField rows in idx order.
 }
 
 // StoredField describes a DocField row. For table fields, Options names the child DocType.
@@ -36,6 +38,7 @@ type StoredField struct {
 	PermLevel int
 	Virtual   bool
 	Masked    bool
+	Default   json.RawMessage
 }
 
 // IsTable reports whether this field holds child documents.
@@ -94,5 +97,45 @@ ORDER BY "idx"`, name)
 	if err := rows.Err(); err != nil {
 		return StoredDocType{}, fmt.Errorf("read fields for %q: %w", name, err)
 	}
+	if err := rows.Close(); err != nil {
+		return StoredDocType{}, fmt.Errorf("close fields for %q: %w", name, err)
+	}
+	if meta.Single {
+		if err := loadSingleFieldMetadata(ctx, tx, &meta); err != nil {
+			return StoredDocType{}, err
+		}
+	}
 	return meta, nil
+}
+
+// loadSingleFieldMetadata adds source-only defaults and the configured title
+// field used when a Single has no stored rows and new-document defaults apply.
+func loadSingleFieldMetadata(ctx context.Context, tx *sql.Tx, meta *StoredDocType) error {
+	raw, err := loadDocTypeSource(ctx, tx, meta.Name)
+	if err != nil {
+		return err
+	}
+	var source struct {
+		TitleField string `json:"title_field"`
+		Fields     []struct {
+			Name    string          `json:"fieldname"`
+			Default json.RawMessage `json:"default"`
+		} `json:"fields"`
+	}
+	if err := json.Unmarshal(raw, &source); err != nil {
+		return fmt.Errorf("decode Single metadata for %q: %w", meta.Name, err)
+	}
+	meta.TitleField = source.TitleField
+	defaults := make(map[string]json.RawMessage, len(source.Fields))
+	for _, field := range source.Fields {
+		if len(field.Default) > 0 && string(field.Default) != "null" {
+			defaults[field.Name] = append(json.RawMessage(nil), field.Default...)
+		}
+	}
+	for i := range meta.Fields {
+		if value, ok := defaults[meta.Fields[i].Name]; ok {
+			meta.Fields[i].Default = value
+		}
+	}
+	return nil
 }
