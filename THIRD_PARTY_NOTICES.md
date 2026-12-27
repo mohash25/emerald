@@ -2,7 +2,8 @@
 
 ## Frappe Framework
 
-Core DocType definitions under `internal/core/doctype/` are derived
+Core DocType definitions under `internal/core/doctype/`, the Language
+catalog in `internal/core/geo/languages.csv` and the Desk time zone names are derived
 from Frappe Framework. See the [source lock](reference/frappe.lock.json)
 for the exact upstream revision. The following is the upstream notice.
 

@@ -1,4 +1,4 @@
-import { canManagePermissions, listDocTypes, signedInActor } from "./api.js";
+import { canManagePermissions, listDocTypes, loadForm, signedInActor } from "./api.js";
 import { renderNavigation } from "./workspace/navigation.js";
 import { bindAccount, element, showDesk, showError, showLogin, showStatus } from "./workspace/shell.js";
 import { openDocTypeEditor } from "./doctype/editor.js";
@@ -34,8 +34,14 @@ async function start() {
       if (userPermissions) openUserPermissionManager(names);
       else openPermissionEditor(names);
     } else if (editing) openDocTypeEditor();
-    else if (doctype && (page.has("name") || page.get("view") === "new-record")) await openForm(doctype, page.get("name"), actor, page.get("view") === "edit-record");
-    else if (doctype) await openList(doctype, Number(page.get("start")));
+    else if (doctype) {
+      const loaded = await loadForm(doctype);
+      const [form] = loaded;
+      if (form.issingle) await openForm(doctype, doctype, actor, page.get("view") === "edit-record", loaded);
+      else if (page.has("name") || page.get("view") === "new-record") {
+        await openForm(doctype, page.get("name"), actor, page.get("view") === "edit-record", loaded);
+      } else await openList(doctype, Number(page.get("start")), loaded);
+    }
     else showStatus("Create a DocType to get started.");
   } catch (error) {
     showError(error);

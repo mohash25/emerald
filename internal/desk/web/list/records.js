@@ -12,12 +12,12 @@ function pageURL(doctype, start) {
 }
 
 // Open the selected DocType's list using its form metadata and configured sort.
-export async function openList(doctype, offset) {
+export async function openList(doctype, offset, loaded = null) {
   element("list-page").hidden = false;
   element("list-title").textContent = doctype;
   element("list-create").href = recordURL(doctype, "", "new-record");
   const start = Number.isSafeInteger(offset) && offset >= 0 ? offset : 0;
-  const [form] = await loadForm(doctype);
+  const [form] = loaded || await loadForm(doctype);
   const titleFields = form.fields.filter(field => !field.hidden && !field.mask && field.permlevel === 0);
   const title = titleFields.find(field => field.fieldname === form.title_field && field.fieldtype === "Data") ||
     titleFields.find(field => field.fieldtype === "Data");

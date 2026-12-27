@@ -24,5 +24,10 @@ func (reader *Reader) notifyUpdate(ctx context.Context, actor string, doc Docume
 	name, _ := doc["name"].(string)
 	owner, _ := doc["owner"].(string)
 	modified, _ := doc["modified"].(time.Time)
+	if modified.IsZero() {
+		if text, ok := doc["modified"].(string); ok {
+			modified, _ = time.Parse("2006-01-02 15:04:05.999999", text)
+		}
+	}
 	reader.notify(ctx, Change{Doctype: doctype, Name: name, Actor: actor, Owner: owner, Modified: modified, ReadOnly: readOnly})
 }

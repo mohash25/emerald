@@ -5,6 +5,23 @@ import "embed"
 //go:embed doctype/*/*.json
 var definitions embed.FS
 
+//go:embed geo/languages.csv
+var languageData embed.FS
+
+// ManagedCoreDefinitions returns the bounded Core models needed by System Settings.
+func ManagedCoreDefinitions() ([][]byte, []byte, error) {
+	language, err := definitions.ReadFile("doctype/language/language.json")
+	if err != nil {
+		return nil, nil, err
+	}
+	settings, err := definitions.ReadFile("doctype/system_settings/system_settings.json")
+	if err != nil {
+		return nil, nil, err
+	}
+	csv, err := languageData.ReadFile("geo/languages.csv")
+	return [][]byte{language, settings}, csv, err
+}
+
 // PermissionDocTypes returns the permission-related definitions in dependency
 // order, following the relevant part of Frappe's model sync install sequence.
 func PermissionDocTypes() ([][]byte, error) {

@@ -9,6 +9,7 @@ import (
 
 	"emerald/internal/auth"
 	"emerald/internal/cache"
+	"emerald/internal/core/doctype/system_settings"
 	"emerald/internal/core/doctype/user"
 	"emerald/internal/document"
 	"emerald/internal/permission"
@@ -64,6 +65,9 @@ func buildSite(ctx context.Context, db *sql.DB, site, token, readerToken string,
 			return nil, err
 		}
 		if managed {
+			if err := syncer.BootstrapManagedCore(ctx); err != nil {
+				return nil, err
+			}
 			hash, err := auth.HashPassword(token)
 			if err != nil {
 				return nil, err
@@ -109,7 +113,7 @@ func buildSite(ctx context.Context, db *sql.DB, site, token, readerToken string,
 		store.SetCache(bound)
 	}
 	if managed {
-		controllers = []document.Controller{user.Controller{Permissions: permissions, Sessions: store}}
+		controllers = []document.Controller{user.Controller{Permissions: permissions, Sessions: store}, system_settings.Controller{}}
 	}
 	browser := &demoBrowserSessions{site: site, token: token, readerToken: readerToken, administrator: adminActor, store: store}
 	if managed {

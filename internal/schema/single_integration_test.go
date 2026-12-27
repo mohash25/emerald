@@ -16,6 +16,13 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
+type rollbackSingleController struct{ name string }
+
+func (controller rollbackSingleController) DocType() string { return controller.name }
+func (rollbackSingleController) PrepareSave(context.Context, *sql.Tx, document.Document, []int, map[string]json.RawMessage) (document.SaveHooks, error) {
+	return document.SaveHooks{AfterSave: func(document.Document) error { return document.ErrValidation }}, nil
+}
+
 // TestSingleDocTypeIntegration exercises shared storage and document reads for Singles.
 func TestSingleDocTypeIntegration(t *testing.T) {
 	dsn := os.Getenv("EMERALD_M3_SCHEMA_DSN")
@@ -164,6 +171,7 @@ func singleFixture(name string) []byte {
   {"fieldname": "mode", "fieldtype": "Select", "options": "One\nTwo"},
   {"fieldname": "config", "fieldtype": "JSON", "default": "{\"a\":1}"},
   {"fieldname": "secret", "fieldtype": "Data", "default": "classified", "permlevel": 1},
+  {"fieldname": "read_only", "fieldtype": "Data", "default": "UTC", "read_only": 1},
   {"fieldname": "masked_secret", "fieldtype": "Data", "default": "hidden", "mask": 1},
   {"fieldname": "session_expiry", "fieldtype": "Data", "default": "170:00"},
   {"fieldname": "enable_password_policy", "fieldtype": "Check", "default": "1"},
@@ -303,10 +311,45 @@ func checkSingleReader(t *testing.T, ctx context.Context, db *sql.DB, name strin
 	if _, err := deniedReader.Read(ctx, "reader@example.test", name, name); !errors.Is(err, document.ErrPermissionDenied) {
 		t.Fatalf("denied read: %v", err)
 	}
+	modified, err := json.Marshal(doc["modified"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	updated, err := reader.Update(ctx, "reader@example.test", name, name, func(context.Context, *sql.Tx, string, string, document.Document) (document.UpdateAccess, error) {
+		return document.UpdateAccess{Allowed: true}, nil
+	}, map[string]json.RawMessage{"modified": modified, "title": json.RawMessage(`"Changed"`), "secret": json.RawMessage(`"overwrite"`), "read_only": json.RawMessage(`"overwrite"`)})
+	if err != nil {
+		t.Fatalf("Single update: %v", err)
+	}
+	if updated["name"] != name || updated["title"] != "Changed" {
+		t.Fatalf("updated Single: %#v", updated)
+	}
+	stored, err := reader.GetDoc(ctx, name, name)
+	if err != nil || stored["secret"] != "classified" || stored["read_only"] != "overwrite" || updated["read_only"] != stored["read_only"] {
+		t.Fatalf("restricted field preservation or read-only save mismatch: returned=%#v stored=%#v err=%v", updated, stored, err)
+	}
 	if _, err := reader.Update(ctx, "reader@example.test", name, name, func(context.Context, *sql.Tx, string, string, document.Document) (document.UpdateAccess, error) {
 		return document.UpdateAccess{Allowed: true}, nil
-	}, map[string]json.RawMessage{"title": json.RawMessage(`"Changed"`)}); !errors.Is(err, document.ErrUnsupportedDocType) {
-		t.Fatalf("Single update: %v", err)
+	}, map[string]json.RawMessage{"modified": modified, "title": json.RawMessage(`"Stale"`)}); !errors.Is(err, document.ErrStaleDocument) {
+		t.Fatalf("stale Single update: %v", err)
+	}
+	rollbackReader, err := document.NewReader(site, db, allowPolicy, nil, rollbackSingleController{name: name})
+	if err != nil {
+		t.Fatal(err)
+	}
+	current, err := rollbackReader.GetDoc(ctx, name, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rollbackModified, _ := json.Marshal(current["modified"])
+	if _, err := rollbackReader.Update(ctx, "reader@example.test", name, name, func(context.Context, *sql.Tx, string, string, document.Document) (document.UpdateAccess, error) {
+		return document.UpdateAccess{Allowed: true}, nil
+	}, map[string]json.RawMessage{"modified": rollbackModified, "title": json.RawMessage(`"Rolled back"`)}); !errors.Is(err, document.ErrValidation) {
+		t.Fatalf("rollback update: %v", err)
+	}
+	current, err = reader.GetDoc(ctx, name, name)
+	if err != nil || current["title"] != "Changed" {
+		t.Fatalf("Single transaction did not roll back: %#v, %v", current, err)
 	}
 	if err := reader.Delete(ctx, "reader@example.test", name, name, func(context.Context, *sql.Tx, string, string, document.Document) (bool, error) {
 		return true, nil

@@ -1,0 +1,10 @@
+{
+  "doctype":"DocType","name":"Language","module":"Core","autoname":"field:language_code","title_field":"language_name","show_title_field_in_link":1,"search_fields":"language_name","field_order":["language_code","language_name","enabled"],
+  "fields":[
+    {"fieldname":"language_code","fieldtype":"Data","label":"Language Code","reqd":1,"in_list_view":1},
+    {"fieldname":"language_name","fieldtype":"Data","label":"Language Name","reqd":1,"set_only_once":1},
+    {"fieldname":"enabled","fieldtype":"Check","label":"Enabled","default":"1"}
+  ],
+  "permissions":[{"role":"System Manager","read":1,"write":1,"create":1,"delete":1},{"role":"All","read":1}],
+  "sort_field":"creation","sort_order":"DESC"
+}

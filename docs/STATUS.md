@@ -2,15 +2,16 @@
 
 ## Current state
 
-Gate 1 remains active. Managed sessions now support idle expiry and
-refresh. See [verified behavior](COMPATIBILITY.md#browser-idle-expiry-and-session-cache-observations).
-The [System Settings plan](PLAN.md#gate-1-system-settings-and-authentication-policies)
-and [Single DocType evidence](COMPATIBILITY.md#system-settings-single-and-authentication-policies)
-cover scalar Single storage, initialization, typed reads, locked reads and
-permission filtering. This slice keeps list and mutation paths unavailable.
-Administration and configurable authentication policies remain open. Consult
-[the roadmap](PLAN.md#release-gates-in-dependency-order) before choosing the
-next slice.
+Gate 1 remains active. Managed sites now support [System Settings in
+Desk](COMPATIBILITY.md#single-saves-and-system-settings-in-desk), including
+permission checks, validation and stale edit detection. Scalar Singles
+support reads and saves. List, create and delete remain unavailable.
+Saving a setting does not yet change the running authentication policies.
+
+Next is [Step 3, policy consumers](PLAN.md#gate-1-system-settings-and-authentication-policies).
+Extend native evidence for password acceptance, cache eviction and active
+sessions before wiring policy reads into login, User and session handling.
+Keep the PostgreSQL revocation check on cache hits.
 
 Follow the [agent workflow](AGENT_WORKFLOW.md) for complexity selection,
 explicit model and effort approval, sequential implementation, local usage

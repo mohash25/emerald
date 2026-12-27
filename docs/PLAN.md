@@ -654,9 +654,8 @@ session. Associate cached data with its durable version and identity.
 ### Gate 1 System Settings and authentication policies
 
 The pinned [System Settings observations](COMPATIBILITY.md#system-settings-single-and-authentication-policies)
-establish a prerequisite. Emerald records the Single flag in its catalog,
-but schema sync rejects it and the ORM and Desk assume an ordinary table.
-Deliver the following slices in order. Gate 1 stays active.
+establish the need for scalar Single storage before policy consumers.
+Gate 1 stays active through these steps.
 
 1. **Single DocType storage and loading.** Extend trusted definition sync
    and installation for scalar Singles. Store the source and effective
@@ -689,7 +688,7 @@ Deliver the following slices in order. Gate 1 stays active.
    acceptance, cache eviction and active sessions after an expiry change.
    Preserve the approved PostgreSQL session revocation guarantee.
 
-The first slice is complex because it crosses schema sync, metadata,
-ORM locking and permissions. Proposed implementation uses Luna Medium
-after scope and tier approval. Keep the existing final parity and test
-requirements for each slice.
+**Future setup wizard.** Move the initial time zone choice to site setup
+as in Frappe's setup_wizard.py. Then remove the temporary first-save
+exception from the System Settings form. Keep existing site values intact
+and verify read-only behavior on both new and configured sites.

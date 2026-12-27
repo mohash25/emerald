@@ -125,6 +125,17 @@ curl -fsS 'http://127.0.0.1:8080/api/method/frappe.desk.form.load.getdoctype?doc
   -H "Authorization: Bearer $EMERALD_DEMO_TOKEN"
 ```
 
+### Edit System Settings
+
+On a fresh managed site, sign in as Administrator or a System Manager.
+Open [System Settings](http://127.0.0.1:8080/desk?doctype=System+Settings)
+and choose **Edit record**. Select a language and time zone, set Session
+Expiry to `02:15`, then save and reopen the form. The time zone becomes
+read-only after the first save.
+
+These settings are stored per site. Login attempts, password checks and
+session expiry still use the existing authentication defaults.
+
 ### Try the cookie session
 
 While the managed-user demo is running, sign in as Administrator. Use

@@ -95,7 +95,7 @@ func decodeFormMetadata(name string, data []byte, child bool) (FormDocType, erro
 	if form.Name != name || form.Doctype != "DocType" || form.Fields == nil {
 		return FormDocType{}, ErrInvalidMetadata
 	}
-	if (form.IsTable != 0) != child || form.IsSingle != 0 || form.IsVirtual != 0 || form.IsSubmittable != 0 {
+	if (form.IsTable != 0) != child || (child && form.IsSingle != 0) || form.IsVirtual != 0 || form.IsSubmittable != 0 {
 		return FormDocType{}, ErrUnsupportedForm
 	}
 

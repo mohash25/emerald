@@ -44,3 +44,16 @@ func TestFormMetadataRejectsReservedClientKeys(t *testing.T) {
 		t.Fatalf("reserved field: %v", err)
 	}
 }
+
+func TestBuildSingleFormMetadata(t *testing.T) {
+	form, err := buildFormMetadata("System Settings", []byte(`{
+"doctype":"DocType","name":"System Settings","issingle":1,
+"fields":[{"fieldname":"session_expiry","fieldtype":"Data","label":"Expiry"}]
+}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if form.IsSingle != 1 || len(form.Fields) != 1 || form.Fields[0].FieldName != "session_expiry" {
+		t.Fatalf("Single form metadata: %#v", form)
+	}
+}

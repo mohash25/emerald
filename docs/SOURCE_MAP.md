@@ -21,6 +21,7 @@ Navigation aids only; inspect imports and upstream tests before implementation.
 | Database/schema | frappe/database/; frappe/database/postgres/database.py; frappe/database/postgres/schema.py |
 | Sync/migrations | frappe/model/sync.py; frappe/migrate.py |
 | Single DocTypes | frappe/database/postgres/framework_postgres.sql; frappe/database/postgres/database.py; frappe/database/database.py; frappe/model/document.py; frappe/model/create_new.py; frappe/model/meta.py; frappe/installer.py; frappe/core/doctype/doctype/doctype.py |
+| System Settings administration | frappe/core/doctype/system_settings/{system_settings.json,system_settings.py,system_settings.js}, frappe/core/doctype/language/{language.json,language.py}, frappe/geo/languages.csv, frappe/utils/momentjs.py, frappe/desk/search.py, frappe/desk/form/{load,save}.py, frappe/desk/page/setup_wizard/setup_wizard.py |
 | Jobs/realtime | frappe/utils/background_jobs.py; frappe/realtime/; realtime/ |
 | Desk | frappe/boot.py; frappe/public/js/frappe/; frappe/desk/ |
 | Starter reading fixtures | frappe/desk/doctype/todo/todo.json; frappe/core/doctype/docfield/docfield.json |

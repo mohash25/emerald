@@ -22,6 +22,12 @@ func loadLockedRecord(ctx context.Context, tx *sql.Tx, doctype, name, actor stri
 		return metadata.StoredDocType{}, nil, ErrUnsupportedDocType
 	}
 	if meta.Single {
+		// Single writes serialize before loading values because replacement can
+		// delete and recreate every row in tabSingles.
+		var locked string
+		if err := tx.QueryRowContext(ctx, `SELECT "name" FROM "tabDocType" WHERE "name" = $1 FOR UPDATE`, doctype).Scan(&locked); err != nil {
+			return metadata.StoredDocType{}, nil, err
+		}
 		doc, err := loadSingle(ctx, tx, meta, true, actor, name)
 		return meta, doc, err
 	}

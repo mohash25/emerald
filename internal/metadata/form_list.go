@@ -15,7 +15,7 @@ func (reader *FormReader) List(ctx context.Context, actor string) ([]string, err
 
 	rows, err := tx.QueryContext(ctx, `
 SELECT "name" FROM "tabDocType"
-WHERE "istable" = 0 AND "is_virtual" = 0 AND "issingle" = 0
+WHERE "istable" = 0 AND "is_virtual" = 0
   AND COALESCE("source_json"->>'is_submittable', '0') = '0'
 ORDER BY "name"`)
 	if err != nil {

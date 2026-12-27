@@ -82,7 +82,7 @@ func (reader *Reader) SearchLinks(ctx context.Context, actor, source, field, tar
 	var allowedField bool
 	for _, candidate := range sourceMeta.Fields {
 		if candidate.Name == field && candidate.Type == "Link" && candidate.Options == target &&
-			!candidate.Virtual && !candidate.Masked && !sourceMeta.Single && !sourceMeta.Virtual {
+			!candidate.Virtual && !candidate.Masked && !sourceMeta.Virtual {
 			allowedField = true
 			break
 		}

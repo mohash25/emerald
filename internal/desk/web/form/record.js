@@ -6,24 +6,26 @@ import { watchRecord } from "./realtime.js";
 import { bindLinkSearch, showLink } from "./link.js";
 import { editChildTable, showChildTable } from "./children.js";
 import { canWriteField, changedInput, displayValue, fieldInput, fieldLabel, recordBody } from "./controls.js";
+import { configureSystemSettings } from "./system_settings.js";
 
 // Open a new draft, a saved document, or the editor for a writable draft.
-export async function openForm(doctype, name, actor, editing = false) {
+export async function openForm(doctype, name, actor, editing = false, loaded = null) {
   element("record-page").hidden = false;
   element("doctype-title").textContent = doctype;
   element("lookup-doctype").value = doctype;
   element("lookup-name").value = name || "";
   element("new-record").href = recordURL(doctype, "", "new-record");
-  element("new-record").hidden = !name;
 
-  const [form, ...children] = await loadForm(doctype);
+  const [form, ...children] = loaded || await loadForm(doctype);
   const fields = form.fields;
+  const isSingle = Boolean(form.issingle);
+  element("new-record").hidden = !name || isSingle;
   const writeLevels = form.emerald_write_permlevels || [];
   const childFields = new Map(children.map(child => [child.name, child.fields]));
   if (name) {
     const record = await loadRecord(doctype, name);
     const draft = record.docstatus?.rawJSON === "0";
-    const info = draft ? await loadRecordInfo(doctype, record.name) : null;
+    const info = draft && !isSingle ? await loadRecordInfo(doctype, record.name) : null;
     // A personal or Everyone share can enable the Edit action. The saved
     // document and field permissions are checked again on submission.
     const canEdit = draft && (!info || Boolean(info.permissions.write) ||
@@ -40,8 +42,8 @@ export async function openForm(doctype, name, actor, editing = false) {
     edit.hidden = !canEdit;
     showRecord(fields, childFields, record);
     watchRecord(record);
-    if (draft && childFields.size === 0 && (!info || info.permissions.delete)) bindDelete(doctype, record.name);
-    showSharing(doctype, record.name, actor, info, canEdit);
+    if (!isSingle && draft && childFields.size === 0 && (!info || info.permissions.delete)) bindDelete(doctype, record.name);
+    if (!isSingle) showSharing(doctype, record.name, actor, info, canEdit);
     return;
   }
   showEditor(doctype, fields, childFields, writeLevels);
@@ -60,12 +62,14 @@ function showEditor(doctype, fields, childFields, writeLevels, record) {
       if (record && !Object.hasOwn(record, field.fieldname)) continue;
       tables.push(editChildTable(container, field, childFields.get(field.options), record?.[field.fieldname] || [], writeLevels));
     } else {
-      const input = fieldInput(field, container, record, writeLevels);
+      const editableField = doctype === "System Settings" && field.fieldname === "time_zone" ? { ...field, read_only: 0 } : field;
+      const input = fieldInput(editableField, container, record, writeLevels);
       if (!input) continue;
       inputs.push(input);
       if (field.fieldtype === "Link") bindLinkSearch(doctype, field, input.input);
     }
   }
+  if (doctype === "System Settings") configureSystemSettings(inputs, record);
   const form = element("document-form");
   const button = form.querySelector("button[type=submit]");
   if (record) {
