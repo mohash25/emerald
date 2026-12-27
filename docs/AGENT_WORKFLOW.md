@@ -5,9 +5,9 @@ Use approved task scope and existing decisions. Commit approval remains separate
 
 ## Implementation and review
 
-The coordinator uses GPT-6.2 Sol at medium effort for the pinned Frappe
+The coordinator uses GPT-6.3 Astra at medium effort for the pinned Frappe
 trace, native oracle, implementation plan, and final architecture and
-runtime parity checks. Sol owns updates to STATUS, PLAN, and COMPATIBILITY.
+runtime parity checks. Astra owns updates to STATUS, PLAN, and COMPATIBILITY.
 Obtain any required slice or difference approvals before implementation.
 
 Use GPT-6 Luna at low effort for implementation in a separate Codex
@@ -16,8 +16,8 @@ points, relevant oracle observations, accepted differences, files or
 domains in scope, and the required checks. Include any fixture paths
 needed to reproduce results. Keep the handoff short and reuse evidence
 from the oracle phase. Luna makes the implementation edits and runs
-the assigned checks. It reports changes, results, and blockers to Sol.
-Sol uses those results for the candidate when the tested inputs match.
+the assigned checks. It reports changes, results, and blockers to Astra.
+Astra uses those results for the candidate when the tested inputs match.
 
 Keep one writer active at a time and built-in sub-agents disabled.
 The coordinator can start the implementation session from the repo root

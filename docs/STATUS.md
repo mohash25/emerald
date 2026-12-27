@@ -1,6 +1,6 @@
 # Handoff
 
-GPT-6.2 Sol at medium effort owns the Frappe source trace, native oracle,
+GPT-6.3 Astra at medium effort owns the Frappe source trace, native oracle,
 plan, and final parity checks. GPT-6 Luna at low effort implements
 approved slices from a short brief. See [agent workflow](AGENT_WORKFLOW.md)
 for the sequential handoff. Independent review is user-requested.

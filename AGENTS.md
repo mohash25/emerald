@@ -14,7 +14,7 @@ dependency adoption, deployment, destructive action, remote or branch change.
 
 ## Minimal workflow
 
-Follow docs/AGENT_WORKFLOW.md. GPT-6.2 Sol at medium effort owns the Frappe
+Follow docs/AGENT_WORKFLOW.md. GPT-6.3 Astra at medium effort owns the Frappe
 source trace, native oracle, plan and evidence updates, and final parity
 verification. GPT-6 Luna at low effort implements approved slices using
 the coordinator's short brief. Run the phases sequentially with one
