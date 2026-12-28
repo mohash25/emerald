@@ -688,6 +688,26 @@ Gate 1 stays active through these steps.
    acceptance, cache eviction and active sessions after an expiry change.
    Preserve the approved PostgreSQL session revocation guarantee.
 
+   Review each item separately. The first two follow the direct document
+   read in Frappe's login tracker. They need no new settings cache.
+
+   - **3a. Login attempt limit.** Change only how the tracker obtains
+     `allow_consecutive_login_attempts`. Hold the delay at its default.
+     Compare the native failure sequence at limits 1, 0 and the default
+     across two sites. Confirm the limit in isolation before coding since
+     the earlier probe also changed the delay.
+   - **3b. Retry delay.** Hold the limit fixed and verify when another
+     attempt becomes possible after changing `allow_login_after_fail`.
+   - **3c. Settings cache consistency.** Verify request reuse and fresh
+     reads after a committed save across workers. Keep invalidation with
+     any shared cache it protects. Check rollback and site isolation.
+   - **3d. Password policy toggle.** Verify User password acceptance with
+     the policy enabled and disabled at the default score.
+   - **3e. Minimum score.** Hold the policy enabled and vary only the score.
+   - **3f. New sessions.** Compare initial cookie and stored session expiry.
+   - **3g. Existing sessions.** Compare resume after an expiry change on
+     a cache hit and after eviction. Retain the revocation guarantee.
+
 **Future setup wizard.** Move the initial time zone choice to site setup
 as in Frappe's setup_wizard.py. Then remove the temporary first-save
 exception from the System Settings form. Keep existing site values intact

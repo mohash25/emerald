@@ -3,6 +3,16 @@
 Read this file and docs/STATUS.md first. SPEC.md owns approved scope/stack;
 docs/PLAN.md owns milestone plans. Read other documents only for the task.
 
+## Project rules in priority order
+
+1. **Frappe parity comes first.** Verify both architecture and observable
+   behavior against the pinned source and native oracle for every framework slice.
+2. **Every step must be atomic.** Plan, implement and review one independently
+   testable outcome at a time. Split independent changes before starting work.
+   Keep required tests and parity evidence with the change. If splitting would
+   break correctness, explain why the pieces must stay together. Stop for user
+   review after each step before starting the next.
+
 ## Authority
 
 Use existing user decisions; do not ask again for approved work. Foundation and

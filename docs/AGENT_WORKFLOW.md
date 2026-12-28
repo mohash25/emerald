@@ -7,6 +7,17 @@ does the source trace, planning, native oracle and final verification in
 one session. Keep parallel and built-in agents disabled. Use one writer
 at a time. A requested independent review runs separately, read-only.
 
+Before launching a writer, name one observable change, its acceptance
+check, the expected files and what stays out. If two changes can pass
+independently, split them. Keep the tests and parity evidence with the
+behavior. Explain any dependency that makes a smaller change unsafe.
+
+Give the writer only that slice. If a new prerequisite emerges, stop
+expanding the diff and isolate the prerequisite first. Keep corrections
+within the original acceptance check. Verify the slice and stop for
+review before starting another. Do not launch a separate writer just
+to restate existing evidence or add an unused abstraction.
+
 Classify the feature before implementation. Propose the exact model and
 effort with scope and acceptance criteria. Obtain explicit user approval
 before any change, including a different effort on the same model.

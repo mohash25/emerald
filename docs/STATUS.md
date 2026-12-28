@@ -8,10 +8,9 @@ permission checks, validation and stale edit detection. Scalar Singles
 support reads and saves. List, create and delete remain unavailable.
 Saving a setting does not yet change the running authentication policies.
 
-Next is [Step 3, policy consumers](PLAN.md#gate-1-system-settings-and-authentication-policies).
-Extend native evidence for password acceptance, cache eviction and active
-sessions before wiring policy reads into login, User and session handling.
-Keep the PostgreSQL revocation check on cache hits.
+Next is [Step 3a, login attempt limit only](PLAN.md#gate-1-system-settings-and-authentication-policies).
+Verify the limit with the retry delay unchanged. Stop for review before
+changing the delay, caching, password checks or session expiry.
 
 Follow the [agent workflow](AGENT_WORKFLOW.md) for complexity selection,
 explicit model and effort approval, sequential implementation, local usage
