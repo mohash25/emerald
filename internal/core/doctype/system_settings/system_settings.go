@@ -52,12 +52,14 @@ func (controller Controller) PrepareSave(ctx context.Context, tx *sql.Tx, curren
 
 	// Compare the permitted saved value (int32) with the loaded value (int64).
 	// A later rollback must leave both Redis hashes intact.
-	const field = "allow_consecutive_login_attempts"
-	previous := cint(fmt.Sprint(current[field]))
+	const limitField = "allow_consecutive_login_attempts"
+	const delayField = "allow_login_after_fail"
+	previousLimit := cint(fmt.Sprint(current[limitField]))
+	previousDelay := cint(fmt.Sprint(current[delayField]))
 	changed := false
 	return document.SaveHooks{
 		AfterSave: func(saved document.Document) error {
-			changed = previous != cint(fmt.Sprint(saved[field]))
+			changed = previousLimit != cint(fmt.Sprint(saved[limitField])) || previousDelay != cint(fmt.Sprint(saved[delayField]))
 			return nil
 		},
 		AfterCommit: func() {

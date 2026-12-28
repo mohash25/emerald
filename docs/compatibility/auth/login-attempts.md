@@ -23,3 +23,21 @@ blocking across addresses, rollback preserving a lock and a limit change
 leaving the other site's lock intact. Local captures are
 `.cache/reference/settings-probe/{limit,counts}.json` and
 `.cache/login-limit/replay.log`.
+
+## Retry delay
+
+**Source.** With a positive limit, `auth.get_login_attempt_tracker` uses
+the System Settings Int `allow_login_after_fail` (default 60 seconds).
+`LoginAttemptTracker.add_failure_attempt` and `is_user_allowed` measure
+from the first failure. The window ends at equality. With a nonpositive
+limit, the tracker uses its 300-second counting default without blocking.
+Emerald passes both fields from one Single read to the existing Redis
+script. A committed change to either setting clears both site hashes.
+
+**Comparison.** With the limit fixed at 1, both runtimes returned two
+401 AuthenticationErrors followed by a 500 SecurityException for windows
+of 60 and 12 seconds. After 12.25 seconds another failed login returned
+401. Delays of 0 and −1 each gave three 401 responses. Emerald also
+retained the second site's longer lock and preserved counters on rejected
+and unchanged saves. Local captures are
+`.cache/reference/settings-probe/delay.json` and `.cache/login-delay/{http,tracker}.log`.

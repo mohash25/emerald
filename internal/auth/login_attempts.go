@@ -46,7 +46,7 @@ var loginAttemptScript = redis.NewScript(loginAttemptLua)
 const (
 	loginFailedCountHash = "login_failed_count"
 	loginFailedTimeHash  = "login_failed_time"
-	loginFailureWindow   = 60
+	loginDefaultWindow   = 300
 )
 
 // LoginAttemptTracker keeps Frappe-compatible failure counters in the bound site's Redis namespace.
@@ -69,7 +69,8 @@ func (tracker *LoginAttemptTracker) Clear(ctx context.Context) {
 
 // apply checks both prior counts before changing either. Nonpositive limits
 // disable blocking while retaining failure counting and successful resets.
-func (tracker *LoginAttemptTracker) apply(ctx context.Context, address, account string, failed bool, limit int64) (bool, error) {
+// The disabled-limit fallback keeps those counters in the default 300-second window.
+func (tracker *LoginAttemptTracker) apply(ctx context.Context, address, account string, failed bool, settings loginAttemptSettings) (bool, error) {
 	if tracker == nil || tracker.cache == nil {
 		return false, nil
 	}
@@ -77,7 +78,11 @@ func (tracker *LoginAttemptTracker) apply(ctx context.Context, address, account 
 	if account != "" {
 		fields = append(fields, account)
 	}
-	args := []any{0, limit, loginFailureWindow}
+	window := settings.delay
+	if settings.limit <= 0 {
+		window = loginDefaultWindow
+	}
+	args := []any{0, settings.limit, window}
 	if failed {
 		args[0] = 1
 	}

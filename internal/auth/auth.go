@@ -29,6 +29,12 @@ type LoginManager struct {
 	attempts  *LoginAttemptTracker
 }
 
+// loginAttemptSettings carries both System Settings values used by Redis lockout.
+type loginAttemptSettings struct {
+	limit int64
+	delay int64
+}
+
 // SetLoginAttemptTracker enables site-bound Redis lockout tracking.
 func (manager *LoginManager) SetLoginAttemptTracker(tracker *LoginAttemptTracker) {
 	manager.attempts = tracker
@@ -46,25 +52,26 @@ func NewLoginManager(db *sql.DB, sessions *session.Store) (*LoginManager, error)
 	return &LoginManager{db: db, sessions: sessions, dummyHash: dummy}, nil
 }
 
-// loginAttemptLimit releases the site's read transaction before password or Redis work.
-func (manager *LoginManager) loginAttemptLimit(ctx context.Context) (int64, error) {
+// loginAttemptSettings releases the site's read transaction before password or Redis work.
+func (manager *LoginManager) loginAttemptSettings(ctx context.Context) (loginAttemptSettings, error) {
 	if manager.attempts == nil {
-		return 0, nil
+		return loginAttemptSettings{}, nil
 	}
 	tx, err := manager.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
-		return 0, err
+		return loginAttemptSettings{}, err
 	}
 	defer tx.Rollback()
 	settings, err := document.GetDocInTransaction(ctx, tx, "System Settings", "System Settings", false)
 	if err != nil {
-		return 0, err
+		return loginAttemptSettings{}, err
 	}
 	limit, ok := settings["allow_consecutive_login_attempts"].(int64)
-	if !ok {
-		return 0, errors.New("invalid System Settings login attempt limit")
+	delay, delayOK := settings["allow_login_after_fail"].(int64)
+	if !ok || !delayOK {
+		return loginAttemptSettings{}, errors.New("invalid System Settings login attempt values")
 	}
-	return limit, nil
+	return loginAttemptSettings{limit: limit, delay: delay}, nil
 }
 
 // Login verifies a password, then locks and rechecks the User before issuing a session.
@@ -77,7 +84,7 @@ func (manager *LoginManager) Login(ctx context.Context, user, password, previous
 	if user == "" || user == "Guest" || len(user) > 140 || password == "" || len(password) > MaxPasswordBytes {
 		return "", empty, "", ErrLoginDenied
 	}
-	limit, err := manager.loginAttemptLimit(ctx)
+	settings, err := manager.loginAttemptSettings(ctx)
 	if err != nil {
 		return "", empty, "", err
 	}
@@ -96,13 +103,13 @@ func (manager *LoginManager) Login(ctx context.Context, user, password, previous
 		if known {
 			account = user
 		}
-		return manager.loginFailure(ctx, address, account, limit)
+		return manager.loginFailure(ctx, address, account, settings)
 	}
 	if err != nil {
 		return "", empty, "", err
 	}
 	if !matchesPassword(password, hash) {
-		return manager.loginFailure(ctx, address, user, limit)
+		return manager.loginFailure(ctx, address, user, settings)
 	}
 	tx, err := manager.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -116,13 +123,13 @@ func (manager *LoginManager) Login(ctx context.Context, user, password, previous
 		FROM "tabUser" WHERE name = $1 FOR UPDATE
 	`, user).Scan(&enabled, &fullName, &userType)
 	if errors.Is(err, sql.ErrNoRows) {
-		return manager.loginFailure(ctx, address, user, limit)
+		return manager.loginFailure(ctx, address, user, settings)
 	}
 	if err != nil {
 		return "", empty, "", err
 	}
 	if !enabled || userType != "System User" {
-		return manager.loginFailure(ctx, address, user, limit)
+		return manager.loginFailure(ctx, address, user, settings)
 	}
 	var unchanged bool
 	if err := tx.QueryRowContext(ctx, `
@@ -132,9 +139,9 @@ func (manager *LoginManager) Login(ctx context.Context, user, password, previous
 		return "", empty, "", err
 	}
 	if !unchanged {
-		return manager.loginFailure(ctx, address, user, limit)
+		return manager.loginFailure(ctx, address, user, settings)
 	}
-	blocked, err := manager.attempts.apply(ctx, address, user, false, limit)
+	blocked, err := manager.attempts.apply(ctx, address, user, false, settings)
 	if err != nil {
 		return "", empty, "", err
 	}
@@ -153,9 +160,9 @@ func (manager *LoginManager) Login(ctx context.Context, user, password, previous
 }
 
 // loginFailure records independently applicable address and verified-account failures.
-func (manager *LoginManager) loginFailure(ctx context.Context, address, account string, limit int64) (string, session.Grant, string, error) {
+func (manager *LoginManager) loginFailure(ctx context.Context, address, account string, settings loginAttemptSettings) (string, session.Grant, string, error) {
 	var empty session.Grant
-	blocked, err := manager.attempts.apply(ctx, address, account, true, limit)
+	blocked, err := manager.attempts.apply(ctx, address, account, true, settings)
 	if err != nil {
 		return "", empty, "", err
 	}

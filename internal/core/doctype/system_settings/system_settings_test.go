@@ -57,23 +57,24 @@ func TestSettingsControllerKeepsScoreForTruthyJSONRepresentations(t *testing.T) 
 
 // TestLoginAttemptClearAfterCommit checks the effective value and transaction boundary.
 func TestLoginAttemptClearAfterCommit(t *testing.T) {
-	const field = "allow_consecutive_login_attempts"
 	for _, tc := range []struct {
-		name   string
-		saved  int32
-		commit bool
-		want   int
+		name                   string
+		savedLimit, savedDelay int32
+		commit                 bool
+		want                   int
 	}{
-		{"unchanged", 10, true, 0}, {"rollback", 1, false, 0}, {"changed", 1, true, 1}, {"disabled", 0, true, 1},
+		{"unchanged", 10, 60, true, 0}, {"rollback limit", 1, 60, false, 0},
+		{"limit changed", 1, 60, true, 1}, {"disabled", 0, 60, true, 1},
+		{"delay changed", 10, 12, true, 1}, {"delay rollback", 10, 12, false, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			calls := 0
 			controller := Controller{ClearLoginAttempts: func(context.Context) { calls++ }}
-			hooks, err := controller.PrepareSave(t.Context(), nil, document.Document{field: int64(10)}, nil, map[string]json.RawMessage{})
+			hooks, err := controller.PrepareSave(t.Context(), nil, document.Document{"allow_consecutive_login_attempts": int64(10), "allow_login_after_fail": int64(60)}, nil, map[string]json.RawMessage{})
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := hooks.AfterSave(document.Document{field: tc.saved}); err != nil {
+			if err := hooks.AfterSave(document.Document{"allow_consecutive_login_attempts": tc.savedLimit, "allow_login_after_fail": tc.savedDelay}); err != nil {
 				t.Fatal(err)
 			}
 			if calls != 0 {
