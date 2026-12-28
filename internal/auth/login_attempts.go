@@ -21,7 +21,7 @@ for index = 4, #ARGV do
   local field = ARGV[index]
   local first = tonumber(redis.call('HGET', time_hash, field))
   local count = tonumber(redis.call('HGET', count_hash, field)) or 0
-  if first and second - first < window and count >= limit then blocked = true end
+  if limit > 0 and first and second - first < window and count > limit then blocked = true end
 end
 if blocked then return 1 end
 for index = 4, #ARGV do
@@ -40,12 +40,12 @@ end
 return 0
 `
 
+var clearLoginAttempts = redis.NewScript(`return redis.call('DEL', KEYS[1], KEYS[2])`)
 var loginAttemptScript = redis.NewScript(loginAttemptLua)
 
 const (
 	loginFailedCountHash = "login_failed_count"
 	loginFailedTimeHash  = "login_failed_time"
-	loginFailureLimit    = 11
 	loginFailureWindow   = 60
 )
 
@@ -62,12 +62,14 @@ func NewLoginAttemptTracker(cache *cache.RedisWrapper) *LoginAttemptTracker {
 	return &LoginAttemptTracker{cache: cache}
 }
 
-// apply atomically checks, increments, or clears the address and verified-account counters.
-func (tracker *LoginAttemptTracker) apply(ctx context.Context, address, account string, failed bool) (bool, error) {
-	return tracker.applyLimit(ctx, address, account, failed, loginFailureLimit, loginFailureWindow)
+// Clear removes only the bound site's login counters and timestamps.
+func (tracker *LoginAttemptTracker) Clear(ctx context.Context) {
+	_, _ = tracker.cache.RunSiteScript(ctx, clearLoginAttempts, []string{loginFailedCountHash, loginFailedTimeHash})
 }
 
-func (tracker *LoginAttemptTracker) applyLimit(ctx context.Context, address, account string, failed bool, limit, window int) (bool, error) {
+// apply checks both prior counts before changing either. Nonpositive limits
+// disable blocking while retaining failure counting and successful resets.
+func (tracker *LoginAttemptTracker) apply(ctx context.Context, address, account string, failed bool, limit int64) (bool, error) {
 	if tracker == nil || tracker.cache == nil {
 		return false, nil
 	}
@@ -75,7 +77,7 @@ func (tracker *LoginAttemptTracker) applyLimit(ctx context.Context, address, acc
 	if account != "" {
 		fields = append(fields, account)
 	}
-	args := []any{0, limit, window}
+	args := []any{0, limit, loginFailureWindow}
 	if failed {
 		args[0] = 1
 	}

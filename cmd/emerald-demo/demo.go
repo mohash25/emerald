@@ -112,18 +112,18 @@ func buildSite(ctx context.Context, db *sql.DB, site, token, readerToken string,
 		}
 		store.SetCache(bound)
 	}
-	if managed {
-		controllers = []document.Controller{user.Controller{Permissions: permissions, Sessions: store}, system_settings.Controller{}}
-	}
 	browser := &demoBrowserSessions{site: site, token: token, readerToken: readerToken, administrator: adminActor, store: store}
 	if managed {
 		browser.logins, err = auth.NewLoginManager(db, store)
 		if err != nil {
 			return nil, err
 		}
-		if bound != nil {
-			browser.logins.SetLoginAttemptTracker(auth.NewLoginAttemptTracker(bound))
+		settings := system_settings.Controller{}
+		if tracker := auth.NewLoginAttemptTracker(bound); tracker != nil {
+			browser.logins.SetLoginAttemptTracker(tracker)
+			settings.ClearLoginAttempts = tracker.Clear
 		}
+		controllers = []document.Controller{user.Controller{Permissions: permissions, Sessions: store}, settings}
 	}
 	router, err := web.NewServer(map[string]web.Site{
 		site: {

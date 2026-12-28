@@ -54,3 +54,37 @@ func TestSettingsControllerKeepsScoreForTruthyJSONRepresentations(t *testing.T) 
 		}
 	}
 }
+
+// TestLoginAttemptClearAfterCommit checks the effective value and transaction boundary.
+func TestLoginAttemptClearAfterCommit(t *testing.T) {
+	const field = "allow_consecutive_login_attempts"
+	for _, tc := range []struct {
+		name   string
+		saved  int32
+		commit bool
+		want   int
+	}{
+		{"unchanged", 10, true, 0}, {"rollback", 1, false, 0}, {"changed", 1, true, 1}, {"disabled", 0, true, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			controller := Controller{ClearLoginAttempts: func(context.Context) { calls++ }}
+			hooks, err := controller.PrepareSave(t.Context(), nil, document.Document{field: int64(10)}, nil, map[string]json.RawMessage{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := hooks.AfterSave(document.Document{field: tc.saved}); err != nil {
+				t.Fatal(err)
+			}
+			if calls != 0 {
+				t.Fatal("cleared before commit")
+			}
+			if tc.commit {
+				hooks.AfterCommit()
+			}
+			if calls != tc.want {
+				t.Fatalf("cleared %d times, want %d", calls, tc.want)
+			}
+		})
+	}
+}

@@ -13,13 +13,13 @@ import (
 )
 
 // Controller applies the bounded validation owned by Frappe SystemSettings.validate.
-type Controller struct{}
+type Controller struct{ ClearLoginAttempts func(context.Context) }
 
 // DocType identifies the Single controlled by this lifecycle implementation.
 func (Controller) DocType() string { return "System Settings" }
 
 // PrepareSave validates submitted settings and preserves Frappe's password score toggle behavior.
-func (Controller) PrepareSave(ctx context.Context, tx *sql.Tx, current document.Document, _ []int, input map[string]json.RawMessage) (document.SaveHooks, error) {
+func (controller Controller) PrepareSave(ctx context.Context, tx *sql.Tx, current document.Document, _ []int, input map[string]json.RawMessage) (document.SaveHooks, error) {
 	settings := map[string]any{"session_expiry": current["session_expiry"], "enable_password_policy": current["enable_password_policy"], "minimum_password_score": current["minimum_password_score"]}
 	for _, key := range []string{"session_expiry", "enable_password_policy", "minimum_password_score"} {
 		if raw, ok := input[key]; ok {
@@ -38,16 +38,34 @@ func (Controller) PrepareSave(ctx context.Context, tx *sql.Tx, current document.
 	if expiry != "" && cint(parts[0]) == 0 && cint(parts[1]) == 0 {
 		return document.SaveHooks{}, fmt.Errorf("%w: invalid session expiry", document.ErrValidation)
 	}
-	enabled := passwordPolicyEnabled(settings["enable_password_policy"])
-	if !enabled {
+	if !passwordPolicyEnabled(settings["enable_password_policy"]) {
 		input["minimum_password_score"] = json.RawMessage(`""`)
+	} else {
+		score := fmt.Sprint(settings["minimum_password_score"])
+		if score < "1" || score > "4" || len(score) != 1 {
+			return document.SaveHooks{}, fmt.Errorf("%w: minimum password score must be 1 through 4", document.ErrValidation)
+		}
+	}
+	if controller.ClearLoginAttempts == nil {
 		return document.SaveHooks{}, nil
 	}
-	score := fmt.Sprint(settings["minimum_password_score"])
-	if score < "1" || score > "4" || len(score) != 1 {
-		return document.SaveHooks{}, fmt.Errorf("%w: minimum password score must be 1 through 4", document.ErrValidation)
-	}
-	return document.SaveHooks{}, nil
+
+	// Compare the permitted saved value (int32) with the loaded value (int64).
+	// A later rollback must leave both Redis hashes intact.
+	const field = "allow_consecutive_login_attempts"
+	previous := cint(fmt.Sprint(current[field]))
+	changed := false
+	return document.SaveHooks{
+		AfterSave: func(saved document.Document) error {
+			changed = previous != cint(fmt.Sprint(saved[field]))
+			return nil
+		},
+		AfterCommit: func() {
+			if changed {
+				controller.ClearLoginAttempts(context.WithoutCancel(ctx))
+			}
+		},
+	}, nil
 }
 
 // cint mirrors Frappe's permissive integer conversion for expiry components.

@@ -6,11 +6,11 @@ Gate 1 remains active. Managed sites now support [System Settings in
 Desk](COMPATIBILITY.md#single-saves-and-system-settings-in-desk), including
 permission checks, validation and stale edit detection. Scalar Singles
 support reads and saves. List, create and delete remain unavailable.
-Saving a setting does not yet change the running authentication policies.
+The [login attempt limit](COMPATIBILITY.md#site-login-attempt-limit) now
+applies to managed logins with Redis tracking enabled.
 
-Next is [Step 3a, login attempt limit only](PLAN.md#gate-1-system-settings-and-authentication-policies).
-Verify the limit with the retry delay unchanged. Stop for review before
-changing the delay, caching, password checks or session expiry.
+Next is [Step 3b, retry delay only](PLAN.md#gate-1-system-settings-and-authentication-policies).
+Keep the limit fixed and compare retry timing with the native oracle.
 
 Follow the [agent workflow](AGENT_WORKFLOW.md) for complexity selection,
 explicit model and effort approval, sequential implementation, local usage

@@ -8,6 +8,7 @@ import (
 	"net"
 	"strings"
 
+	"emerald/internal/document"
 	"emerald/internal/session"
 )
 
@@ -45,6 +46,27 @@ func NewLoginManager(db *sql.DB, sessions *session.Store) (*LoginManager, error)
 	return &LoginManager{db: db, sessions: sessions, dummyHash: dummy}, nil
 }
 
+// loginAttemptLimit releases the site's read transaction before password or Redis work.
+func (manager *LoginManager) loginAttemptLimit(ctx context.Context) (int64, error) {
+	if manager.attempts == nil {
+		return 0, nil
+	}
+	tx, err := manager.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	settings, err := document.GetDocInTransaction(ctx, tx, "System Settings", "System Settings", false)
+	if err != nil {
+		return 0, err
+	}
+	limit, ok := settings["allow_consecutive_login_attempts"].(int64)
+	if !ok {
+		return 0, errors.New("invalid System Settings login attempt limit")
+	}
+	return limit, nil
+}
+
 // Login verifies a password, then locks and rechecks the User before issuing a session.
 func (manager *LoginManager) Login(ctx context.Context, user, password, previousID string, remoteAddress ...string) (string, session.Grant, string, error) {
 	var empty session.Grant
@@ -55,8 +77,12 @@ func (manager *LoginManager) Login(ctx context.Context, user, password, previous
 	if user == "" || user == "Guest" || len(user) > 140 || password == "" || len(password) > MaxPasswordBytes {
 		return "", empty, "", ErrLoginDenied
 	}
+	limit, err := manager.loginAttemptLimit(ctx)
+	if err != nil {
+		return "", empty, "", err
+	}
 	var hash string
-	err := manager.db.QueryRowContext(ctx, `
+	err = manager.db.QueryRowContext(ctx, `
 		SELECT password FROM "__Auth" WHERE doctype = 'User'
 		AND name = $1 AND fieldname = 'password' AND encrypted = 0
 	`, user).Scan(&hash)
@@ -70,13 +96,13 @@ func (manager *LoginManager) Login(ctx context.Context, user, password, previous
 		if known {
 			account = user
 		}
-		return manager.loginFailure(ctx, address, account, ErrLoginDenied)
+		return manager.loginFailure(ctx, address, account, limit)
 	}
 	if err != nil {
 		return "", empty, "", err
 	}
 	if !matchesPassword(password, hash) {
-		return manager.loginFailure(ctx, address, user, ErrLoginDenied)
+		return manager.loginFailure(ctx, address, user, limit)
 	}
 	tx, err := manager.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -90,13 +116,13 @@ func (manager *LoginManager) Login(ctx context.Context, user, password, previous
 		FROM "tabUser" WHERE name = $1 FOR UPDATE
 	`, user).Scan(&enabled, &fullName, &userType)
 	if errors.Is(err, sql.ErrNoRows) {
-		return manager.loginFailure(ctx, address, user, ErrLoginDenied)
+		return manager.loginFailure(ctx, address, user, limit)
 	}
 	if err != nil {
 		return "", empty, "", err
 	}
 	if !enabled || userType != "System User" {
-		return manager.loginFailure(ctx, address, user, ErrLoginDenied)
+		return manager.loginFailure(ctx, address, user, limit)
 	}
 	var unchanged bool
 	if err := tx.QueryRowContext(ctx, `
@@ -106,9 +132,9 @@ func (manager *LoginManager) Login(ctx context.Context, user, password, previous
 		return "", empty, "", err
 	}
 	if !unchanged {
-		return manager.loginFailure(ctx, address, user, ErrLoginDenied)
+		return manager.loginFailure(ctx, address, user, limit)
 	}
-	blocked, err := manager.attempts.apply(ctx, address, user, false)
+	blocked, err := manager.attempts.apply(ctx, address, user, false, limit)
 	if err != nil {
 		return "", empty, "", err
 	}
@@ -127,16 +153,16 @@ func (manager *LoginManager) Login(ctx context.Context, user, password, previous
 }
 
 // loginFailure records independently applicable address and verified-account failures.
-func (manager *LoginManager) loginFailure(ctx context.Context, address, account string, cause error) (string, session.Grant, string, error) {
+func (manager *LoginManager) loginFailure(ctx context.Context, address, account string, limit int64) (string, session.Grant, string, error) {
 	var empty session.Grant
-	blocked, err := manager.attempts.apply(ctx, address, account, true)
+	blocked, err := manager.attempts.apply(ctx, address, account, true, limit)
 	if err != nil {
 		return "", empty, "", err
 	}
 	if blocked {
 		return "", empty, "", ErrLoginLocked
 	}
-	return "", empty, "", cause
+	return "", empty, "", ErrLoginDenied
 }
 
 func normalizeRemoteAddress(value string) string {

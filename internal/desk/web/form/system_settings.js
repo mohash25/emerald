@@ -452,7 +452,7 @@ export function configureSystemSettings(inputs, record) {
     input.disabled = Boolean(saved);
     input.required = true;
     const note = document.createElement("small");
-    note.textContent = "These values are stored, but authentication still uses defaults.";
+    note.textContent = "The login attempt limit applies when Redis tracking is enabled. Retry delay, password policy and session expiry still use defaults.";
     input.parentElement.append(note);
   }
   const enabled = inputs.find(({ field }) => field.fieldname === "enable_password_policy")?.input;

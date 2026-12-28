@@ -133,8 +133,11 @@ and choose **Edit record**. Select a language and time zone, set Session
 Expiry to `02:15`, then save and reopen the form. The time zone becomes
 read-only after the first save.
 
-These settings are stored per site. Login attempts, password checks and
-session expiry still use the existing authentication defaults.
+With Redis tracking enabled, **Allow Consecutive Login Attempts** controls
+the site's login limit. At 1, two failures within 60 seconds block the
+third attempt. Zero disables blocking. Changing the limit resets the
+site's counters. Retry delay, password checks and session expiry still
+use the existing defaults.
 
 ### Try the cookie session
 
