@@ -53,5 +53,5 @@ Add task-specific behavior notes with functions, edge cases, and tests.
 
 The public app and site layout is tracked in
 [Frappe conventions](FRAPPE_CONVENTIONS.md). See
-[Compatibility evidence](COMPATIBILITY.md#cross-domain-parity-audit) for
+[Compatibility evidence](compatibility/reference/audit.md#cross-domain-parity-audit) for
 runtime checks and the limits of this audit.
